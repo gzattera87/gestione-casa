@@ -1,0 +1,43 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-title>Impostazioni</ion-title>
+    <ion-buttons slot="end">
+      <app-selettore-abitazione></app-selettore-abitazione>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <ion-list [inset]="true">
+    <ion-list-header>
+      <ion-label>Account</ion-label>
+    </ion-list-header>
+    <ion-item>
+      <ion-icon aria-hidden="true" name="person-circle" slot="start"></ion-icon>
+      <ion-label>
+        @if (me(); as me) {
+        <h2>{{ me.nomeVisualizzato ?? me.email }}</h2>
+        <p>{{ me.email }}</p>
+        } @else {
+        <ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text>
+        }
+      </ion-label>
+    </ion-item>
+    @if (abitazione(); as a) {
+    <ion-item>
+      <ion-icon aria-hidden="true" name="home" slot="start"></ion-icon>
+      <ion-label>
+        <h2>{{ a.nome }}</h2>
+        <p>{{ a.ruolo }}</p>
+      </ion-label>
+    </ion-item>
+    }
+  </ion-list>
+
+  <ion-list [inset]="true">
+    <ion-item [button]="true" [detail]="false" (click)="esci()">
+      <ion-icon aria-hidden="true" name="log-out" slot="start" color="danger"></ion-icon>
+      <ion-label color="danger">Esci</ion-label>
+    </ion-item>
+  </ion-list>
+</ion-content>

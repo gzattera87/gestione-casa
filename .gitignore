@@ -1,0 +1,15 @@
+# .NET
+backend/**/bin/
+backend/**/obj/
+backend/**/TestResults/
+backend/efbundle*
+*.user
+.vs/
+
+# Segreti locali
+.env
+appsettings.*.local.json
+
+# Archivi di lavoro
+casa-openspec.zip
+casa-openspec/

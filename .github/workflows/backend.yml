@@ -1,0 +1,112 @@
+# Backend: build e test a ogni push/PR; su main anche migrations e deploy su Cloud Run.
+#
+# Configurazione richiesta nel repository GitHub:
+#   Variables (Settings → Secrets and variables → Actions → Variables)
+#     GCP_PROJECT_ID            id del progetto GCP (= progetto Firebase)
+#     FIREBASE_PROJECT_ID       id del progetto Firebase (audience dei token)
+#   Secrets
+#     GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<n>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#     GCP_SERVICE_ACCOUNT             service account di deploy (Cloud Run Admin, Artifact Registry Writer,
+#                                     Service Account User, Secret Manager Secret Accessor)
+#     NEON_MIGRATIONS_CONNECTION_STRING  connection string Neon DIRETTA (non -pooler) per le migrations
+#   Secret Manager (GCP): secret "casa-connection-string" con la connection string Neon pooled (-pooler)
+#   Artifact Registry: repository Docker "casa" in europe-west1
+
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  workflow_dispatch:
+
+env:
+  REGION: europe-west1
+  SERVICE: casa-api
+  DOTNET_NOLOGO: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      # Testcontainers usa il Docker del runner per PostgreSQL.
+      - run: dotnet test --no-build -c Release --logger "trx;LogFileName=risultati.trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: risultati-test-backend
+          path: backend/tests/**/TestResults/*.trx
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy-backend
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: europe-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/casa/casa-api:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build e push dell'immagine
+        run: |
+          gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      # Migrations prima del deploy: la nuova versione trova lo schema aggiornato.
+      - name: Migration bundle
+        run: |
+          dotnet tool restore
+          dotnet ef migrations bundle \
+            --project src/Casa.Infrastructure \
+            --startup-project src/Casa.Api \
+            --configuration Release \
+            --target-runtime linux-x64 \
+            --self-contained \
+            --output efbundle \
+            --force
+      - name: Applica migrations
+        env:
+          CONNECTION_STRING: ${{ secrets.NEON_MIGRATIONS_CONNECTION_STRING }}
+        run: ./efbundle --connection "$CONNECTION_STRING"
+
+      - uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          image: ${{ env.IMAGE }}
+          flags: >-
+            --allow-unauthenticated
+            --min-instances=0
+            --max-instances=2
+            --cpu=1
+            --memory=512Mi
+            --port=8080
+          env_vars: |
+            Firebase__ProjectId=${{ vars.FIREBASE_PROJECT_ID }}
+          secrets: |
+            ConnectionStrings__Casa=casa-connection-string:latest

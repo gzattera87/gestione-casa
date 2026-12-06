@@ -1,0 +1,23 @@
+<ion-content class="ion-padding">
+  <div class="login">
+    <ion-icon aria-hidden="true" name="home" class="logo" color="primary"></ion-icon>
+    <h1>Casa</h1>
+    <ion-text color="medium">
+      <p>Entrate, uscite e bollette della tua casa, condivise con chi ci vive.</p>
+    </ion-text>
+
+    <ion-button expand="block" (click)="accedi()" [disabled]="inCorso()">
+      @if (inCorso()) {
+      <ion-spinner name="crescent" slot="start"></ion-spinner>
+      } @else {
+      <ion-icon aria-hidden="true" name="logo-google" slot="start"></ion-icon>
+      } Accedi con Google
+    </ion-button>
+
+    @if (errore()) {
+    <ion-text color="danger" role="alert">
+      <p>{{ errore() }}</p>
+    </ion-text>
+    }
+  </div>
+</ion-content>

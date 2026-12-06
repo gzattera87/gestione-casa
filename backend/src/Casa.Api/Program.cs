@@ -1,0 +1,60 @@
+using System.Text.Json.Serialization;
+using Casa.Api.Abitazioni;
+using Casa.Api.Autenticazione;
+using Casa.Api.Profilo;
+using Casa.Infrastructure;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("Casa");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("Configurare ConnectionStrings:Casa (variabile ConnectionStrings__Casa).");
+}
+
+var firebaseProjectId = builder.Configuration["Firebase:ProjectId"];
+if (string.IsNullOrWhiteSpace(firebaseProjectId))
+{
+    throw new InvalidOperationException("Configurare Firebase:ProjectId (variabile Firebase__ProjectId).");
+}
+
+builder.Services.AddInfrastruttura(connectionString);
+builder.Services.AddAutenticazioneFirebase(firebaseProjectId);
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<ProvisioningUtente>();
+builder.Services.AddSingleton<CacheAppartenenza>();
+
+builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Origini ammesse: Firebase Hosting del progetto + quelle configurate (localhost in sviluppo).
+var originiCors = (builder.Configuration.GetSection("Cors:Origini").Get<string[]>() ?? [])
+    .Append($"https://{firebaseProjectId}.web.app")
+    .Append($"https://{firebaseProjectId}.firebaseapp.com")
+    .ToArray();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(originiCors)
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseCors();
+app.UseAuthentication();
+app.UseMiddleware<ProvisioningUtenteMiddleware>();
+app.UseAuthorization();
+
+app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" }))
+    .AllowAnonymous()
+    .WithName("Health");
+
+var v1 = app.MapGroup("/api/v1").RequireAuthorization();
+v1.MapMe();
+v1.MapAbitazione(app.Services);
+
+app.Run();
+
+public partial class Program;

@@ -1,0 +1,31 @@
+<ion-tabs>
+  <ion-tab-bar slot="bottom">
+    <ion-tab-button tab="movimenti" href="/tabs/movimenti">
+      <ion-icon aria-hidden="true" name="swap-vertical"></ion-icon>
+      <ion-label>Movimenti</ion-label>
+    </ion-tab-button>
+
+    <ion-tab-button tab="bollette" href="/tabs/bollette">
+      <ion-icon aria-hidden="true" name="receipt"></ion-icon>
+      <ion-label>Bollette</ion-label>
+    </ion-tab-button>
+
+    <ion-tab-button tab="dashboard" href="/tabs/dashboard">
+      <ion-icon aria-hidden="true" name="pie-chart"></ion-icon>
+      <ion-label>Dashboard</ion-label>
+    </ion-tab-button>
+
+    <ion-tab-button tab="impostazioni" href="/tabs/impostazioni">
+      <ion-icon aria-hidden="true" name="settings"></ion-icon>
+      <ion-label>Impostazioni</ion-label>
+    </ion-tab-button>
+  </ion-tab-bar>
+</ion-tabs>
+
+<ion-toast
+  [isOpen]="!!errore()"
+  [message]="errore()"
+  color="danger"
+  [buttons]="[{ text: 'Riprova', handler: riprova }]"
+  (didDismiss)="errore.set(null)"
+></ion-toast>

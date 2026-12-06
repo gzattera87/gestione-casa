@@ -1,0 +1,58 @@
+## ADDED Requirements
+
+### Requirement: Accesso con account Google
+Il sistema MUST consentire l'accesso esclusivamente tramite account Google
+gestito da Firebase Authentication.
+
+#### Scenario: Primo accesso riuscito
+- **WHEN** un utente non ancora registrato completa il login Google
+- **THEN** il sistema crea un record `Utente` con `Id` numerico generato da identity,
+  il Firebase UID, l'email e il nome visualizzato
+- **AND** l'app mostra la schermata principale dell'abitazione creata per lui
+
+#### Scenario: Accesso successivo
+- **WHEN** un utente già registrato completa il login Google
+- **THEN** il sistema riutilizza il record `Utente` esistente senza crearne uno nuovo
+- **AND** aggiorna email e nome visualizzato se sono cambiati
+
+#### Scenario: Login annullato
+- **WHEN** l'utente chiude la finestra di login Google senza completarla
+- **THEN** l'app resta sulla schermata di login e non chiama le API protette
+
+### Requirement: Protezione delle API
+Le API sotto `/api/v1` SHALL richiedere un token JWT Firebase valido, emesso
+per il progetto Firebase configurato.
+
+#### Scenario: Richiesta senza token
+- **WHEN** un client chiama un endpoint `/api/v1/*` senza header Authorization
+- **THEN** il sistema risponde 401 con un ProblemDetails
+
+#### Scenario: Token scaduto o di un altro progetto
+- **WHEN** un client invia un token scaduto o con audience diversa dal progetto
+- **THEN** il sistema risponde 401
+
+#### Scenario: Health check pubblico
+- **WHEN** un client chiama `GET /health`
+- **THEN** il sistema risponde 200 senza richiedere autenticazione
+
+### Requirement: Profilo dell'utente corrente
+Il sistema MUST esporre i dati dell'utente autenticato tramite `GET /api/v1/me`,
+incluse le abitazioni di cui è membro.
+
+#### Scenario: Lettura profilo
+- **WHEN** un utente autenticato chiama `GET /api/v1/me`
+- **THEN** il sistema restituisce `id`, `email`, `nomeVisualizzato`
+  e l'elenco `abitazioni` con `id`, `nome` e `ruolo`
+- **AND** non restituisce il Firebase UID
+
+### Requirement: Sessione persistente sull'app
+L'app SHALL mantenere la sessione tra un'apertura e l'altra finché l'utente non
+esce esplicitamente.
+
+#### Scenario: Riapertura dell'app
+- **WHEN** l'utente riapre la PWA dopo averla chiusa
+- **THEN** l'app mostra direttamente la schermata principale senza richiedere il login
+
+#### Scenario: Logout
+- **WHEN** l'utente sceglie "Esci" nelle Impostazioni
+- **THEN** l'app cancella la sessione locale e torna alla schermata di login
