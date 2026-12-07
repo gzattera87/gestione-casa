@@ -34,6 +34,22 @@
         }
       </ion-label>
     </ion-item>
+    @if (biometriaDisponibile()) {
+    <ion-item>
+      <ion-icon aria-hidden="true" name="finger-print" slot="start"></ion-icon>
+      <ion-toggle
+        class="sblocco-biometrico"
+        [checked]="sbloccoAttivo()"
+        [disabled]="inCorso()"
+        (ionChange)="cambiaSblocco($event)"
+      >
+        <ion-label>
+          <h2>Sblocco con impronta / Face ID</h2>
+          <p>Chiede la biometria all'apertura dell'app</p>
+        </ion-label>
+      </ion-toggle>
+    </ion-item>
+    }
   </ion-list>
 
   <ion-list [inset]="true">
