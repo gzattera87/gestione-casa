@@ -1,0 +1,93 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ movimento() ? 'Modifica movimento' : 'Nuovo movimento' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar>
+    <ion-segment [formControl]="form.controls.tipo" aria-label="Tipo di movimento">
+      <ion-segment-button value="Uscita"><ion-label>Uscita</ion-label></ion-segment-button>
+      <ion-segment-button value="Entrata"><ion-label>Entrata</ion-label></ion-segment-button>
+      <ion-segment-button value="Giroconto"><ion-label>Giroconto</ion-label></ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          #importo
+          formControlName="importo"
+          label="Importo (€)"
+          labelPlacement="stacked"
+          inputmode="decimal"
+          placeholder="0,00"
+          enterkeyhint="next"
+          errorText="Inserisci un importo maggiore di zero, con al massimo due decimali."
+          class="importo"
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input formControlName="data" type="date" label="Data" labelPlacement="stacked"></ion-input>
+      </ion-item>
+    </ion-list>
+
+    <ion-list [inset]="true">
+      @if (!giroconto()) {
+        <ion-item>
+          <ion-select formControlName="categoriaId" label="Categoria" interface="action-sheet" placeholder="Scegli">
+            @for (c of categorieProposte(); track c.id) {
+              <ion-select-option [value]="c.id">{{ c.nome }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
+      <ion-item>
+        <ion-select
+          formControlName="modalitaPagamentoId"
+          [label]="giroconto() ? 'Da' : 'Pagato con'"
+          interface="action-sheet"
+          placeholder="Scegli"
+        >
+          @for (m of modalitaProposte(); track m.id) {
+            <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      @if (giroconto()) {
+        <ion-item>
+          <ion-select formControlName="modalitaDestinazioneId" label="A" interface="action-sheet" placeholder="Scegli">
+            @for (m of modalitaProposte(); track m.id) {
+              <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
+      <ion-item>
+        <ion-input
+          formControlName="descrizione"
+          label="Descrizione"
+          labelPlacement="stacked"
+          placeholder="Facoltativa"
+          [maxlength]="200"
+          enterkeyhint="done"
+        ></ion-input>
+      </ion-item>
+    </ion-list>
+
+    @if (giroconto()) {
+      <ion-note class="ion-padding-horizontal"
+        >Il giroconto sposta denaro tra due modalità: non è né un'entrata né un'uscita.</ion-note
+      >
+    }
+    @if (errore(); as messaggio) {
+      <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+    }
+  </form>
+</ion-content>

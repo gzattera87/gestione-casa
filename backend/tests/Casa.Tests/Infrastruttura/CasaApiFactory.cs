@@ -19,7 +19,8 @@ namespace Casa.Tests.Infrastruttura;
 /// API in memoria su PostgreSQL (Testcontainers), con validazione JWT su chiave di test
 /// e un endpoint di prova sotto /api/v1/abitazioni/{abitazioneId}/prova.
 /// </summary>
-public sealed class CasaApiFactory(DatabaseFixture database) : WebApplicationFactory<Program>
+public sealed class CasaApiFactory(DatabaseFixture database, Action<IServiceCollection>? servizi = null)
+    : WebApplicationFactory<Program>
 {
     private static readonly SemaphoreSlim MigrazioneLock = new(1, 1);
     private static bool _migrato;
@@ -41,6 +42,7 @@ public sealed class CasaApiFactory(DatabaseFixture database) : WebApplicationFac
             });
 
             services.AddSingleton<IModuloAbitazione, ModuloDiProva>();
+            servizi?.Invoke(services);
         });
     }
 

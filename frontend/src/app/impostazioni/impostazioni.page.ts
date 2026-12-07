@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   IonButtons,
   IonContent,
@@ -14,7 +14,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { home, logOut, personCircle } from 'ionicons/icons';
+import { home, logOut, personCircle, pricetags, wallet } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { AuthService } from '../core/auth.service';
@@ -35,6 +35,7 @@ import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/sel
     IonIcon,
     IonLabel,
     IonSkeletonText,
+    RouterLink,
     SelettoreAbitazioneComponent,
   ],
 })
@@ -47,7 +48,7 @@ export class ImpostazioniPage {
   readonly abitazione = this.abitazioneCorrente.abitazione;
 
   constructor() {
-    addIcons({ personCircle, home, logOut });
+    addIcons({ personCircle, home, logOut, pricetags, wallet });
   }
 
   async esci(): Promise<void> {

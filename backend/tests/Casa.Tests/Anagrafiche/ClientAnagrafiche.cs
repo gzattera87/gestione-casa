@@ -1,0 +1,60 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Casa.Api.Anagrafiche;
+using Casa.Domain;
+
+namespace Casa.Tests.Anagrafiche;
+
+/// <summary>Client HTTP di un utente, legato alla sua prima abitazione ("Casa mia").</summary>
+public sealed class ClientAnagrafiche
+{
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private ClientAnagrafiche(HttpClient http, int utenteId, int abitazioneId)
+    {
+        Http = http;
+        UtenteId = utenteId;
+        AbitazioneId = abitazioneId;
+    }
+
+    public HttpClient Http { get; }
+    public int UtenteId { get; }
+    public int AbitazioneId { get; }
+
+    public string Categorie => $"/api/v1/abitazioni/{AbitazioneId}/categorie";
+    public string Modalita => $"/api/v1/abitazioni/{AbitazioneId}/modalita-pagamento";
+
+    public static async Task<ClientAnagrafiche> CreaAsync(HttpClient http)
+    {
+        var me = await http.GetFromJsonAsync<MeTests.MeRisposta>("/api/v1/me");
+        return new ClientAnagrafiche(http, me!.Id, me.Abitazioni[0].Id);
+    }
+
+    public Task<HttpResponseMessage> PostAsync<T>(string url, T body) => Http.PostAsJsonAsync(url, body, Json);
+
+    public Task<HttpResponseMessage> PutAsync<T>(string url, T body) => Http.PutAsJsonAsync(url, body, Json);
+
+    public async Task<List<CategoriaDto>> CategorieAsync(string query = "") =>
+        (await Http.GetFromJsonAsync<List<CategoriaDto>>(Categorie + query, Json))!;
+
+    public async Task<List<ModalitaPagamentoDto>> ModalitaAsync(string query = "") =>
+        (await Http.GetFromJsonAsync<List<ModalitaPagamentoDto>>(Modalita + query, Json))!;
+
+    public async Task<CategoriaDto> CreaCategoriaAsync(string nome, TipoMovimento tipo = TipoMovimento.Uscita)
+    {
+        var risposta = await PostAsync(Categorie, new CategoriaRichiesta(nome, tipo));
+        risposta.EnsureSuccessStatusCode();
+        return (await risposta.Content.ReadFromJsonAsync<CategoriaDto>(Json))!;
+    }
+
+    public async Task<ModalitaPagamentoDto> CreaModalitaAsync(ModalitaPagamentoRichiesta richiesta)
+    {
+        var risposta = await PostAsync(Modalita, richiesta);
+        risposta.EnsureSuccessStatusCode();
+        return (await risposta.Content.ReadFromJsonAsync<ModalitaPagamentoDto>(Json))!;
+    }
+}

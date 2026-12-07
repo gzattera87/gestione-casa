@@ -13,3 +13,129 @@ export interface Me {
   nomeVisualizzato: string | null;
   abitazioni: AbitazioneUtente[];
 }
+
+export type TipoMovimento = 'Entrata' | 'Uscita' | 'Giroconto';
+
+/** Una categoria è di entrata o di uscita, mai di giroconto. */
+export type TipoCategoria = Exclude<TipoMovimento, 'Giroconto'>;
+
+export type TipoModalita = 'Conto' | 'Carta' | 'Contanti' | 'PortafoglioDigitale' | 'Altro';
+
+export interface Categoria {
+  id: number;
+  nome: string;
+  tipo: TipoCategoria;
+  icona: string | null;
+  colore: string | null;
+  ordine: number;
+  /** Usata dalla logica dell'app (bollette): non si elimina e non cambia tipo. */
+  diSistema: boolean;
+  attiva: boolean;
+}
+
+/** Body di creazione e modifica di una categoria. */
+export interface CategoriaRichiesta {
+  nome: string;
+  tipo: TipoCategoria;
+  icona: string | null;
+  colore: string | null;
+  ordine?: number | null;
+  attiva?: boolean | null;
+}
+
+export interface ModalitaPagamento {
+  id: number;
+  nome: string;
+  tipo: TipoModalita;
+  titolareUtenteId: number | null;
+  titolareNome: string | null;
+  contoAddebitoId: number | null;
+  saldoIniziale: number;
+  /** Data ISO (yyyy-MM-dd). */
+  dataSaldoIniziale: string | null;
+  icona: string | null;
+  ordine: number;
+  predefinita: boolean;
+  attiva: boolean;
+}
+
+/** Body di creazione e modifica di una modalità di pagamento. */
+export interface ModalitaPagamentoRichiesta {
+  nome: string;
+  tipo: TipoModalita;
+  titolareUtenteId: number | null;
+  contoAddebitoId: number | null;
+  saldoIniziale: number;
+  dataSaldoIniziale: string | null;
+  icona: string | null;
+  ordine?: number | null;
+  attiva?: boolean | null;
+}
+
+/** Elemento del body di riordino. */
+export interface VoceOrdine {
+  id: number;
+  ordine: number;
+}
+
+export interface Movimento {
+  id: number;
+  tipo: TipoMovimento;
+  /** Data ISO (yyyy-MM-dd). */
+  data: string;
+  importo: number;
+  categoriaId: number | null;
+  categoriaNome: string | null;
+  /** Modalità usata; per il giroconto è l'origine. */
+  modalitaPagamentoId: number;
+  modalitaNome: string;
+  modalitaDestinazioneId: number | null;
+  modalitaDestinazioneNome: string | null;
+  creatoDaUtenteId: number;
+  creatoDaNome: string;
+  descrizione: string | null;
+  creatoIl: string;
+  modificatoIl: string;
+}
+
+/** Body di creazione e modifica di un movimento. */
+export interface MovimentoRichiesta {
+  tipo: TipoMovimento;
+  data: string;
+  importo: number;
+  categoriaId: number | null;
+  modalitaPagamentoId: number;
+  modalitaDestinazioneId: number | null;
+  descrizione: string | null;
+}
+
+/** Risposta di GET /movimenti: i totali si riferiscono ai soli movimenti filtrati, giroconti esclusi. */
+export interface MovimentiMese {
+  anno: number;
+  mese: number;
+  movimenti: Movimento[];
+  totaleEntrate: number;
+  totaleUscite: number;
+  saldo: number;
+}
+
+export interface FiltriMovimenti {
+  tipo?: TipoMovimento | null;
+  categoriaId?: number | null;
+  modalitaId?: number | null;
+  creatoDa?: number | null;
+  testo?: string | null;
+}
+
+export interface SaldoModalita {
+  id: number;
+  nome: string;
+  tipo: TipoModalita;
+  saldo: number;
+}
+
+/** Risposta di GET /modalita-pagamento/saldi. */
+export interface Saldi {
+  modalita: SaldoModalita[];
+  totale: number;
+}

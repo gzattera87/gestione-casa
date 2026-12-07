@@ -1,0 +1,80 @@
+using System.Net;
+using Casa.Api.Anagrafiche;
+using Casa.Domain;
+using Casa.Infrastructure.Anagrafiche;
+using Casa.Tests.Infrastruttura;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Casa.Tests.Anagrafiche;
+
+/// <summary>
+/// Anagrafiche usate da movimenti: i movimenti arrivano con add-movimenti, qui l'uso è simulato
+/// sostituendo <see cref="IUsoAnagrafiche"/>.
+/// </summary>
+[Collection(DatabaseCollection.Nome)]
+public sealed class UsoAnagraficheTests(DatabaseFixture database) : IAsyncLifetime
+{
+    private sealed class UsoFinto : IUsoAnagrafiche
+    {
+        public HashSet<int> Categorie { get; } = [];
+        public HashSet<int> Modalita { get; } = [];
+
+        public Task<bool> CategoriaUsataAsync(int categoriaId, CancellationToken cancellationToken) =>
+            Task.FromResult(Categorie.Contains(categoriaId));
+
+        public Task<bool> ModalitaPagamentoUsataAsync(int modalitaPagamentoId, CancellationToken cancellationToken) =>
+            Task.FromResult(Modalita.Contains(modalitaPagamentoId));
+    }
+
+    private readonly UsoFinto _uso = new();
+    private CasaApiFactory _factory = null!;
+    private ClientAnagrafiche _client = null!;
+
+    public async Task InitializeAsync()
+    {
+        _factory = new CasaApiFactory(database, s => s.AddSingleton<IUsoAnagrafiche>(_uso));
+        await _factory.MigraAsync();
+        _client = await ClientAnagrafiche.CreaAsync(_factory.ClientPer(TokenDiProva.NuovoUid()));
+    }
+
+    public async Task DisposeAsync() => await _factory.DisposeAsync();
+
+    [Fact]
+    public async Task Eliminare_una_categoria_usata_la_disattiva()
+    {
+        var animali = await _client.CreaCategoriaAsync("Animali");
+        _uso.Categorie.Add(animali.Id);
+
+        var risposta = await _client.Http.DeleteAsync($"{_client.Categorie}/{animali.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, risposta.StatusCode);
+        Assert.DoesNotContain(await _client.CategorieAsync(), c => c.Id == animali.Id);
+        Assert.Contains(await _client.CategorieAsync("?includiInattive=true"), c => c.Id == animali.Id && !c.Attiva);
+    }
+
+    [Fact]
+    public async Task Categoria_usata_non_cambia_tipo()
+    {
+        var animali = await _client.CreaCategoriaAsync("Animali");
+        _uso.Categorie.Add(animali.Id);
+
+        var risposta = await _client.PutAsync($"{_client.Categorie}/{animali.Id}", new CategoriaRichiesta("Animali", TipoMovimento.Entrata));
+
+        Assert.Equal(HttpStatusCode.Conflict, risposta.StatusCode);
+        Assert.Equal(TipoMovimento.Uscita, (await _client.CategorieAsync()).Single(c => c.Id == animali.Id).Tipo);
+    }
+
+    [Fact]
+    public async Task Eliminare_la_predefinita_usata_la_disattiva_e_toglie_il_flag()
+    {
+        var conto = (await _client.ModalitaAsync()).Single(m => m.Predefinita);
+        _uso.Modalita.Add(conto.Id);
+
+        var risposta = await _client.Http.DeleteAsync($"{_client.Modalita}/{conto.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, risposta.StatusCode);
+        var dopo = (await _client.ModalitaAsync("?includiInattive=true")).Single(m => m.Id == conto.Id);
+        Assert.False(dopo.Attiva);
+        Assert.False(dopo.Predefinita);
+    }
+}

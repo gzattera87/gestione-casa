@@ -1,0 +1,49 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+
+import { ModalitaPagamentoService } from './modalita-pagamento.service';
+
+const BASE = 'http://api/api/v1/abitazioni/7/modalita-pagamento';
+
+describe('ModalitaPagamentoService', () => {
+  let servizio: ModalitaPagamentoService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: AbitazioneCorrenteService,
+          useValue: { urlApi: (r: string) => `http://api/api/v1/abitazioni/7/${r}` },
+        },
+      ],
+    });
+    servizio = TestBed.inject(ModalitaPagamentoService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('senza opzioni elenca solo le attive', async () => {
+    const risposta = servizio.elenco();
+
+    const req = http.expectOne((r) => r.url === BASE);
+    expect(req.request.params.has('includiInattive')).toBe(false);
+    req.flush([]);
+    await risposta;
+  });
+
+  it('imposta la predefinita con POST su /{id}/predefinita', async () => {
+    const imposta = servizio.impostaPredefinita(4);
+
+    const req = http.expectOne(`${BASE}/4/predefinita`);
+    expect(req.request.method).toBe('POST');
+    req.flush(null);
+    await imposta;
+  });
+});

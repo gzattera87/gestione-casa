@@ -5,11 +5,111 @@
       <app-selettore-abitazione></app-selettore-abitazione>
     </ion-buttons>
   </ion-toolbar>
+  <ion-toolbar (touchstart)="inizioTocco($event)" (touchend)="fineTocco($event)">
+    <ion-buttons slot="start">
+      <ion-button (click)="spostaMese(-1)" aria-label="Mese precedente">
+        <ion-icon slot="icon-only" name="chevron-back"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title class="mese">{{ primoDelMese() | date: 'MMMM yyyy' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="spostaMese(1)" aria-label="Mese successivo">
+        <ion-icon slot="icon-only" name="chevron-forward"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar>
+    <ion-searchbar
+      placeholder="Cerca nella descrizione"
+      [debounce]="300"
+      (ionInput)="cerca($event.detail.value)"
+    ></ion-searchbar>
+    <ion-buttons slot="end">
+      <ion-button (click)="apriFiltri()" aria-label="Filtri">
+        <ion-icon slot="icon-only" name="funnel"></ion-icon>
+        @if (filtriAttivi() > 0) {
+        <ion-badge color="primary" class="conteggio">{{ filtriAttivi() }}</ion-badge>
+        }
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  <div class="vuota">
-    <ion-icon aria-hidden="true" name="swap-vertical"></ion-icon>
-    <ion-text color="medium"><p>Qui troverai entrate e uscite dell'abitazione.</p></ion-text>
+  <div class="totali" (touchstart)="inizioTocco($event)" (touchend)="fineTocco($event)">
+    @if (dati(); as d) {
+    <div>
+      <span class="etichetta">Entrate</span>
+      <ion-text color="success"><strong>{{ d.totaleEntrate | currency: 'EUR' }}</strong></ion-text>
+    </div>
+    <div>
+      <span class="etichetta">Uscite</span>
+      <ion-text color="danger"><strong>{{ d.totaleUscite | currency: 'EUR' }}</strong></ion-text>
+    </div>
+    <div>
+      <span class="etichetta">Differenza</span>
+      <strong>{{ d.saldo | currency: 'EUR' }}</strong>
+    </div>
+    } @else {
+    <ion-skeleton-text [animated]="true" style="width: 100%; height: 2.5rem"></ion-skeleton-text>
+    }
   </div>
+
+  @if (dati(); as d) { @if (d.movimenti.length === 0) {
+  <div class="vuoto">
+    <ion-icon aria-hidden="true" name="swap-vertical"></ion-icon>
+    <ion-text color="medium">
+      <p>
+        {{ filtriAttivi() > 0 || testo() ? 'Nessun movimento corrisponde ai filtri.' : 'Nessun movimento in questo
+        mese.' }}
+      </p>
+    </ion-text>
+  </div>
+  } @else {
+  <ion-list>
+    @for (g of giorni(); track g.data) {
+    <ion-item-group>
+      <ion-item-divider sticky>
+        <ion-label class="giorno">{{ g.data | date: 'EEEE d MMMM' }}</ion-label>
+      </ion-item-divider>
+      @for (m of g.movimenti; track m.id) {
+      <ion-item-sliding #sliding>
+        <ion-item [button]="true" [detail]="false" (click)="apri(m)">
+          <span class="bollino" slot="start" [style.background]="colore(m)">
+            <ion-icon aria-hidden="true" [name]="icona(m)"></ion-icon>
+          </span>
+          <ion-label>
+            <h2>{{ m.descrizione || m.categoriaNome || 'Giroconto' }}</h2>
+            <p>
+              @if (m.tipo === 'Giroconto') { {{ m.modalitaNome }} → {{ m.modalitaDestinazioneNome }} } @else { @if
+              (m.descrizione) { {{ m.categoriaNome }} · }{{ m.modalitaNome }} } · {{ m.creatoDaNome }}
+            </p>
+          </ion-label>
+          <ion-note slot="end" class="importo" [class]="m.tipo.toLowerCase()">
+            {{ m.tipo === 'Entrata' ? '+' : m.tipo === 'Uscita' ? '−' : '' }}{{ m.importo | currency: 'EUR' }}
+          </ion-note>
+        </ion-item>
+        <ion-item-options side="end">
+          <ion-item-option color="danger" (click)="elimina(m, sliding)">
+            <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+          </ion-item-option>
+        </ion-item-options>
+      </ion-item-sliding>
+      }
+    </ion-item-group>
+    }
+  </ion-list>
+  } } @else {
+  <ion-list>
+    @for (i of [1, 2, 3, 4, 5]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 70%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="apri()" aria-label="Nuovo movimento">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
 </ion-content>
