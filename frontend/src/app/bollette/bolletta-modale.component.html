@@ -1,0 +1,115 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ bolletta() ? 'Modifica bolletta' : 'Nuova bolletta' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-select formControlName="utenzaId" label="Utenza" interface="action-sheet" placeholder="Scegli">
+          @for (u of utenzeProposte(); track u.id) {
+            <ion-select-option [value]="u.id">{{ u.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      @if (utenzeProposte().length === 0) {
+        <ion-note class="ion-padding-horizontal">Crea prima un'utenza da Impostazioni → Utenze.</ion-note>
+      }
+      <ion-item>
+        <ion-input
+          formControlName="importo"
+          label="Importo (€)"
+          labelPlacement="stacked"
+          inputmode="decimal"
+          placeholder="0,00"
+          helperText="Negativo per un conguaglio a credito."
+          errorText="Inserisci un importo diverso da zero, con al massimo due decimali."
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input formControlName="dataScadenza" type="date" label="Scadenza" labelPlacement="stacked"></ion-input>
+      </ion-item>
+    </ion-list>
+
+    <ion-list [inset]="true">
+      <ion-list-header><ion-label>Periodo di competenza</ion-label></ion-list-header>
+      <ion-item>
+        <ion-input formControlName="periodoDal" type="date" label="Dal" labelPlacement="stacked"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input formControlName="periodoAl" type="date" label="Al" labelPlacement="stacked"></ion-input>
+      </ion-item>
+      @if (unita()) {
+        <ion-item>
+          <ion-input
+            formControlName="consumo"
+            [label]="'Consumo (' + unita() + ')'"
+            labelPlacement="stacked"
+            inputmode="decimal"
+            placeholder="Facoltativo"
+            errorText="Consumo non valido (al massimo tre decimali)."
+          >
+            <span slot="end">{{ unita() }}</span>
+          </ion-input>
+        </ion-item>
+        <ion-item lines="none">
+          <ion-label color="medium">Costo unitario</ion-label>
+          <ion-note slot="end" class="costo-unitario">
+            @if (costoUnitario(); as costo) {
+              {{ costo | number: '1.4-4' }} €/{{ unita() }}
+            } @else {
+              —
+            }
+          </ion-note>
+        </ion-item>
+      }
+    </ion-list>
+
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="numeroDocumento"
+          label="Numero documento"
+          labelPlacement="stacked"
+          placeholder="Facoltativo"
+          [maxlength]="40"
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input formControlName="dataEmissione" type="date" label="Emessa il" labelPlacement="stacked"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-textarea
+          formControlName="note"
+          label="Note"
+          labelPlacement="stacked"
+          placeholder="Facoltative"
+          [maxlength]="500"
+          [autoGrow]="true"
+        ></ion-textarea>
+      </ion-item>
+    </ion-list>
+
+    @if (aCredito()) {
+      <ion-note color="success" class="ion-padding-horizontal" style="display: block"
+        >Conguaglio a credito: al pagamento diventa un'entrata su "Rimborsi utenze".</ion-note
+      >
+    }
+    @if (bolletta()?.dataPagamento) {
+      <ion-note class="ion-padding-horizontal" style="display: block"
+        >La bolletta è pagata: le modifiche all'importo aggiornano anche il movimento collegato.</ion-note
+      >
+    }
+    @if (errore(); as messaggio) {
+      <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+    }
+  </form>
+</ion-content>

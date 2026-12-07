@@ -5,11 +5,106 @@
       <app-selettore-abitazione></app-selettore-abitazione>
     </ion-buttons>
   </ion-toolbar>
+  <ion-toolbar>
+    <div class="filtri">
+      <ion-select
+        aria-label="Utenza"
+        interface="popover"
+        [value]="filtri().utenzaId ?? null"
+        (ionChange)="filtra({ utenzaId: $event.detail.value })"
+      >
+        <ion-select-option [value]="null">Tutte le utenze</ion-select-option>
+        @for (u of utenze(); track u.id) {
+        <ion-select-option [value]="u.id">{{ u.nome }}</ion-select-option>
+        }
+      </ion-select>
+      <ion-select
+        aria-label="Anno"
+        interface="popover"
+        [value]="filtri().anno ?? null"
+        (ionChange)="filtra({ anno: $event.detail.value })"
+      >
+        <ion-select-option [value]="null">Tutti gli anni</ion-select-option>
+        @for (a of anni(); track a) {
+        <ion-select-option [value]="a">{{ a }}</ion-select-option>
+        }
+      </ion-select>
+    </div>
+  </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  <div class="vuota">
+  @if (bollette(); as elenco) { @if (elenco.length === 0) {
+  <div class="vuoto">
     <ion-icon aria-hidden="true" name="receipt"></ion-icon>
-    <ion-text color="medium"><p>Qui troverai le bollette delle utenze.</p></ion-text>
+    <ion-text color="medium">
+      <p>
+        {{ filtri().utenzaId || filtri().anno ? 'Nessuna bolletta corrisponde ai filtri.' : 'Nessuna bolletta.
+        Aggiungine una con il pulsante +.' }}
+      </p>
+    </ion-text>
   </div>
+  } @else {
+  <ion-list>
+    @for (b of elenco; track b.id) {
+    <ion-item-sliding #sliding>
+      <ion-item [button]="true" [detail]="false" (click)="apri(b)">
+        <span class="bollino" slot="start" [style.background]="colori[b.utenzaTipo]">
+          <ion-icon aria-hidden="true" [name]="icone[b.utenzaTipo]"></ion-icon>
+        </span>
+        <ion-label>
+          <h2>{{ b.utenzaNome }}</h2>
+          <p>{{ b.periodoDal | date: 'd MMM yy' }} – {{ b.periodoAl | date: 'd MMM yy' }}</p>
+          <p>
+            @if (b.dataPagamento) { Pagata il {{ b.dataPagamento | date: 'd MMM yyyy' }} @if (b.modalitaPagamentoNome) {
+            · {{ b.modalitaPagamentoNome }} } } @else { Scade il {{ b.dataScadenza | date: 'd MMM yyyy' }} } @if
+            (b.costoUnitario !== null) { · {{ b.costoUnitario | number: '1.4-4' }} €/{{ unita[b.unitaMisura] }} }
+          </p>
+          <div class="chip">
+            <ion-chip [color]="coloriStato[b.stato]">{{ etichetteStato[b.stato] }}</ion-chip>
+            @if (b.aCredito) {
+            <ion-chip color="success" [outline]="true">A credito</ion-chip>
+            }
+          </div>
+        </ion-label>
+        <ion-note slot="end" class="importo" [class.credito]="b.aCredito"> {{ b.importo | currency: 'EUR' }} </ion-note>
+      </ion-item>
+      <ion-item-options side="start">
+        @if (b.dataPagamento) {
+        <ion-item-option color="medium" (click)="annullaPagamento(b, sliding)">
+          <ion-icon slot="start" name="arrow-undo" aria-hidden="true"></ion-icon>
+          Annulla pagamento
+        </ion-item-option>
+        } @else {
+        <ion-item-option color="success" (click)="paga(b, sliding)">
+          <ion-icon slot="start" name="card" aria-hidden="true"></ion-icon>
+          Paga
+        </ion-item-option>
+        }
+      </ion-item-options>
+      <ion-item-options side="end">
+        <ion-item-option color="danger" (click)="elimina(b, sliding)">
+          <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+        </ion-item-option>
+      </ion-item-options>
+    </ion-item-sliding>
+    }
+  </ion-list>
+  <ion-note class="suggerimento">
+    Scorri a destra per pagare o annullare il pagamento, a sinistra per eliminare. In cima trovi le bollette scadute e
+    quelle in scadenza nei prossimi 7 giorni.
+  </ion-note>
+  } } @else {
+  <ion-list>
+    @for (i of [1, 2, 3, 4]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 70%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="apri()" aria-label="Nuova bolletta">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
 </ion-content>

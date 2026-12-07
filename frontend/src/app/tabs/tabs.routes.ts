@@ -32,6 +32,10 @@ export const routes: Routes = [
         loadComponent: () => import('../anagrafiche/modalita-pagamento.page').then((m) => m.ModalitaPagamentoPage),
       },
       {
+        path: 'impostazioni/utenze',
+        loadComponent: () => import('../anagrafiche/utenze.page').then((m) => m.UtenzePage),
+      },
+      {
         path: '',
         redirectTo: '/tabs/movimenti',
         pathMatch: 'full',

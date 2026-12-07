@@ -96,6 +96,8 @@ export interface Movimento {
   descrizione: string | null;
   creatoIl: string;
   modificatoIl: string;
+  /** Bolletta pagata con questo movimento: si gestisce dalla scheda Bollette. */
+  bollettaId?: number | null;
 }
 
 /** Body di creazione e modifica di un movimento. */
@@ -138,4 +140,90 @@ export interface SaldoModalita {
 export interface Saldi {
   modalita: SaldoModalita[];
   totale: number;
+}
+
+export type TipoUtenza = 'Luce' | 'Gas' | 'Acqua' | 'Internet' | 'Telefono' | 'Rifiuti' | 'Condominio' | 'Altro';
+
+export type UnitaMisura = 'Nessuna' | 'kWh' | 'Smc' | 'MetriCubi' | 'Litri';
+
+export interface Utenza {
+  id: number;
+  nome: string;
+  tipo: TipoUtenza;
+  fornitore: string | null;
+  /** POD, PDR, matricola. */
+  codiceFornitura: string | null;
+  unitaMisura: UnitaMisura;
+  /** Modalità abituale, proposta al pagamento delle bollette. */
+  modalitaPagamentoId: number | null;
+  modalitaPagamentoNome: string | null;
+  attiva: boolean;
+}
+
+/** Body di creazione e modifica di un'utenza. Unità nulla = quella proposta dal server per il tipo. */
+export interface UtenzaRichiesta {
+  nome: string;
+  tipo: TipoUtenza;
+  fornitore: string | null;
+  codiceFornitura: string | null;
+  unitaMisura: UnitaMisura | null;
+  modalitaPagamentoId: number | null;
+  attiva?: boolean | null;
+}
+
+/** Calcolato dal server da scadenza e pagamento. "In scadenza" = entro 7 giorni. */
+export type StatoBolletta = 'DaPagare' | 'InScadenza' | 'Scaduta' | 'Pagata';
+
+export interface Bolletta {
+  id: number;
+  utenzaId: number;
+  utenzaNome: string;
+  utenzaTipo: TipoUtenza;
+  unitaMisura: UnitaMisura;
+  numeroDocumento: string | null;
+  dataEmissione: string | null;
+  periodoDal: string;
+  periodoAl: string;
+  consumo: number | null;
+  /** Negativo per un conguaglio a credito. */
+  importo: number;
+  dataScadenza: string;
+  dataPagamento: string | null;
+  movimentoId: number | null;
+  modalitaPagamentoId: number | null;
+  modalitaPagamentoNome: string | null;
+  costoUnitario: number | null;
+  stato: StatoBolletta;
+  aCredito: boolean;
+  creatoDaUtenteId: number;
+  creatoDaNome: string;
+  note: string | null;
+  /** Avvisi non bloccanti, es. periodo sovrapposto (nel dettaglio, in creazione e in modifica). */
+  avvisi: string[];
+  creatoIl: string;
+  modificatoIl: string;
+}
+
+/** Body di creazione e modifica di una bolletta. */
+export interface BollettaRichiesta {
+  utenzaId: number;
+  periodoDal: string;
+  periodoAl: string;
+  importo: number;
+  dataScadenza: string;
+  consumo: number | null;
+  numeroDocumento: string | null;
+  dataEmissione: string | null;
+  note: string | null;
+}
+
+export interface PagamentoRichiesta {
+  data: string;
+  modalitaPagamentoId: number;
+}
+
+export interface FiltriBollette {
+  utenzaId?: number | null;
+  anno?: number | null;
+  stato?: StatoBolletta | null;
 }

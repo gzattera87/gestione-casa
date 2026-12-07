@@ -14,7 +14,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { home, logOut, personCircle, pricetags, wallet } from 'ionicons/icons';
+import { flash, home, logOut, personCircle, pricetags, wallet } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { AuthService } from '../core/auth.service';
@@ -48,7 +48,7 @@ export class ImpostazioniPage {
   readonly abitazione = this.abitazioneCorrente.abitazione;
 
   constructor() {
-    addIcons({ personCircle, home, logOut, pricetags, wallet });
+    addIcons({ personCircle, home, logOut, pricetags, wallet, flash });
   }
 
   async esci(): Promise<void> {

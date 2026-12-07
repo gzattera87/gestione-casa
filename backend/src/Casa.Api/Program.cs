@@ -2,9 +2,11 @@ using System.Text.Json.Serialization;
 using Casa.Api.Abitazioni;
 using Casa.Api.Anagrafiche;
 using Casa.Api.Autenticazione;
+using Casa.Api.Bollette;
 using Casa.Api.Comune;
 using Casa.Api.Movimenti;
 using Casa.Api.Profilo;
+using Casa.Api.Utenze;
 using Casa.Infrastructure;
 using FluentValidation;
 
@@ -35,6 +37,8 @@ builder.Services.AddSingleton<IModuloAbitazione, CategorieEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, ModalitaPagamentoEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, MovimentiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, SaldiEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, UtenzeEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, BolletteEndpoints>();
 
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
