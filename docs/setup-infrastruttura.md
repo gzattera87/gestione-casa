@@ -81,6 +81,38 @@ Un push su `main` avvia due workflow:
 - **Backend:** build e test, push dell'immagine su Artifact Registry, migration bundle EF Core applicato a Neon, poi deploy su Cloud Run.
 - **Frontend:** lint, test unitari e build di produzione, poi deploy su Firebase Hosting (canale `live`).
 
+### Correzioni emerse al primo deploy
+
+I primi run della pipeline hanno fatto emergere tre problemi, tutti nel codice e non nella configurazione cloud:
+
+| Problema | Causa | Correzione |
+|---|---|---|
+| `npm ci` fallisce sul runner (`Missing: @emnapi/core@2.0.0-beta.2 from lock file`) | Bug di npm: il lock generato su Windows omette le dipendenze di `@rolldown/binding-wasm32-wasi` | `@emnapi/core` e `@emnapi/runtime` `2.0.0-beta.2` aggiunte come devDependencies esplicite |
+| Build Docker: `NETSDK1094` (ReadyToRun) | Il `dotnet restore` nel Dockerfile non scaricava il pacchetto crossgen | `-p:PublishReadyToRun=true` aggiunto anche al restore |
+| Migration bundle: `project.assets.json not found` | Nel job di deploy mancava il restore dei progetti | `dotnet restore` prima di `dotnet ef migrations bundle` |
+| Lint frontend: Prettier su `environment*.ts` | Config Firebase incollata non formattata | File formattati con Prettier |
+
+Nota: i trigger `push` di GitHub Actions sono arrivati con qualche minuto di ritardo. Se un push non sembra avviare nulla, conviene aspettare prima di lanciare i workflow a mano, per evitare esecuzioni doppie.
+
+### Verifica finale
+
+Workflow Backend e Frontend completati con successo sul commit `3e441e9`. Controlli sull'ambiente di produzione:
+
+| Controllo | Esito |
+|---|---|
+| `GET /health` | 200 `{"status":"ok"}` |
+| `GET /api/v1/me` senza token | 401 |
+| Preflight CORS da `https://gestione-casa-69336.web.app` | 204, origine ammessa |
+| Frontend `https://gestione-casa-69336.web.app` | 200, app caricata |
+
+Tutti i 31 task di `setup-fondamenta` risultano completati.
+
+## Prossimi passi
+
+- Primo accesso reale con Google dal frontend di produzione. Deve creare l'utente, l'abitazione "Casa mia" e il ruolo di amministratore.
+- Archiviare la change `setup-fondamenta` (`openspec archive`).
+- Iniziare `add-anagrafiche`.
+
 ## Manutenzione
 
 - **Cambiare la password Neon:** aggiorna il secret `casa-connection-string` con `gcloud secrets versions add` e il segreto GitHub `NEON_MIGRATIONS_CONNECTION_STRING`.

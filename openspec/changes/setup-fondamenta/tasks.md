@@ -43,6 +43,6 @@
 
 ## 6. CI/CD
 
-- [ ] 6.1 Workflow backend: build, test, push immagine, deploy Cloud Run (europe-west1, min-instances 0)
-- [ ] 6.2 Applicazione migrations in pipeline (migration bundle)
-- [ ] 6.3 Workflow frontend: build prod e deploy Firebase Hosting
+- [x] 6.1 Workflow backend: build, test, push immagine, deploy Cloud Run (europe-west1, min-instances 0)
+- [x] 6.2 Applicazione migrations in pipeline (migration bundle)
+- [x] 6.3 Workflow frontend: build prod e deploy Firebase Hosting
