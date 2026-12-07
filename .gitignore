@@ -16,3 +16,4 @@ casa-openspec/
 .neon
 node_modules/
 .env.local
+.vscode/chrome-debug/

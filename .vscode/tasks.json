@@ -1,0 +1,93 @@
+{
+  // I task sono di tipo "process": non passano dalla shell, quindi funzionano uguale
+  // con PowerShell, cmd o bash.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "db: avvia",
+      "detail": "PostgreSQL locale in Docker (richiede Docker Desktop avviato)",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "up", "-d", "--wait"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: strumenti",
+      "detail": "Ripristina dotnet-ef dal manifest locale",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["tool", "restore"],
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "db: migrations",
+      "detail": "Applica le migrations EF Core al database locale",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "ef",
+        "database",
+        "update",
+        "--project",
+        "src/Casa.Infrastructure",
+        "--startup-project",
+        "src/Casa.Api"
+      ],
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "dependsOn": ["db: avvia", "backend: strumenti"],
+      "dependsOrder": "sequence",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "backend: build",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/backend/src/Casa.Api/Casa.Api.csproj",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "dependsOn": "db: migrations",
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "frontend: serve",
+      "detail": "ng serve su http://localhost:4200",
+      "type": "npm",
+      "script": "start",
+      "path": "frontend",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "angular",
+        "pattern": { "regexp": "^\\s*(?:✘\\s*)?\\[ERROR\\]\\s+(.*)$", "message": 1 },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "(Building|Changes detected|Initial chunk files)",
+          // Il server è pronto solo quando stampa "Local: http://localhost:4200".
+          // Tra "Local" e ":" ci sono codici colore ANSI, quindi ".*" e non "\\s+".
+          "endsPattern": "(Application bundle generation failed|Local.*:.*http://localhost)"
+        }
+      }
+    },
+    {
+      "label": "frontend: stop",
+      "detail": "Ferma ng serve quando termina il debug",
+      "type": "shell",
+      "command": "echo ${input:fermaFrontend}",
+      "problemMatcher": [],
+      "presentation": { "reveal": "never" }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "fermaFrontend",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "frontend: serve"
+    }
+  ]
+}
