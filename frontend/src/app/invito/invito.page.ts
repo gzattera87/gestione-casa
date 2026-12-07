@@ -11,6 +11,7 @@ import { AuthService } from '../core/auth.service';
 import { messaggioErrore } from '../core/errori';
 import { salvaInvitoInSospeso } from '../core/invito-in-sospeso';
 import type { AnteprimaInvito } from '../core/modelli';
+import { SbloccoBiometricoService } from '../core/sblocco-biometrico.service';
 
 type Stato = 'caricamento' | 'anteprima' | 'non-valido' | 'errore';
 
@@ -26,6 +27,7 @@ type Stato = 'caricamento' | 'anteprima' | 'non-valido' | 'errore';
 })
 export class InvitoPage implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly sblocco = inject(SbloccoBiometricoService);
   private readonly servizio = inject(AbitazioniService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly router = inject(Router);
@@ -47,6 +49,10 @@ export class InvitoPage implements OnInit {
     if (!this.auth.autenticato()) {
       await salvaInvitoInSospeso(this.codice());
       await this.router.navigateByUrl('/login', { replaceUrl: true });
+      return;
+    }
+    // Con lo sblocco biometrico attivo, nessuna API prima della verifica.
+    if (!(await this.sblocco.attendiSblocco())) {
       return;
     }
     await this.carica();

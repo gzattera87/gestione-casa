@@ -1,0 +1,26 @@
+@if (bloccato()) {
+  <div class="sblocco" role="dialog" aria-modal="true" aria-labelledby="sblocco-titolo">
+    <ion-icon aria-hidden="true" name="lock-closed" class="logo" color="primary"></ion-icon>
+    <h1 id="sblocco-titolo">Casa è bloccata</h1>
+    <ion-text color="medium">
+      <p>Usa impronta digitale o Face ID per continuare.</p>
+    </ion-text>
+
+    @if (fallito()) {
+      <ion-text color="danger" role="alert">
+        <p>Verifica non riuscita.</p>
+      </ion-text>
+    }
+
+    <ion-button expand="block" (click)="sblocca()" [disabled]="inCorso()">
+      @if (inCorso()) {
+        <ion-spinner name="crescent" slot="start"></ion-spinner>
+      } @else {
+        <ion-icon aria-hidden="true" name="finger-print" slot="start"></ion-icon>
+      }
+      {{ fallito() ? 'Riprova' : 'Sblocca' }}
+    </ion-button>
+
+    <ion-button fill="clear" size="small" (click)="esci()">Esci e accedi con Google</ion-button>
+  </div>
+}

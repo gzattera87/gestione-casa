@@ -1,5 +1,9 @@
 <ion-app>
-  <ion-router-outlet></ion-router-outlet>
+  <ion-router-outlet
+    [attr.inert]="bloccato() ? '' : null"
+    [attr.aria-hidden]="bloccato() ? 'true' : null"
+  ></ion-router-outlet>
+  <app-sblocco></app-sblocco>
   @if (etichettaAmbiente(); as etichetta) {
     <div class="ambiente" role="status" [attr.aria-label]="'Ambiente ' + etichetta">{{ etichetta }}</div>
   }
