@@ -23,7 +23,9 @@ bootstrapApplication(AppComponent, {
   providers: [
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     { provide: LOCALE_ID, useValue: 'it-IT' },
-    provideIonicAngular(),
+    // I modali dichiarano i parametri come input() signal: senza setInput Ionic
+    // assegnerebbe i componentProps sovrascrivendo i signal ("x is not a function").
+    provideIonicAngular({ useSetInputAPI: true }),
     provideRouter(routes, withPreloading(PreloadAllModules), withComponentInputBinding()),
     provideHttpClient(withInterceptors([authInterceptor])),
     provideServiceWorker('ngsw-worker.js', {
