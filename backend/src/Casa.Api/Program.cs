@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Casa.Api.Abitazioni;
 using Casa.Api.Anagrafiche;
 using Casa.Api.Autenticazione;
@@ -32,7 +33,12 @@ builder.Services.AddSingleton<CacheAppartenenza>();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 NomiCampi.UsaNomiJson();
 
+builder.Services.AddScoped<GestioneMembri>();
+
 // Moduli di endpoint sotto /api/v1/abitazioni/{abitazioneId}.
+builder.Services.AddSingleton<IModuloAbitazione, GestioneAbitazioniEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, MembriEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, InvitiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, CategorieEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, ModalitaPagamentoEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, MovimentiEndpoints>();
@@ -54,6 +60,27 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyHeader()
     .AllowAnyMethod()));
 
+// Link d'invito: verso l'origine della richiesta se ammessa, altrimenti verso l'app pubblicata.
+var urlApp = builder.Configuration["App:Url"];
+builder.Services.AddSingleton(new LinkInviti(
+    originiCors,
+    string.IsNullOrWhiteSpace(urlApp) ? $"https://{firebaseProjectId}.web.app" : urlApp));
+
+// Rate limiting sulle rotte /api/v1/inviti/{codice}: scoraggia i tentativi di indovinare i codici.
+var richiesteInviti = builder.Configuration.GetValue("RateLimiting:Inviti:RichiesteAlMinuto", 20);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(InvitiEndpoints.PoliticaRateLimiting, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("user_id")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "anonimo",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = richiesteInviti,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+        }));
+});
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
@@ -62,6 +89,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseMiddleware<ProvisioningUtenteMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" }))
     .AllowAnonymous()
@@ -69,6 +97,8 @@ app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" }))
 
 var v1 = app.MapGroup("/api/v1").RequireAuthorization();
 v1.MapMe();
+GestioneAbitazioniEndpoints.MapCreaAbitazione(v1);
+InvitiEndpoints.MapInvitiPubblici(v1);
 v1.MapAbitazione(app.Services);
 
 app.Run();

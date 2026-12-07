@@ -1,0 +1,71 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="'/tabs/impostazioni/abitazioni/' + id()" text="Indietro"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Membri</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (membri(); as elenco) {
+  <ion-list [inset]="true">
+    <ion-list-header><ion-label>{{ abitazione()?.nome }}</ion-label></ion-list-header>
+    @for (m of elenco; track m.id) {
+    <ion-item [button]="amministratore()" [detail]="false" (click)="gestisci(m)">
+      <ion-icon
+        aria-hidden="true"
+        [name]="m.ruolo === 'Amministratore' ? 'shield-checkmark' : 'person-circle'"
+        slot="start"
+      ></ion-icon>
+      <ion-label>
+        <h2>{{ m.nome ?? m.email }} @if (m.sonoIo) { (tu) }</h2>
+        <p>{{ m.email }}</p>
+      </ion-label>
+      <ion-note slot="end">{{ m.ruolo }}</ion-note>
+    </ion-item>
+    }
+  </ion-list>
+
+  @if (amministratore()) {
+  <div class="ion-padding-horizontal">
+    <ion-button expand="block" (click)="invita()">
+      <ion-icon name="person-add" slot="start" aria-hidden="true"></ion-icon>
+      Invita qualcuno
+    </ion-button>
+  </div>
+
+  @if (inviti().length > 0) {
+  <ion-list [inset]="true">
+    <ion-list-header><ion-label>Inviti attivi</ion-label></ion-list-header>
+    @for (i of inviti(); track i.id) {
+    <ion-item-sliding #sliding>
+      <ion-item [button]="true" [detail]="false" (click)="condividi(i)">
+        <ion-icon aria-hidden="true" name="link" slot="start"></ion-icon>
+        <ion-label>
+          <h2>{{ i.ruolo }}</h2>
+          <p>Scade il {{ i.scadeIl | date: 'd MMM, HH:mm' }} · da {{ i.creatoDaNome }}</p>
+        </ion-label>
+        <ion-icon aria-label="Condividi di nuovo" name="share-social" slot="end"></ion-icon>
+      </ion-item>
+      <ion-item-options side="end">
+        <ion-item-option color="danger" (click)="revoca(i, sliding)">
+          <ion-icon slot="icon-only" name="trash" aria-label="Revoca"></ion-icon>
+        </ion-item-option>
+      </ion-item-options>
+    </ion-item-sliding>
+    }
+  </ion-list>
+  <ion-note class="suggerimento">Tocca un invito per condividerlo di nuovo, scorri a sinistra per revocarlo.</ion-note>
+  } } @else {
+  <ion-text color="medium"
+    ><p class="suggerimento">Solo un Amministratore può invitare e gestire i membri.</p></ion-text
+  >
+  } } @else {
+  <ion-list [inset]="true">
+    @for (i of [1, 2]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+</ion-content>

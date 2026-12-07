@@ -9,6 +9,11 @@ export const routes: Routes = [
     loadComponent: () => import('./login/login.page').then((m) => m.LoginPage),
   },
   {
+    // Link d'invito condiviso: aperto anche senza sessione, la pagina passa dal login.
+    path: 'invito/:codice',
+    loadComponent: () => import('./invito/invito.page').then((m) => m.InvitoPage),
+  },
+  {
     path: 'tabs',
     canActivate: [authGuard],
     loadChildren: () => import('./tabs/tabs.routes').then((m) => m.routes),

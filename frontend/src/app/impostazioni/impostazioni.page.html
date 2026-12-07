@@ -23,15 +23,17 @@
         }
       </ion-label>
     </ion-item>
-    @if (abitazione(); as a) {
-    <ion-item>
+    <ion-item [button]="true" routerLink="/tabs/impostazioni/abitazioni">
       <ion-icon aria-hidden="true" name="home" slot="start"></ion-icon>
       <ion-label>
-        <h2>{{ a.nome }}</h2>
-        <p>{{ a.ruolo }}</p>
+        <h2>Abitazioni</h2>
+        @if (abitazione(); as a) {
+        <p>{{ a.nome }} · {{ a.ruolo }}</p>
+        } @else {
+        <p>Crea, condividi e gestisci i membri</p>
+        }
       </ion-label>
     </ion-item>
-    }
   </ion-list>
 
   <ion-list [inset]="true">

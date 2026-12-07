@@ -5,6 +5,7 @@ import { addIcons } from 'ionicons';
 import { home, logoGoogle } from 'ionicons/icons';
 
 import { AuthService } from '../core/auth.service';
+import { prendiInvitoInSospeso } from '../core/invito-in-sospeso';
 
 @Component({
   selector: 'app-login',
@@ -30,7 +31,11 @@ export class LoginPage {
       const esito = await this.auth.accediConGoogle();
       // Login annullato: si resta qui senza chiamare le API.
       if (esito === 'ok') {
-        await this.router.navigateByUrl('/tabs', { replaceUrl: true });
+        // Arrivati da un link d'invito: dopo il login si torna all'invito.
+        const invito = await prendiInvitoInSospeso();
+        await this.router.navigateByUrl(invito ? `/invito/${encodeURIComponent(invito)}` : '/tabs', {
+          replaceUrl: true,
+        });
       }
     } catch {
       this.errore.set('Accesso non riuscito. Riprova.');

@@ -1,4 +1,5 @@
 import { Component, type OnInit, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { pieChart, receipt, settings, swapVertical } from 'ionicons/icons';
@@ -13,6 +14,7 @@ import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 })
 export class TabsPage implements OnInit {
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
+  private readonly router = inject(Router);
 
   readonly errore = signal<string | null>(null);
 
@@ -31,6 +33,10 @@ export class TabsPage implements OnInit {
   private async carica(): Promise<void> {
     try {
       await this.abitazioneCorrente.inizializza();
+      // Nessuna abitazione (es. ha eliminato o abbandonato l'ultima): si propone di crearne una.
+      if (this.abitazioneCorrente.abitazioni().length === 0) {
+        await this.router.navigateByUrl('/tabs/impostazioni/abitazioni');
+      }
     } catch {
       this.errore.set('Impossibile caricare le abitazioni. Controlla la connessione.');
     }

@@ -24,6 +24,18 @@ export const routes: Routes = [
         loadComponent: () => import('../impostazioni/impostazioni.page').then((m) => m.ImpostazioniPage),
       },
       {
+        path: 'impostazioni/abitazioni',
+        loadComponent: () => import('../abitazioni/abitazioni.page').then((m) => m.AbitazioniPage),
+      },
+      {
+        path: 'impostazioni/abitazioni/:id',
+        loadComponent: () => import('../abitazioni/abitazione.page').then((m) => m.AbitazionePage),
+      },
+      {
+        path: 'impostazioni/abitazioni/:id/membri',
+        loadComponent: () => import('../abitazioni/membri.page').then((m) => m.MembriPage),
+      },
+      {
         path: 'impostazioni/categorie',
         loadComponent: () => import('../anagrafiche/categorie.page').then((m) => m.CategoriePage),
       },

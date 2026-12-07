@@ -1,0 +1,22 @@
+.vuoto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 24px;
+  text-align: center;
+
+  > ion-icon {
+    font-size: 64px;
+  }
+}
+
+.suggerimento {
+  display: block;
+  padding: 0 20px;
+  font-size: 0.85rem;
+}
+
+.sezione-azioni {
+  margin-top: 24px;
+}

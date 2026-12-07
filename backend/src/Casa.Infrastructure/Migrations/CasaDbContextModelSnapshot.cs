@@ -185,6 +185,65 @@ namespace Casa.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Casa.Domain.InvitoAbitazione", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AbitazioneId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Codice")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("CreatoDaUtenteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateTimeOffset>("ModificatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateTimeOffset?>("RevocatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<short>("Ruolo")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTimeOffset>("ScadeIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int?>("UsatoDaUtenteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("UsatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AbitazioneId");
+
+                    b.HasIndex("Codice")
+                        .IsUnique();
+
+                    b.HasIndex("CreatoDaUtenteId");
+
+                    b.HasIndex("UsatoDaUtenteId");
+
+                    b.ToTable("InvitoAbitazione", t =>
+                        {
+                            t.HasCheckConstraint("CK_InvitoAbitazione_Ruolo", "\"Ruolo\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_InvitoAbitazione_Uso", "(\"UsatoIl\" IS NULL) = (\"UsatoDaUtenteId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Casa.Domain.MembroAbitazione", b =>
                 {
                     b.Property<int>("Id")
@@ -489,6 +548,32 @@ namespace Casa.Infrastructure.Migrations
                         .HasForeignKey("AbitazioneId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Casa.Domain.InvitoAbitazione", b =>
+                {
+                    b.HasOne("Casa.Domain.Abitazione", "Abitazione")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Utente", "CreatoDa")
+                        .WithMany()
+                        .HasForeignKey("CreatoDaUtenteId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Utente", "UsatoDa")
+                        .WithMany()
+                        .HasForeignKey("UsatoDaUtenteId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Abitazione");
+
+                    b.Navigation("CreatoDa");
+
+                    b.Navigation("UsatoDa");
                 });
 
             modelBuilder.Entity("Casa.Domain.MembroAbitazione", b =>

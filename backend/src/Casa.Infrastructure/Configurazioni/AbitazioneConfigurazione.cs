@@ -9,7 +9,7 @@ internal sealed class AbitazioneConfigurazione : IEntityTypeConfiguration<Abitaz
     public void Configure(EntityTypeBuilder<Abitazione> builder)
     {
         builder.ConfiguraEntita();
-        builder.Property(a => a.Nome).HasMaxLength(60).IsRequired();
-        builder.Property(a => a.Indirizzo).HasMaxLength(200);
+        builder.Property(a => a.Nome).HasMaxLength(Abitazione.LunghezzaNome).IsRequired();
+        builder.Property(a => a.Indirizzo).HasMaxLength(Abitazione.LunghezzaIndirizzo);
     }
 }
