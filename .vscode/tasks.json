@@ -74,6 +74,18 @@
       }
     },
     {
+      "label": "frontend: login Google",
+      "detail": "Apre Chrome SENZA debugger sul profilo di debug, per fare il login una volta sola",
+      // Google blocca il login nei browser controllati da un debugger ("browser non sicuro").
+      // La sessione Firebase resta salvata nel profilo .vscode/chrome-debug, quindi dopo
+      // questo login le sessioni F5 risultano già autenticate. Chiudere prima il Chrome di debug.
+      "type": "process",
+      "command": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "args": ["--user-data-dir=${workspaceFolder}/.vscode/chrome-debug", "http://localhost:4200/login"],
+      "dependsOn": "frontend: serve",
+      "problemMatcher": []
+    },
+    {
       "label": "frontend: stop",
       "detail": "Ferma ng serve quando termina il debug",
       "type": "shell",
