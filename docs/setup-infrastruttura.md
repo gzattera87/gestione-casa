@@ -1,0 +1,88 @@
+# Setup infrastruttura: resoconto
+
+Riepilogo della configurazione cloud e CI/CD fatta per chiudere la change OpenSpec `setup-fondamenta` (task 1.x e 6.x). Data: 7 dicembre 2026.
+
+## Punti principali
+
+- **Due progetti Google separati.** Firebase (Auth e Hosting) sta in `gestione-casa-69336`. Cloud Run e le risorse collegate stanno in `gestione-casa-api-516923`. Funziona perché il backend valida i token Firebase solo in base all'id del progetto Firebase.
+- **Deploy da GitHub senza chiavi verso GCP.** Il workflow del backend si autentica con Workload Identity Federation, accettata solo dal repository `gzattera87/gestione-casa`.
+- **Due connection string Neon.** Il backend su Cloud Run usa quella *pooled* (`-pooler`), letta da Secret Manager. Le migrations in pipeline usano quella *diretta*, salvata come segreto GitHub. Entrambe sono in formato Npgsql e puntano al database `casa`.
+- **Costi sotto controllo.** Budget alert da 1 €, con avvisi al 50% e al 100%. Cloud Run è configurato con `min-instances=0` e al massimo 2 istanze.
+- **URL dell'API noto in anticipo.** Cloud Run assegna al servizio un URL prevedibile, `https://casa-api-665297415089.europe-west1.run.app`, già impostato nel frontend di produzione.
+
+## Riferimenti
+
+| Cosa | Valore |
+|---|---|
+| Progetto Firebase | `gestione-casa-69336` (numero 74594314757) |
+| Progetto GCP (Cloud Run) | `gestione-casa-api-516923` (numero 665297415089) |
+| Progetto Neon | `gestione-casa` (`dark-cell-60571417`), regione `aws-eu-central-1`, branch `production` |
+| Database | `casa`, owner `neondb_owner` |
+| Regione Cloud Run | `europe-west1` |
+| Servizio Cloud Run | `casa-api` |
+| URL API | `https://casa-api-665297415089.europe-west1.run.app` |
+| URL frontend | `https://gestione-casa-69336.web.app` |
+
+## Cosa è stato fatto
+
+### Neon (task 1.3)
+
+- Creato il database `casa` sul branch `production`, accanto al database di default `neondb`.
+
+### Firebase (task 1.1)
+
+- Provider di accesso Google già attivo. Domini autorizzati: `localhost`, `gestione-casa-69336.firebaseapp.com`, `gestione-casa-69336.web.app`.
+- Sito Hosting `gestione-casa-69336` già presente. API Firebase Hosting abilitata.
+- Creato il service account `github-hosting@gestione-casa-69336.iam.gserviceaccount.com`, con i ruoli Firebase Hosting Admin, API Keys Viewer e Cloud Run Viewer. La sua chiave JSON è solo nel segreto GitHub `FIREBASE_SERVICE_ACCOUNT`: nessuna copia locale.
+
+### Google Cloud (task 1.2)
+
+- Fatturazione attiva. API abilitate: Cloud Run, Artifact Registry, Secret Manager, IAM Credentials, Cloud Build, Billing Budgets.
+- Repository Docker `casa` su Artifact Registry, in `europe-west1`.
+- Service account di deploy `casa-deploy@gestione-casa-api-516923.iam.gserviceaccount.com`, con i ruoli:
+  - Cloud Run Admin
+  - Artifact Registry Writer
+  - Service Account User
+  - Secret Manager Secret Accessor
+- Workload Identity: pool `github` con provider OIDC `github`. Ammette solo token con `assertion.repository == 'gzattera87/gestione-casa'`. Il repository può impersonare `casa-deploy`.
+- Secret Manager: secret `casa-connection-string` con la connection string pooled. Lo può leggere il service account di runtime di Cloud Run (`665297415089-compute@developer.gserviceaccount.com`).
+- Budget "gestione-casa 1 EUR" sull'account di fatturazione, limitato a questo progetto.
+
+### GitHub (task 1.4)
+
+Repository `gzattera87/gestione-casa`, monorepo con `/backend`, `/frontend`, `/openspec`.
+
+Variabili Actions:
+
+| Nome | Valore |
+|---|---|
+| `GCP_PROJECT_ID` | `gestione-casa-api-516923` |
+| `FIREBASE_PROJECT_ID` | `gestione-casa-69336` |
+
+Segreti Actions:
+
+| Nome | Contenuto |
+|---|---|
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | `projects/665297415089/locations/global/workloadIdentityPools/github/providers/github` |
+| `GCP_SERVICE_ACCOUNT` | `casa-deploy@gestione-casa-api-516923.iam.gserviceaccount.com` |
+| `NEON_MIGRATIONS_CONNECTION_STRING` | connection string Neon diretta (senza `-pooler`), database `casa` |
+| `FIREBASE_SERVICE_ACCOUNT` | chiave JSON di `github-hosting` |
+
+### Modifiche al codice
+
+- `.github/workflows/backend.yml`: aggiunte le origini CORS di produzione (`https://<firebase>.web.app` e `https://<firebase>.firebaseapp.com`) come variabili d'ambiente di Cloud Run. Prima l'elenco era vuoto e il frontend online avrebbe ricevuto errori CORS.
+- `frontend/src/environments/environment.prod.ts`: `apiUrl` punta al servizio Cloud Run.
+- `frontend/.firebaserc`: progetto di default `gestione-casa-69336`.
+
+### CI/CD (task 6.x)
+
+Un push su `main` avvia due workflow:
+
+- **Backend:** build e test, push dell'immagine su Artifact Registry, migration bundle EF Core applicato a Neon, poi deploy su Cloud Run.
+- **Frontend:** lint, test unitari e build di produzione, poi deploy su Firebase Hosting (canale `live`).
+
+## Manutenzione
+
+- **Cambiare la password Neon:** aggiorna il secret `casa-connection-string` con `gcloud secrets versions add` e il segreto GitHub `NEON_MIGRATIONS_CONNECTION_STRING`.
+- **Ruotare la chiave Firebase:** crea una nuova chiave per `github-hosting`, aggiorna `FIREBASE_SERVICE_ACCOUNT`, poi elimina la chiave vecchia.
+- **Aggiungere un dominio personalizzato:** aggiungilo ai domini autorizzati di Firebase Auth e alle variabili `Cors__Origini__N` in `backend.yml`.

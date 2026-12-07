@@ -2,7 +2,7 @@
 #
 # Configurazione richiesta nel repository GitHub:
 #   Variables (Settings → Secrets and variables → Actions → Variables)
-#     GCP_PROJECT_ID            id del progetto GCP (= progetto Firebase)
+#     GCP_PROJECT_ID            id del progetto GCP che ospita Cloud Run (può differire da Firebase)
 #     FIREBASE_PROJECT_ID       id del progetto Firebase (audience dei token)
 #   Secrets
 #     GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<n>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
@@ -108,5 +108,7 @@ jobs:
             --port=8080
           env_vars: |
             Firebase__ProjectId=${{ vars.FIREBASE_PROJECT_ID }}
+            Cors__Origini__0=https://${{ vars.FIREBASE_PROJECT_ID }}.web.app
+            Cors__Origini__1=https://${{ vars.FIREBASE_PROJECT_ID }}.firebaseapp.com
           secrets: |
             ConnectionStrings__Casa=casa-connection-string:latest

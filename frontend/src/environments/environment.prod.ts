@@ -1,7 +1,7 @@
 export const environment = {
   production: true,
   // URL del servizio Cloud Run (europe-west1).
-  apiUrl: 'https://DA-CONFIGURARE.europe-west1.run.app',
+  apiUrl: 'https://casa-api-665297415089.europe-west1.run.app',
   firebase: {
   apiKey: "AIzaSyBXuqao8OPyDpRVQmqB0n9e43j-YcdDfNg",
   authDomain: "gestione-casa-69336.firebaseapp.com",
