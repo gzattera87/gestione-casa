@@ -81,6 +81,7 @@ jobs:
       - name: Migration bundle
         run: |
           dotnet tool restore
+          dotnet restore
           dotnet ef migrations bundle \
             --project src/Casa.Infrastructure \
             --startup-project src/Casa.Api \
