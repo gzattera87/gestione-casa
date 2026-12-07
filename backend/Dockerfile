@@ -9,7 +9,7 @@ COPY Casa.sln ./
 COPY src/Casa.Domain/Casa.Domain.csproj src/Casa.Domain/
 COPY src/Casa.Infrastructure/Casa.Infrastructure.csproj src/Casa.Infrastructure/
 COPY src/Casa.Api/Casa.Api.csproj src/Casa.Api/
-RUN dotnet restore src/Casa.Api/Casa.Api.csproj -r linux-x64
+RUN dotnet restore src/Casa.Api/Casa.Api.csproj -r linux-x64 -p:PublishReadyToRun=true
 
 COPY src/ src/
 RUN dotnet publish src/Casa.Api/Casa.Api.csproj \
