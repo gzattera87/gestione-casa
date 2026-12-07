@@ -113,6 +113,17 @@ Tutti i 31 task di `setup-fondamenta` risultano completati.
 - Archiviare la change `setup-fondamenta` (`openspec archive`).
 - Iniziare `add-anagrafiche`.
 
+## Ambiente dev
+
+In questa fase iniziale il backend pubblicato usa il branch Neon `dev` (`br-blue-water-bgcx5pct`), database `casa`, al posto di `production`. Il branch non ha scadenza.
+
+- **Scelta dell'ambiente:** la variabile `AMBIENTE` in `.github/workflows/backend.yml`, con valore `dev` oppure `produzione`.
+  - In `dev` le migrations usano il segreto GitHub `NEON_MIGRATIONS_CONNECTION_STRING_DEV`.
+  - In `dev` Cloud Run legge il secret `casa-connection-string-dev`.
+  - In `produzione` si usano i segreti senza suffisso, che restano invariati.
+- **Indicatore in interfaccia:** il backend riceve `App__Ambiente` e lo espone in `GET /health`. Il frontend mostra un'etichetta in alto al centro quando l'ambiente non è `produzione`: `DEV` sul backend pubblicato, `LOCALE` in sviluppo locale.
+- **Passaggio a produzione:** imposta `AMBIENTE: produzione` e fai push su `main`. Le migrations vengono applicate al branch `production` prima del deploy.
+
 ## Manutenzione
 
 - **Cambiare la password Neon:** aggiorna il secret `casa-connection-string` con `gcloud secrets versions add` e il segreto GitHub `NEON_MIGRATIONS_CONNECTION_STRING`.
