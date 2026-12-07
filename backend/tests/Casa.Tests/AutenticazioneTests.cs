@@ -13,6 +13,8 @@ public sealed class AutenticazioneTests(DatabaseFixture database) : ApiTestBase(
         var risposta = await Factory.CreateClient().GetAsync("/health");
 
         Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        // Senza App:Ambiente si assume produzione.
+        Assert.Contains("\"ambiente\":\"produzione\"", await risposta.Content.ReadAsStringAsync());
     }
 
     [Fact]

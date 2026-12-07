@@ -1,0 +1,16 @@
+// Etichetta d'ambiente (DEV, LOCALE): in alto al centro, sopra ogni pagina, non cliccabile.
+.ambiente {
+  position: fixed;
+  top: env(safe-area-inset-top, 0);
+  left: 50%;
+  z-index: 100000;
+  transform: translateX(-50%);
+  padding: 1px 10px;
+  border-radius: 0 0 8px 8px;
+  background: var(--ion-color-warning, #ffc409);
+  color: var(--ion-color-warning-contrast, #000);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}

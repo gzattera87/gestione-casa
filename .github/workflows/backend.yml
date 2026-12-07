@@ -8,8 +8,12 @@
 #     GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<n>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
 #     GCP_SERVICE_ACCOUNT             service account di deploy (Cloud Run Admin, Artifact Registry Writer,
 #                                     Service Account User, Secret Manager Secret Accessor)
-#     NEON_MIGRATIONS_CONNECTION_STRING  connection string Neon DIRETTA (non -pooler) per le migrations
-#   Secret Manager (GCP): secret "casa-connection-string" con la connection string Neon pooled (-pooler)
+#     NEON_MIGRATIONS_CONNECTION_STRING      connection string Neon DIRETTA (non -pooler), branch production
+#     NEON_MIGRATIONS_CONNECTION_STRING_DEV  connection string Neon DIRETTA (non -pooler), branch dev
+#   Secret Manager (GCP): connection string Neon pooled (-pooler) del database "casa"
+#     casa-connection-string      branch production
+#     casa-connection-string-dev  branch dev
+#   L'ambiente usato è scelto da AMBIENTE qui sotto.
 #   Artifact Registry: repository Docker "casa" in europe-west1
 
 name: Backend
@@ -26,6 +30,9 @@ env:
   REGION: europe-west1
   SERVICE: casa-api
   DOTNET_NOLOGO: true
+  # Database di riferimento: "dev" (branch Neon dev) o "produzione" (branch production).
+  # In dev il frontend mostra un'etichetta DEV.
+  AMBIENTE: dev
 
 defaults:
   run:
@@ -92,7 +99,7 @@ jobs:
             --force
       - name: Applica migrations
         env:
-          CONNECTION_STRING: ${{ secrets.NEON_MIGRATIONS_CONNECTION_STRING }}
+          CONNECTION_STRING: ${{ env.AMBIENTE == 'dev' && secrets.NEON_MIGRATIONS_CONNECTION_STRING_DEV || secrets.NEON_MIGRATIONS_CONNECTION_STRING }}
         run: ./efbundle --connection "$CONNECTION_STRING"
 
       - uses: google-github-actions/deploy-cloudrun@v2
@@ -111,5 +118,6 @@ jobs:
             Firebase__ProjectId=${{ vars.FIREBASE_PROJECT_ID }}
             Cors__Origini__0=https://${{ vars.FIREBASE_PROJECT_ID }}.web.app
             Cors__Origini__1=https://${{ vars.FIREBASE_PROJECT_ID }}.firebaseapp.com
+            App__Ambiente=${{ env.AMBIENTE }}
           secrets: |
-            ConnectionStrings__Casa=casa-connection-string:latest
+            ConnectionStrings__Casa=${{ env.AMBIENTE == 'dev' && 'casa-connection-string-dev' || 'casa-connection-string' }}:latest

@@ -91,7 +91,14 @@ app.UseMiddleware<ProvisioningUtenteMiddleware>();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" }))
+// Ambiente del database (dev, locale, produzione): il frontend lo mostra quando non è produzione.
+var ambiente = builder.Configuration["App:Ambiente"];
+if (string.IsNullOrWhiteSpace(ambiente))
+{
+    ambiente = "produzione";
+}
+
+app.MapGet("/health", () => TypedResults.Ok(new { status = "ok", ambiente }))
     .AllowAnonymous()
     .WithName("Health");
 
