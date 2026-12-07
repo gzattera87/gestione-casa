@@ -13,3 +13,6 @@ appsettings.*.local.json
 # Archivi di lavoro
 casa-openspec.zip
 casa-openspec/
+.neon
+node_modules/
+.env.local
