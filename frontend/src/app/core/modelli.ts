@@ -227,3 +227,49 @@ export interface FiltriBollette {
   anno?: number | null;
   stato?: StatoBolletta | null;
 }
+
+/** Risposta di GET/PUT /api/v1/abitazioni/{id} e POST /api/v1/abitazioni. */
+export interface AbitazioneDettaglio {
+  id: number;
+  nome: string;
+  indirizzo: string | null;
+  /** Ruolo dell'utente corrente. */
+  ruolo: RuoloAbitazione;
+  numeroMembri: number;
+}
+
+/** Body di creazione e modifica di un'abitazione. */
+export interface AbitazioneRichiesta {
+  nome: string;
+  indirizzo: string | null;
+}
+
+export interface Membro {
+  /** Id del membro (non dell'utente): si usa nelle rotte /membri/{id}. */
+  id: number;
+  utenteId: number;
+  nome: string | null;
+  email: string;
+  ruolo: RuoloAbitazione;
+  sonoIo: boolean;
+}
+
+export interface Invito {
+  id: number;
+  ruolo: RuoloAbitazione;
+  /** Link da condividere: https://<app>/invito/<codice>. */
+  link: string;
+  scadeIl: string;
+  creatoDaNome: string;
+  creatoIl: string;
+}
+
+/** Risposta di GET /api/v1/inviti/{codice}. */
+export interface AnteprimaInvito {
+  abitazioneId: number;
+  abitazioneNome: string;
+  invitanteNome: string;
+  ruolo: RuoloAbitazione;
+  scadeIl: string;
+  giaMembro: boolean;
+}

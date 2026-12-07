@@ -1,0 +1,44 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/impostazioni" text="Impostazioni"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Abitazioni</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (abitazioni().length === 0) { @if (me()) {
+  <div class="vuoto">
+    <ion-icon aria-hidden="true" name="home" color="medium"></ion-icon>
+    <ion-text color="medium"><p>Non fai parte di nessuna abitazione. Creane una per iniziare.</p></ion-text>
+    <ion-button (click)="nuova()">Crea abitazione</ion-button>
+  </div>
+  } } @else {
+  <ion-list [inset]="true">
+    @for (a of abitazioni(); track a.id) {
+    <ion-item [button]="true" [routerLink]="['/tabs/impostazioni/abitazioni', a.id]">
+      <ion-icon aria-hidden="true" name="home" slot="start"></ion-icon>
+      <ion-label>
+        <h2>{{ a.nome }}</h2>
+        <p>{{ a.ruolo }}</p>
+      </ion-label>
+      @if (a.id === abitazioneId()) {
+      <ion-note slot="end" color="success">
+        <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon> Corrente
+      </ion-note>
+      }
+    </ion-item>
+    }
+  </ion-list>
+  <ion-note class="suggerimento">
+    Ogni abitazione ha i propri movimenti, bollette e anagrafiche. Puoi passare da una all'altra dal selettore in alto.
+  </ion-note>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="nuova()" aria-label="Nuova abitazione">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

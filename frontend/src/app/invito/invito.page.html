@@ -1,0 +1,40 @@
+<ion-content class="ion-padding">
+  <div class="invito">
+    @switch (stato()) { @case ('caricamento') {
+    <ion-spinner name="crescent" aria-label="Caricamento"></ion-spinner>
+    } @case ('anteprima') { @if (anteprima(); as a) {
+    <ion-icon aria-hidden="true" name="mail-open" class="icona" color="primary"></ion-icon>
+    <h1>{{ a.abitazioneNome }}</h1>
+    @if (a.giaMembro) {
+    <ion-text color="medium"><p>Fai già parte di questa abitazione.</p></ion-text>
+    <ion-button expand="block" (click)="apri()">Apri {{ a.abitazioneNome }}</ion-button>
+    } @else {
+    <ion-text color="medium">
+      <p>
+        <strong>{{ a.invitanteNome }}</strong> ti invita a condividere entrate, uscite e bollette di questa abitazione
+        come <strong>{{ a.ruolo }}</strong>.
+      </p>
+    </ion-text>
+    <ion-button expand="block" (click)="accetta()" [disabled]="inCorso()">
+      @if (inCorso()) {
+      <ion-spinner name="crescent" slot="start"></ion-spinner>
+      } Accetta
+    </ion-button>
+    <ion-button expand="block" fill="clear" color="medium" (click)="rifiuta()" [disabled]="inCorso()">
+      Rifiuta
+    </ion-button>
+    } } } @case ('non-valido') {
+    <ion-icon aria-hidden="true" name="alert-circle" class="icona" color="medium"></ion-icon>
+    <h1>Invito non più valido</h1>
+    <ion-text color="medium">
+      <p>Il link è scaduto, è stato revocato o è già stato usato. Chiedi un nuovo invito a chi te l'ha mandato.</p>
+    </ion-text>
+    <ion-button expand="block" (click)="rifiuta()">Vai all'app</ion-button>
+    } @case ('errore') {
+    <ion-icon aria-hidden="true" name="alert-circle" class="icona" color="danger"></ion-icon>
+    <ion-text color="danger" role="alert"><p>{{ errore() }}</p></ion-text>
+    <ion-button expand="block" (click)="carica()">Riprova</ion-button>
+    <ion-button expand="block" fill="clear" color="medium" (click)="rifiuta()">Vai all'app</ion-button>
+    } }
+  </div>
+</ion-content>

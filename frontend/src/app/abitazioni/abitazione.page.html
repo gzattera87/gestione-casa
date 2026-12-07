@@ -1,0 +1,69 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/impostazioni/abitazioni" text="Abitazioni"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ abitazione()?.nome ?? 'Abitazione' }}</ion-title>
+    @if (amministratore()) {
+    <ion-buttons slot="end">
+      <ion-button (click)="modifica()" aria-label="Modifica nome e indirizzo">
+        <ion-icon slot="icon-only" name="create" aria-hidden="true"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (abitazione(); as a) {
+  <ion-list [inset]="true">
+    <ion-item>
+      <ion-label>
+        <h2>{{ a.nome }}</h2>
+        <p>{{ a.indirizzo ?? 'Nessun indirizzo' }}</p>
+      </ion-label>
+      <ion-note slot="end">{{ a.ruolo }}</ion-note>
+    </ion-item>
+    @if (corrente()) {
+    <ion-item>
+      <ion-icon aria-hidden="true" name="checkmark-circle" slot="start" color="success"></ion-icon>
+      <ion-label color="medium">Abitazione corrente</ion-label>
+    </ion-item>
+    } @else {
+    <ion-item [button]="true" [detail]="false" (click)="rendiCorrente()">
+      <ion-icon aria-hidden="true" name="checkmark-circle" slot="start"></ion-icon>
+      <ion-label>Passa a questa abitazione</ion-label>
+    </ion-item>
+    }
+  </ion-list>
+
+  <ion-list [inset]="true">
+    <ion-item [button]="true" [routerLink]="['/tabs/impostazioni/abitazioni', a.id, 'membri']">
+      <ion-icon aria-hidden="true" name="people" slot="start"></ion-icon>
+      <ion-label>
+        <h2>Membri</h2>
+        <p>{{ amministratore() ? 'Invita, cambia ruoli, rimuovi' : 'Chi condivide questa abitazione' }}</p>
+      </ion-label>
+      <ion-note slot="end">{{ a.numeroMembri }}</ion-note>
+    </ion-item>
+  </ion-list>
+
+  <ion-list [inset]="true" class="sezione-azioni">
+    <ion-list-header><ion-label>Zona pericolosa</ion-label></ion-list-header>
+    <ion-item [button]="true" [detail]="false" (click)="abbandona()">
+      <ion-icon aria-hidden="true" name="exit" slot="start" color="danger"></ion-icon>
+      <ion-label color="danger">Abbandona abitazione</ion-label>
+    </ion-item>
+    @if (amministratore()) {
+    <ion-item [button]="true" [detail]="false" (click)="elimina()">
+      <ion-icon aria-hidden="true" name="trash" slot="start" color="danger"></ion-icon>
+      <ion-label color="danger">Elimina abitazione</ion-label>
+    </ion-item>
+    }
+  </ion-list>
+  } @else {
+  <ion-list [inset]="true">
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+  </ion-list>
+  }
+</ion-content>

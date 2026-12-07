@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Casa.Domain;
 using Casa.Infrastructure;
-using Casa.Infrastructure.Contesto;
+using Casa.Infrastructure.Abitazioni;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
@@ -76,21 +76,8 @@ public sealed class ProvisioningUtente(IServiceScopeFactory scopeFactory, IMemor
         await using var transazione = await db.Database.BeginTransactionAsync(cancellationToken);
 
         var utente = new Utente { FirebaseUid = uid, Email = email, NomeVisualizzato = nome };
-        var abitazione = new Abitazione { Nome = Abitazione.NomePrimaAbitazione };
-        db.MembriAbitazione.Add(new MembroAbitazione
-        {
-            Utente = utente,
-            Abitazione = abitazione,
-            Ruolo = RuoloAbitazione.Amministratore,
-        });
-        await db.SaveChangesAsync(cancellationToken);
-
-        services.GetRequiredService<AbitazioneCorrente>().Imposta(abitazione.Id, RuoloAbitazione.Amministratore);
-        foreach (var datiIniziali in services.GetServices<IDatiInizialiAbitazione>())
-        {
-            await datiIniziali.CreaAsync(db, abitazione, cancellationToken);
-        }
-        await db.SaveChangesAsync(cancellationToken);
+        await services.GetRequiredService<CreazioneAbitazione>()
+            .CreaAsync(utente, Abitazione.NomePrimaAbitazione, indirizzo: null, cancellationToken);
 
         await transazione.CommitAsync(cancellationToken);
         return utente;

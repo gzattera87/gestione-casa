@@ -34,6 +34,13 @@ public sealed class ClientAnagrafiche
         return new ClientAnagrafiche(http, me!.Id, me.Abitazioni[0].Id);
     }
 
+    /// <summary>Lo stesso utente, legato a un'altra delle sue abitazioni.</summary>
+    public static async Task<ClientAnagrafiche> PerAbitazioneAsync(HttpClient http, int abitazioneId)
+    {
+        var me = await http.GetFromJsonAsync<MeTests.MeRisposta>("/api/v1/me");
+        return new ClientAnagrafiche(http, me!.Id, me.Abitazioni.Single(a => a.Id == abitazioneId).Id);
+    }
+
     public Task<HttpResponseMessage> PostAsync<T>(string url, T body) => Http.PostAsJsonAsync(url, body, Json);
 
     public Task<HttpResponseMessage> PutAsync<T>(string url, T body) => Http.PutAsJsonAsync(url, body, Json);
