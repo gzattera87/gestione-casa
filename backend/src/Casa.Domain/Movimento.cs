@@ -30,4 +30,7 @@ public class Movimento : Entita, IDiAbitazione
     public Utente CreatoDa { get; set; } = null!;
 
     public string? Descrizione { get; set; }
+
+    /// <summary>Bolletta pagata con questo movimento: si modifica o elimina solo dalla bolletta.</summary>
+    public Bolletta? Bolletta { get; set; }
 }

@@ -1,0 +1,54 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>Paga bolletta</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="conferma()">Conferma</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-list [inset]="true">
+    <ion-item lines="none">
+      <ion-label>
+        <h2>{{ bolletta().utenzaNome }}</h2>
+        <p>{{ bolletta().aCredito ? 'Rimborso' : 'Da pagare' }}</p>
+      </ion-label>
+      <ion-note slot="end">
+        <strong>{{ bolletta().importo | currency: 'EUR' }}</strong>
+      </ion-note>
+    </ion-item>
+  </ion-list>
+
+  <form [formGroup]="form" (ngSubmit)="conferma()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input formControlName="data" type="date" label="Data di pagamento" labelPlacement="stacked"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-select
+          formControlName="modalitaPagamentoId"
+          [label]="bolletta().aCredito ? 'Rimborsato su' : 'Pagata con'"
+          interface="action-sheet"
+          placeholder="Scegli"
+        >
+          @for (m of modalitaProposte(); track m.id) {
+            <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+    </ion-list>
+  </form>
+
+  <ion-note class="ion-padding-horizontal" style="display: block">
+    Verrà registrato il movimento collegato
+    {{ bolletta().aCredito ? 'di entrata su "Rimborsi utenze"' : 'di uscita su "Utenze"' }}. Per modificarlo o
+    eliminarlo usa la bolletta.
+  </ion-note>
+  @if (errore(); as messaggio) {
+    <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+  }
+</ion-content>

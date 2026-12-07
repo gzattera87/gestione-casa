@@ -1,5 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import type { ViewWillEnter } from '@ionic/angular';
 import {
   AlertController,
@@ -108,6 +109,7 @@ export class MovimentiPage implements ViewWillEnter {
   private readonly modali = inject(ModalController);
   private readonly alert = inject(AlertController);
   private readonly toast = inject(ToastController);
+  private readonly router = inject(Router);
 
   readonly mese = signal<Mese>(meseDi(new Date()));
   readonly filtri = signal<FiltriMovimenti>({});
@@ -221,6 +223,16 @@ export class MovimentiPage implements ViewWillEnter {
   }
 
   async apri(movimento?: Movimento): Promise<void> {
+    if (movimento?.bollettaId) {
+      // Il pagamento di una bolletta si modifica o annulla solo dalla bolletta.
+      const toast = await this.toast.create({
+        message: 'È il pagamento di una bolletta: modificalo dalla scheda Bollette.',
+        duration: 4000,
+        buttons: [{ text: 'Apri', handler: () => void this.router.navigateByUrl('/tabs/bollette') }],
+      });
+      await toast.present();
+      return;
+    }
     const modale = await this.modali.create({
       component: MovimentoModaleComponent,
       componentProps: { movimento: movimento ?? null, categorie: this.categorie(), modalita: this.modalita() },

@@ -1,0 +1,60 @@
+namespace Casa.Domain;
+
+/// <summary>
+/// Bolletta di un'utenza. <see cref="Importo"/> può essere negativo (conguaglio a credito):
+/// eccezione consapevole alla regola degli importi positivi, che vale per i movimenti.
+/// Quando è pagata ha la data di pagamento e il movimento collegato, altrimenti nessuno dei due.
+/// </summary>
+public class Bolletta : Entita, IDiAbitazione
+{
+    public const int LunghezzaNumeroDocumento = 40;
+    public const int LunghezzaNote = 500;
+
+    /// <summary>Una bolletta non pagata è "in scadenza" se scade entro questi giorni.</summary>
+    public const int GiorniPreavvisoScadenza = 7;
+
+    public int AbitazioneId { get; set; }
+
+    public int UtenzaId { get; set; }
+    public Utenza Utenza { get; set; } = null!;
+
+    public string? NumeroDocumento { get; set; }
+    public DateOnly? DataEmissione { get; set; }
+    public DateOnly PeriodoDal { get; set; }
+    public DateOnly PeriodoAl { get; set; }
+    public decimal? Consumo { get; set; }
+    public decimal Importo { get; set; }
+    public DateOnly DataScadenza { get; set; }
+    public DateOnly? DataPagamento { get; set; }
+
+    public int? MovimentoId { get; set; }
+    public Movimento? Movimento { get; set; }
+
+    public int CreatoDaUtenteId { get; set; }
+    public Utente CreatoDa { get; set; } = null!;
+
+    public string? Note { get; set; }
+
+    public bool ACredito => Importo < 0;
+
+    public StatoBolletta Stato(DateOnly oggi) => CalcolaStato(DataScadenza, DataPagamento, oggi);
+
+    public decimal? CostoUnitario => CalcolaCostoUnitario(Importo, Consumo);
+
+    public static StatoBolletta CalcolaStato(DateOnly dataScadenza, DateOnly? dataPagamento, DateOnly oggi)
+    {
+        if (dataPagamento is not null)
+        {
+            return StatoBolletta.Pagata;
+        }
+        if (dataScadenza < oggi)
+        {
+            return StatoBolletta.Scaduta;
+        }
+        return dataScadenza <= oggi.AddDays(GiorniPreavvisoScadenza) ? StatoBolletta.InScadenza : StatoBolletta.DaPagare;
+    }
+
+    /// <summary>Importo / consumo con 4 decimali; null senza consumo (es. internet) o con consumo zero.</summary>
+    public static decimal? CalcolaCostoUnitario(decimal importo, decimal? consumo) =>
+        consumo is > 0 ? Math.Round(importo / consumo.Value, 4, MidpointRounding.AwayFromZero) : null;
+}

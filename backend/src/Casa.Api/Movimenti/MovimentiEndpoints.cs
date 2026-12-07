@@ -24,7 +24,8 @@ public sealed record MovimentoDto(
     string CreatoDaNome,
     string? Descrizione,
     DateTimeOffset CreatoIl,
-    DateTimeOffset ModificatoIl);
+    DateTimeOffset ModificatoIl,
+    int? BollettaId = null);
 
 /// <summary>Movimenti di un mese con i totali (dei soli movimenti filtrati). I giroconti non sono né entrate né uscite.</summary>
 public sealed record MovimentiMeseDto(
@@ -188,6 +189,10 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         {
             return NonTrovato();
         }
+        if (await DiBollettaAsync(db, id, ct))
+        {
+            return CollegatoABolletta("modificarlo");
+        }
 
         var errori = await VerificaRiferimentiAsync(db, richiesta, movimento, ct);
         if (errori.Count > 0)
@@ -202,9 +207,23 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
 
     private static async Task<Results<NoContent, ProblemHttpResult>> Elimina(CasaDbContext db, int id, CancellationToken ct)
     {
+        if (await DiBollettaAsync(db, id, ct))
+        {
+            return CollegatoABolletta("eliminarlo");
+        }
+
+        // Il vincolo FK della bolletta impedisce comunque di eliminare un movimento pagato nel frattempo.
         var eliminati = await db.Movimenti.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
         return eliminati == 0 ? NonTrovato() : TypedResults.NoContent();
     }
+
+    /// <summary>Un movimento che paga una bolletta si gestisce solo dalla bolletta (modifica, annullamento pagamento).</summary>
+    private static Task<bool> DiBollettaAsync(CasaDbContext db, int id, CancellationToken ct) =>
+        db.Bollette.AnyAsync(b => b.MovimentoId == id, ct);
+
+    private static ProblemHttpResult CollegatoABolletta(string azione) =>
+        Problemi.Conflitto(
+            $"Il movimento è il pagamento di una bolletta: per {azione} modifica la bolletta o annullane il pagamento dalla scheda Bollette.");
 
     /// <summary>
     /// Le anagrafiche devono esistere nell'abitazione corrente (il filtro globale esclude le altre),
@@ -303,7 +322,8 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             x.CreatoDa.NomeVisualizzato ?? x.CreatoDa.Email,
             x.Descrizione,
             x.CreatoIl,
-            x.ModificatoIl);
+            x.ModificatoIl,
+            x.Bolletta == null ? null : x.Bolletta.Id);
 
     private static ProblemHttpResult NonTrovato() => Problemi.NonTrovato("Movimento non trovato");
 }

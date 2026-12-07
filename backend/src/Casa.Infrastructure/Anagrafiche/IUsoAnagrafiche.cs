@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Casa.Infrastructure.Anagrafiche;
 
 /// <summary>
-/// Dice se un'anagrafica è usata da dati che la referenziano (movimenti, bollette).
+/// Dice se un'anagrafica è usata da dati che la referenziano (movimenti, utenze, bollette).
 /// Un'anagrafica usata non si cancella ma si disattiva, e una categoria usata non cambia tipo.
 /// </summary>
 public interface IUsoAnagrafiche
@@ -13,14 +13,18 @@ public interface IUsoAnagrafiche
     Task<bool> ModalitaPagamentoUsataAsync(int modalitaPagamentoId, CancellationToken cancellationToken);
 }
 
-/// <summary>Verifica l'uso nei movimenti dell'abitazione corrente (origine o destinazione per le modalità).</summary>
+/// <summary>
+/// Verifica l'uso nei dati dell'abitazione corrente: movimenti (origine o destinazione per le
+/// modalità) e, per le modalità, utenze che la indicano come abituale.
+/// </summary>
 public sealed class UsoAnagraficheMovimenti(CasaDbContext db) : IUsoAnagrafiche
 {
     public Task<bool> CategoriaUsataAsync(int categoriaId, CancellationToken cancellationToken) =>
         db.Movimenti.AnyAsync(m => m.CategoriaId == categoriaId, cancellationToken);
 
-    public Task<bool> ModalitaPagamentoUsataAsync(int modalitaPagamentoId, CancellationToken cancellationToken) =>
-        db.Movimenti.AnyAsync(
+    public async Task<bool> ModalitaPagamentoUsataAsync(int modalitaPagamentoId, CancellationToken cancellationToken) =>
+        await db.Movimenti.AnyAsync(
             m => m.ModalitaPagamentoId == modalitaPagamentoId || m.ModalitaDestinazioneId == modalitaPagamentoId,
-            cancellationToken);
+            cancellationToken)
+        || await db.Utenze.AnyAsync(u => u.ModalitaPagamentoId == modalitaPagamentoId, cancellationToken);
 }

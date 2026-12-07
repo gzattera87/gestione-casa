@@ -1,0 +1,105 @@
+import { CurrencyPipe } from '@angular/common';
+import type { OnInit } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  IonSelect,
+  IonSelectOption,
+  IonTitle,
+  IonToolbar,
+  ModalController,
+} from '@ionic/angular';
+
+import { messaggioErrore } from '../core/errori';
+import type { Bolletta, ModalitaPagamento } from '../core/modelli';
+import { oggiIso } from '../movimenti/importi';
+
+import { BolletteService } from './bollette.service';
+
+/**
+ * Segna una bolletta come pagata. Propone la data di oggi e la modalità abituale dell'utenza
+ * (o, in mancanza, la predefinita). Chiude con ruolo 'pagata' e la bolletta aggiornata.
+ */
+@Component({
+  selector: 'app-pagamento-modale',
+  templateUrl: 'pagamento-modale.component.html',
+  imports: [
+    CurrencyPipe,
+    ReactiveFormsModule,
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonButtons,
+    IonButton,
+    IonContent,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonInput,
+    IonSelect,
+    IonSelectOption,
+    IonNote,
+  ],
+})
+export class PagamentoModaleComponent implements OnInit {
+  private readonly modale = inject(ModalController);
+  private readonly servizio = inject(BolletteService);
+
+  readonly bolletta = input.required<Bolletta>();
+  readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Modalità abituale dell'utenza della bolletta, se indicata. */
+  readonly modalitaAbitualeId = input<number | null>(null);
+
+  readonly salvataggio = signal(false);
+  readonly errore = signal<string | null>(null);
+
+  readonly form = inject(FormBuilder).group({
+    data: [oggiIso(), Validators.required],
+    modalitaPagamentoId: [null as number | null, Validators.required],
+  });
+
+  readonly modalitaProposte = computed(() => this.modalita().filter((m) => m.attiva));
+
+  ngOnInit(): void {
+    const attive = this.modalitaProposte();
+    const proposta =
+      attive.find((m) => m.id === this.modalitaAbitualeId()) ?? attive.find((m) => m.predefinita) ?? null;
+    this.form.controls.modalitaPagamentoId.setValue(proposta?.id ?? null);
+  }
+
+  annulla(): Promise<boolean> {
+    return this.modale.dismiss(null, 'cancel');
+  }
+
+  async conferma(): Promise<void> {
+    const v = this.form.getRawValue();
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.errore.set(v.modalitaPagamentoId === null ? 'Scegli la modalità di pagamento.' : null);
+      return;
+    }
+
+    this.salvataggio.set(true);
+    this.errore.set(null);
+    try {
+      const pagata = await this.servizio.paga(this.bolletta().id, {
+        data: v.data!,
+        modalitaPagamentoId: v.modalitaPagamentoId!,
+      });
+      await this.modale.dismiss(pagata, 'pagata');
+    } catch (errore) {
+      this.errore.set(messaggioErrore(errore));
+    } finally {
+      this.salvataggio.set(false);
+    }
+  }
+}

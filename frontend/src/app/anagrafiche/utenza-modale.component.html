@@ -1,0 +1,87 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ utenza() ? 'Modifica utenza' : 'Nuova utenza' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="nome"
+          label="Nome"
+          labelPlacement="stacked"
+          placeholder="Es. Luce casa"
+          [maxlength]="60"
+          [counter]="true"
+          errorText="Il nome è obbligatorio (massimo 60 caratteri)."
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-select formControlName="tipo" label="Tipo" interface="popover">
+          @for (t of tipi; track t[0]) {
+            <ion-select-option [value]="t[0]">{{ t[1] }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-select formControlName="unitaMisura" label="Unità del consumo" interface="popover">
+          @for (u of unita; track u[0]) {
+            <ion-select-option [value]="u[0]">{{ u[1] }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+    </ion-list>
+
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="fornitore"
+          label="Fornitore"
+          labelPlacement="stacked"
+          placeholder="Facoltativo"
+          [maxlength]="80"
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="codiceFornitura"
+          label="Codice fornitura"
+          labelPlacement="stacked"
+          placeholder="POD, PDR o matricola (facoltativo)"
+          [maxlength]="40"
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-select
+          formControlName="modalitaPagamentoId"
+          label="Pagata di solito con"
+          interface="popover"
+          placeholder="Nessuna"
+        >
+          <ion-select-option [value]="null">Nessuna</ion-select-option>
+          @for (m of modalitaProposte(); track m.id) {
+            <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      @if (utenza()) {
+        <ion-item>
+          <ion-toggle formControlName="attiva">Attiva</ion-toggle>
+        </ion-item>
+      }
+    </ion-list>
+
+    <ion-note class="nota">La modalità abituale viene proposta quando segni come pagata una bolletta.</ion-note>
+    @if (errore(); as messaggio) {
+      <ion-note color="danger" class="nota" role="alert">{{ messaggio }}</ion-note>
+    }
+  </form>
+</ion-content>

@@ -1,4 +1,4 @@
-import { leggiImporto, oggiIso, scriviImporto } from './importi';
+import { leggiConsumo, leggiImporto, leggiImportoConSegno, oggiIso, scriviImporto } from './importi';
 
 describe('leggiImporto', () => {
   it.each([
@@ -25,5 +25,32 @@ describe('scriviImporto e oggiIso', () => {
 
   it('usa la data locale', () => {
     expect(oggiIso(new Date(2027, 0, 5, 23, 30))).toBe('2027-01-05');
+  });
+});
+
+describe('leggiImportoConSegno e leggiConsumo', () => {
+  it.each([
+    ['118,60', 118.6],
+    ['-35,20', -35.2],
+    ['−1.250,5', -1250.5],
+  ])('importo "%s" → %d', (testo, atteso) => {
+    expect(leggiImportoConSegno(testo)).toBe(atteso);
+  });
+
+  it.each(['', '0', '-0', '-', '10,123', '--5'])('"%s" non è un importo con segno valido', (testo) => {
+    expect(leggiImportoConSegno(testo)).toBeNull();
+  });
+
+  it.each([
+    ['420', 420],
+    ['0', 0],
+    ['12,345', 12.345],
+    ['1.250,5', 1250.5],
+  ])('consumo "%s" → %d', (testo, atteso) => {
+    expect(leggiConsumo(testo)).toBe(atteso);
+  });
+
+  it.each(['', '-1', '1,2345', 'abc'])('"%s" non è un consumo valido', (testo) => {
+    expect(leggiConsumo(testo)).toBeNull();
   });
 });
