@@ -1,4 +1,5 @@
 using Casa.Domain.Contesto;
+using Casa.Infrastructure.Anagrafiche;
 using Casa.Infrastructure.Contesto;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,10 @@ public static class DependencyInjection
         services.AddScoped<IUtenteCorrente>(sp => sp.GetRequiredService<UtenteCorrente>());
 
         services.AddDbContext<CasaDbContext>(options => options.UseNpgsql(connectionString));
+
+        // Anagrafiche: dati iniziali di ogni nuova abitazione e verifica d'uso nei movimenti.
+        services.AddScoped<IDatiInizialiAbitazione, DatiInizialiAnagrafiche>();
+        services.AddScoped<IUsoAnagrafiche, UsoAnagraficheMovimenti>();
 
         return services;
     }

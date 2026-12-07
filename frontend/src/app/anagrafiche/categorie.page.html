@@ -1,0 +1,63 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/impostazioni" text="Impostazioni"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Categorie</ion-title>
+  </ion-toolbar>
+  <ion-toolbar>
+    <ion-segment [value]="tipo()" (ionChange)="cambiaTipo($event.detail.value)" aria-label="Tipo di categoria">
+      <ion-segment-button value="Uscita"><ion-label>Uscite</ion-label></ion-segment-button>
+      <ion-segment-button value="Entrata"><ion-label>Entrate</ion-label></ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (categorie() === null) {
+  <ion-list [inset]="true">
+    @for (i of [1, 2, 3, 4]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  } @else if (visibili().length === 0) {
+  <ion-text color="medium" class="vuoto"><p>Nessuna categoria. Aggiungine una con il pulsante +.</p></ion-text>
+  } @else {
+  <ion-list [inset]="true">
+    <ion-reorder-group [disabled]="false" (ionReorderEnd)="riordina($event)">
+      @for (c of visibili(); track c.id) {
+      <ion-item-sliding #sliding>
+        <ion-item [button]="true" [detail]="false" [class.inattiva]="!c.attiva" (click)="apri(c)">
+          <span class="bollino" slot="start" [style.background]="c.colore ?? 'var(--ion-color-medium)'">
+            <ion-icon aria-hidden="true" [name]="c.icona ?? 'pricetag'"></ion-icon>
+          </span>
+          <ion-label>
+            <h2>{{ c.nome }}</h2>
+            @if (!c.attiva) {
+            <p>Disattivata</p>
+            } @else if (c.diSistema) {
+            <p>Usata dalle bollette</p>
+            }
+          </ion-label>
+          <ion-reorder slot="end"></ion-reorder>
+        </ion-item>
+        @if (!c.diSistema && c.attiva) {
+        <ion-item-options side="end">
+          <ion-item-option color="danger" (click)="elimina(c, sliding)">
+            <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+          </ion-item-option>
+        </ion-item-options>
+        }
+      </ion-item-sliding>
+      }
+    </ion-reorder-group>
+  </ion-list>
+  <ion-note class="suggerimento">Scorri a sinistra per eliminare, trascina per riordinare.</ion-note>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="apri()" aria-label="Nuova categoria">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

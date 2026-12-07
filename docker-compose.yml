@@ -1,0 +1,24 @@
+# Database PostgreSQL per lo sviluppo locale (stessa versione usata dai test).
+#   docker compose up -d --wait
+# Credenziali allineate a backend/src/Casa.Api/appsettings.Development.json.
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: casa-db
+    environment:
+      POSTGRES_DB: casa
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '5432:5432'
+    volumes:
+      - casa-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d casa']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  casa-db:

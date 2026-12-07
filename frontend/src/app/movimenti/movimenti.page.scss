@@ -1,0 +1,73 @@
+.mese {
+  text-transform: capitalize;
+  text-align: center;
+}
+
+.conteggio {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  font-size: 0.65rem;
+}
+
+.totali {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--ion-color-light);
+  text-align: center;
+
+  .etichetta {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--ion-color-medium);
+  }
+}
+
+.giorno {
+  text-transform: capitalize;
+}
+
+.bollino {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.importo {
+  font-weight: 600;
+  font-size: 0.95rem;
+
+  &.entrata {
+    color: var(--ion-color-success);
+  }
+  &.uscita {
+    color: var(--ion-color-danger);
+  }
+}
+
+.vuoto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px;
+  text-align: center;
+
+  ion-icon {
+    font-size: 3rem;
+    color: var(--ion-color-medium);
+  }
+}
+
+ion-content {
+  --padding-bottom: 88px;
+}

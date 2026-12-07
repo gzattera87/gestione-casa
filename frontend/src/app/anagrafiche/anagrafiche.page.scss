@@ -1,0 +1,32 @@
+.bollino {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.inattiva {
+  opacity: 0.55;
+}
+
+.vuoto {
+  display: block;
+  padding: 24px;
+  text-align: center;
+}
+
+.suggerimento {
+  display: block;
+  padding: 0 24px 88px;
+  font-size: 0.85rem;
+}
+
+.saldo {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+}

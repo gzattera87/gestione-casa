@@ -1,8 +1,12 @@
 using System.Text.Json.Serialization;
 using Casa.Api.Abitazioni;
+using Casa.Api.Anagrafiche;
 using Casa.Api.Autenticazione;
+using Casa.Api.Comune;
+using Casa.Api.Movimenti;
 using Casa.Api.Profilo;
 using Casa.Infrastructure;
+using FluentValidation;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +27,14 @@ builder.Services.AddAutenticazioneFirebase(firebaseProjectId);
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ProvisioningUtente>();
 builder.Services.AddSingleton<CacheAppartenenza>();
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+NomiCampi.UsaNomiJson();
+
+// Moduli di endpoint sotto /api/v1/abitazioni/{abitazioneId}.
+builder.Services.AddSingleton<IModuloAbitazione, CategorieEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, ModalitaPagamentoEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, MovimentiEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, SaldiEndpoints>();
 
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>

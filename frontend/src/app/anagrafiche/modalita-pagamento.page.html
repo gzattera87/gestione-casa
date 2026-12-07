@@ -1,0 +1,87 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/impostazioni" text="Impostazioni"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Modalità di pagamento</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (modalita(); as elenco) { @if (elenco.length === 0) {
+  <ion-text color="medium" class="vuoto"><p>Nessuna modalità. Aggiungine una con il pulsante +.</p></ion-text>
+  } @else {
+  <ion-list [inset]="true">
+    <ion-reorder-group [disabled]="false" (ionReorderEnd)="riordina($event)">
+      @for (m of elenco; track m.id) {
+      <ion-item-sliding #sliding>
+        <ion-item [button]="true" [detail]="false" [class.inattiva]="!m.attiva" (click)="apri(m)">
+          <span class="bollino" slot="start" style="background: var(--ion-color-primary)">
+            <ion-icon aria-hidden="true" [name]="icona(m)"></ion-icon>
+          </span>
+          <ion-label>
+            <h2>
+              {{ m.nome }} @if (m.predefinita) {
+              <ion-icon name="star" color="warning" aria-label="Predefinita"></ion-icon>
+              }
+            </h2>
+            <p>
+              {{ etichette[m.tipo] }} @if (m.titolareNome) { · {{ m.titolareNome }} } @if (nomeConto(m.contoAddebitoId);
+              as conto) { · su {{ conto }} } @if (!m.attiva) { · Disattivata }
+            </p>
+          </ion-label>
+          @if (saldo(m); as s) {
+          <ion-note slot="end" class="saldo" [color]="s < 0 ? 'danger' : undefined">{{ s | currency: 'EUR' }}</ion-note>
+          } @else if (m.attiva && saldi()) {
+          <ion-note slot="end" class="saldo">{{ 0 | currency: 'EUR' }}</ion-note>
+          }
+          <ion-reorder slot="end"></ion-reorder>
+        </ion-item>
+        @if (m.attiva) {
+        <ion-item-options side="start">
+          @if (!m.predefinita) {
+          <ion-item-option color="warning" (click)="impostaPredefinita(m, sliding)">
+            <ion-icon slot="start" name="star-outline" aria-hidden="true"></ion-icon>
+            Predefinita
+          </ion-item-option>
+          }
+        </ion-item-options>
+        <ion-item-options side="end">
+          <ion-item-option color="danger" (click)="elimina(m, sliding)">
+            <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+          </ion-item-option>
+        </ion-item-options>
+        }
+      </ion-item-sliding>
+      }
+    </ion-reorder-group>
+  </ion-list>
+  @if (saldi(); as s) {
+  <ion-list [inset]="true">
+    <ion-item lines="none">
+      <ion-label><strong>Totale</strong></ion-label>
+      <ion-note slot="end" class="saldo" [color]="s.totale < 0 ? 'danger' : undefined">
+        <strong>{{ s.totale | currency: 'EUR' }}</strong>
+      </ion-note>
+    </ion-item>
+  </ion-list>
+  }
+  <ion-note class="suggerimento">
+    Accanto a ogni modalità attiva c'è il saldo corrente: saldo iniziale più i movimenti dalla sua data. La stella
+    indica la modalità proposta nei nuovi movimenti. Scorri a destra per renderne predefinita un'altra, a sinistra per
+    eliminare; trascina per riordinare.
+  </ion-note>
+  } } @else {
+  <ion-list [inset]="true">
+    @for (i of [1, 2, 3]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="apri()" aria-label="Nuova modalità di pagamento">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

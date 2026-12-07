@@ -1,0 +1,98 @@
+# movimenti Specification
+
+## Purpose
+TBD - created by archiving change add-movimenti. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: Registrazione di entrate e uscite
+Ogni membro dell'abitazione MUST poter registrare un movimento indicando tipo (Entrata o Uscita),
+data, importo positivo, categoria dello stesso tipo, modalità di pagamento e
+descrizione opzionale.
+
+#### Scenario: Registrazione uscita
+- **WHEN** l'utente registra un'uscita di 45,30 € in "Spesa alimentare" con "Satispay" in data 10/01/2027
+- **THEN** il sistema salva il movimento con un `Id` numerico generato e l'utente che l'ha registrato
+- **AND** il movimento compare nell'elenco di gennaio 2027
+
+#### Scenario: Importo non valido
+- **WHEN** l'utente inserisce un importo pari a zero, negativo o con più di due decimali
+- **THEN** il sistema risponde 400 indicando il campo `importo`
+
+#### Scenario: Categoria di tipo diverso
+- **WHEN** l'utente registra un'uscita con una categoria di tipo Entrata
+- **THEN** il sistema risponde 400
+
+#### Scenario: Anagrafica disattivata
+- **WHEN** l'utente registra un movimento con una categoria o modalità disattivata
+- **THEN** il sistema risponde 400
+
+### Requirement: Giroconto tra modalità di pagamento
+L'utente MUST poter registrare un giroconto che sposta un importo da una modalità
+di origine a una di destinazione diversa, senza categoria. I giroconti non SHALL
+essere conteggiati né come entrate né come uscite.
+
+#### Scenario: Prelievo contanti
+- **WHEN** l'utente registra un giroconto di 100,00 € da "Conto corrente" a "Contanti"
+- **THEN** il saldo di "Conto corrente" diminuisce di 100,00 €
+- **AND** il saldo di "Contanti" aumenta di 100,00 €
+- **AND** i totali di entrate e uscite del mese non cambiano
+
+#### Scenario: Origine uguale a destinazione
+- **WHEN** l'utente registra un giroconto con origine e destinazione uguali
+- **THEN** il sistema risponde 400
+
+### Requirement: Modifica ed eliminazione
+Ogni membro MUST poter modificare o eliminare i movimenti dell'abitazione, anche registrati da altri membri.
+
+#### Scenario: Modifica importo
+- **WHEN** l'utente modifica l'importo di un movimento da 45,30 € a 47,30 €
+- **THEN** il sistema salva il nuovo importo e aggiorna `ModificatoIl`
+
+#### Scenario: Eliminazione
+- **WHEN** l'utente elimina un movimento e conferma
+- **THEN** il sistema lo cancella e i totali non lo includono più
+
+### Requirement: Elenco mensile con totali
+Il sistema SHALL restituire i movimenti di un mese, ordinati per data decrescente,
+con il totale entrate, il totale uscite e il saldo del mese.
+
+#### Scenario: Consultazione mese
+- **WHEN** l'utente apre la scheda Movimenti su gennaio 2027
+- **THEN** vede i movimenti di gennaio raggruppati per giorno
+- **AND** vede totale entrate, totale uscite e differenza
+
+#### Scenario: Filtri
+- **WHEN** l'utente filtra per modalità "Satispay" e testo "pizza"
+- **THEN** vede solo i movimenti con quella modalità la cui descrizione contiene "pizza"
+  (ricerca senza distinzione maiuscole/minuscole)
+- **AND** i totali si riferiscono ai soli movimenti filtrati
+
+### Requirement: Inserimento rapido
+L'app SHALL proporre data odierna e modalità predefinita nel modulo di nuovo
+movimento, con tipo Uscita preselezionato.
+
+#### Scenario: Apertura modulo
+- **WHEN** l'utente tocca il pulsante "+"
+- **THEN** il modulo ha tipo Uscita, data di oggi, modalità predefinita e il focus sull'importo
+
+### Requirement: Isolamento movimenti tra abitazioni
+Il sistema MUST rendere i movimenti visibili e modificabili solo dai membri
+dell'abitazione, e MUST rifiutare riferimenti a categorie o modalità di altre abitazioni.
+
+#### Scenario: Riferimento a modalità di un'altra abitazione
+- **WHEN** si registra in "Casa Milano" un movimento con l'Id di una modalità di "Casa al mare"
+- **THEN** il sistema risponde 400 e non salva nulla
+
+#### Scenario: Lettura movimento di un'altra abitazione
+- **WHEN** un utente chiama `GET /api/v1/abitazioni/{abitazioneId}/movimenti/{id}` con l'Id
+  di un movimento di un'altra abitazione
+- **THEN** il sistema risponde 404
+
+### Requirement: Chi ha registrato il movimento
+Il sistema SHALL mostrare per ogni movimento il membro che lo ha registrato e
+SHALL consentire di filtrare l'elenco per membro.
+
+#### Scenario: Filtro per membro
+- **WHEN** Mario filtra i movimenti di gennaio per "Registrati da Anna"
+- **THEN** vede solo i movimenti inseriti da Anna e i relativi totali
