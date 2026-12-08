@@ -1,11 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Preferences } from '@capacitor/preferences';
-import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 
 import type { AbitazioneUtente, Me } from './modelli';
+import { CacheDatiService } from './offline/cache-dati.service';
 
 const CHIAVE_PREFERENZA = 'abitazioneCorrenteId';
 
@@ -17,6 +17,7 @@ const CHIAVE_PREFERENZA = 'abitazioneCorrenteId';
 @Injectable({ providedIn: 'root' })
 export class AbitazioneCorrenteService {
   private readonly http = inject(HttpClient);
+  private readonly cache = inject(CacheDatiService);
 
   private readonly _me = signal<Me | null>(null);
   private readonly _abitazioneId = signal<number | null>(null);
@@ -68,7 +69,8 @@ export class AbitazioneCorrenteService {
   }
 
   private async carica(): Promise<void> {
-    const me = await firstValueFrom(this.http.get<Me>(`${environment.apiUrl}/api/v1/me`));
+    // Offline: profilo e abitazioni salvati all'ultimo accesso (chiave "me", fuori dalle abitazioni).
+    const { dati: me } = await this.cache.leggi('me', () => this.http.get<Me>(`${environment.apiUrl}/api/v1/me`));
     this._me.set(me);
 
     const { value } = await Preferences.get({ key: CHIAVE_PREFERENZA });

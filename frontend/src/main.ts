@@ -16,6 +16,7 @@ import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { authInterceptor } from './app/core/auth.interceptor';
+import { connettivitaInterceptor } from './app/core/offline/connettivita.service';
 
 registerLocaleData(localeIt);
 
@@ -27,7 +28,8 @@ bootstrapApplication(AppComponent, {
     // assegnerebbe i componentProps sovrascrivendo i signal ("x is not a function").
     provideIonicAngular({ useSetInputAPI: true }),
     provideRouter(routes, withPreloading(PreloadAllModules), withComponentInputBinding()),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    // Il primo vede anche gli errori del secondo (token non rinnovabile offline = errore di rete).
+    provideHttpClient(withInterceptors([connettivitaInterceptor, authInterceptor])),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

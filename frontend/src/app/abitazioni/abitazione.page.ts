@@ -24,6 +24,7 @@ import { checkmarkCircle, create, exit, gitCompare, people, trash, wallet } from
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { AbitazioneDettaglio } from '../core/modelli';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import { AbitazioniService } from './abitazioni.service';
 import { chiediDatiAbitazione, confermaConNome } from './conferma-nome';
@@ -89,6 +90,9 @@ export class AbitazionePage {
   }
 
   async modifica(): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const a = this.abitazione();
     if (!a) {
       return;
@@ -111,6 +115,9 @@ export class AbitazionePage {
   }
 
   async abbandona(): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const a = this.abitazione();
     if (!a) {
       return;
@@ -143,6 +150,9 @@ export class AbitazionePage {
   }
 
   async elimina(): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const a = this.abitazione();
     if (!a) {
       return;

@@ -27,6 +27,7 @@ import { add, trash } from 'ionicons/icons';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { ModalitaPagamento, Utenza } from '../core/modelli';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
 import { UtenzaModaleComponent } from './utenza-modale.component';
@@ -98,6 +99,9 @@ export class UtenzePage {
   }
 
   async apri(utenza?: Utenza): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const modale = await this.modali.create({
       component: UtenzaModaleComponent,
       componentProps: { utenza: utenza ?? null, modalita: this.modalita() },
@@ -110,6 +114,9 @@ export class UtenzePage {
   }
 
   async elimina(utenza: Utenza, sliding: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding.close();
     try {
       await this.servizio.elimina(utenza.id);

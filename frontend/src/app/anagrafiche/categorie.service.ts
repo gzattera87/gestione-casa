@@ -4,12 +4,14 @@ import { firstValueFrom } from 'rxjs';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Categoria, CategoriaRichiesta, TipoCategoria, VoceOrdine } from '../core/modelli';
+import { CacheDatiService, chiaveCache } from '../core/offline/cache-dati.service';
 
 /** Categorie dell'abitazione corrente: /api/v1/abitazioni/{id}/categorie. */
 @Injectable({ providedIn: 'root' })
 export class CategorieService {
   private readonly http = inject(HttpClient);
   private readonly abitazione = inject(AbitazioneCorrenteService);
+  private readonly cache = inject(CacheDatiService);
 
   elenco(opzioni: { tipo?: TipoCategoria; includiInattive?: boolean } = {}): Promise<Categoria[]> {
     let params = new HttpParams();
@@ -19,7 +21,9 @@ export class CategorieService {
     if (opzioni.includiInattive) {
       params = params.set('includiInattive', true);
     }
-    return firstValueFrom(this.http.get<Categoria[]>(this.url(), { params }));
+    // Salvate sul dispositivo per l'uso offline (una voce per combinazione di filtri).
+    const chiave = chiaveCache(this.abitazione.abitazioneId(), `categorie?${params.toString()}`);
+    return this.cache.leggi(chiave, () => this.http.get<Categoria[]>(this.url(), { params })).then((r) => r.dati);
   }
 
   crea(richiesta: CategoriaRichiesta): Promise<Categoria> {

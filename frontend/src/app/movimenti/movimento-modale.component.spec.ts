@@ -1,12 +1,23 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ModalController } from '@ionic/angular';
+import { ModalController, ToastController } from '@ionic/angular';
+import { TimeoutError } from 'rxjs';
 import { vi } from 'vitest';
 
-import type { Categoria, ImpostazioniRipartizione, ModalitaPagamento, Movimento } from '../core/modelli';
+import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import type {
+  Categoria,
+  ImpostazioniRipartizione,
+  ModalitaPagamento,
+  Movimento,
+  MovimentoRichiesta,
+} from '../core/modelli';
+import { CodaMovimentiService } from '../core/offline/coda-movimenti.service';
+import { SERVE_CONNESSIONE } from '../shared/serve-connessione';
 
 import { oggiIso } from './importi';
 import { MovimentiService } from './movimenti.service';
-import { MovimentoModaleComponent } from './movimento-modale.component';
+import { MESSAGGIO_IN_CODA, MovimentoModaleComponent } from './movimento-modale.component';
 
 const categoria = (
   id: number,
@@ -53,15 +64,189 @@ const MODALITA = [modalita(10, 'Contanti'), modalita(11, 'Conto corrente', true)
 describe('MovimentoModaleComponent', () => {
   const servizio = { crea: vi.fn(), modifica: vi.fn() };
   const modale = { dismiss: vi.fn().mockResolvedValue(true) };
+  const coda = {
+    accoda: vi.fn(async (abitazioneId: number, richiesta: unknown, anteprima: unknown) => ({
+      abitazioneId,
+      richiesta,
+      anteprima,
+    })),
+    aggiorna: vi.fn(async () => ({})),
+  };
+  const toastCreati: { message: string }[] = [];
+  const toast = {
+    create: vi.fn(async (opzioni: { message: string }) => {
+      toastCreati.push(opzioni);
+      return { present: vi.fn() };
+    }),
+  };
+  let onLine: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    toastCreati.length = 0;
+    onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     TestBed.configureTestingModule({
       imports: [MovimentoModaleComponent],
       providers: [
         { provide: MovimentiService, useValue: servizio },
         { provide: ModalController, useValue: modale },
+        { provide: CodaMovimentiService, useValue: coda },
+        { provide: ToastController, useValue: toast },
+        {
+          provide: AbitazioneCorrenteService,
+          useValue: { abitazioneId: () => 7, abitazione: () => ({ id: 7, nome: 'Casa Milano' }) },
+        },
       ],
+    });
+  });
+
+  afterEach(() => onLine.mockRestore());
+
+  describe('offline', () => {
+    it('Spesa al supermercato senza rete: in coda con il messaggio dedicato', async () => {
+      onLine.mockReturnValue(false);
+      const c = crea();
+      c.form.patchValue({ importo: '45,30', categoriaId: 1 });
+
+      await c.salva();
+
+      expect(servizio.crea).not.toHaveBeenCalled();
+      expect(coda.accoda).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ tipo: 'Uscita', importo: 45.3, categoriaId: 1, chiaveClient: expect.any(String) }),
+        {
+          categoriaNome: 'Spesa',
+          modalitaNome: 'Conto corrente',
+          modalitaDestinazioneNome: null,
+          abitazioneNome: 'Casa Milano',
+        },
+      );
+      expect(toastCreati.map((t) => t.message)).toEqual([MESSAGGIO_IN_CODA]);
+      expect(modale.dismiss).toHaveBeenCalledWith(expect.objectContaining({ abitazioneId: 7 }), 'inCoda');
+    });
+
+    it('Rete che cade durante il salvataggio: timeout → in coda con la stessa chiave', async () => {
+      servizio.crea.mockRejectedValue(new TimeoutError());
+      const c = crea();
+      c.form.patchValue({ importo: '12', categoriaId: 1 });
+
+      await c.salva();
+
+      const inviata = servizio.crea.mock.calls[0][0] as MovimentoRichiesta;
+      expect(coda.accoda).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ chiaveClient: inviata.chiaveClient }),
+        expect.anything(),
+      );
+      expect(c.errore()).toBeNull();
+      expect(modale.dismiss).toHaveBeenCalledWith(expect.anything(), 'inCoda');
+    });
+
+    it('anche un errore di rete (status 0) mette in coda', async () => {
+      servizio.crea.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
+      const c = crea();
+      c.form.patchValue({ importo: '12', categoriaId: 1 });
+
+      await c.salva();
+
+      expect(coda.accoda).toHaveBeenCalledTimes(1);
+    });
+
+    it('un rifiuto del server non va in coda; il nuovo tentativo usa la stessa chiave', async () => {
+      servizio.crea.mockRejectedValueOnce(
+        new HttpErrorResponse({ status: 400, error: { errors: { categoriaId: ['La categoria è disattivata.'] } } }),
+      );
+      servizio.crea.mockResolvedValueOnce({ id: 9 });
+      const c = crea();
+      c.form.patchValue({ importo: '12', categoriaId: 1 });
+
+      await c.salva();
+      expect(c.errore()).toBe('La categoria è disattivata.');
+      expect(coda.accoda).not.toHaveBeenCalled();
+      await c.salva();
+
+      const [primo, secondo] = servizio.crea.mock.calls.map((x) => (x[0] as MovimentoRichiesta).chiaveClient);
+      expect(primo).toBeTruthy();
+      expect(secondo).toBe(primo);
+      expect(modale.dismiss).toHaveBeenCalledWith({ id: 9 }, 'salvato');
+    });
+
+    it('un movimento in coda si corregge sul dispositivo con la stessa chiave', async () => {
+      onLine.mockReturnValue(false);
+      const fixture = TestBed.createComponent(MovimentoModaleComponent);
+      fixture.componentRef.setInput('categorie', CATEGORIE);
+      fixture.componentRef.setInput('modalita', MODALITA);
+      fixture.componentRef.setInput('inCoda', {
+        chiaveClient: 'k-1',
+        abitazioneId: 20,
+        tipo: 'creaMovimento',
+        richiesta: {
+          tipo: 'Uscita',
+          data: '2027-01-10',
+          importo: 45.3,
+          categoriaId: 1,
+          modalitaPagamentoId: 10,
+          modalitaDestinazioneId: null,
+          descrizione: null,
+          chiaveClient: 'k-1',
+        },
+        anteprima: {
+          categoriaNome: 'Spesa',
+          modalitaNome: 'Contanti',
+          modalitaDestinazioneNome: null,
+          abitazioneNome: 'Casa al mare',
+        },
+        stato: 'DaCorreggere',
+        tentativi: 1,
+        creatoIl: '2027-01-10T10:00:00Z',
+      });
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      expect(c.form.controls.importo.value).toBe('45,30');
+      // La modalità scelta all'inserimento resta (non torna la predefinita).
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(10);
+
+      c.form.patchValue({ importo: '54,30' });
+      await c.salva();
+
+      expect(coda.aggiorna).toHaveBeenCalledWith(
+        'k-1',
+        expect.objectContaining({ importo: 54.3 }),
+        expect.objectContaining({ abitazioneNome: 'Casa al mare' }),
+      );
+      expect(coda.accoda).not.toHaveBeenCalled();
+      expect(modale.dismiss).toHaveBeenCalledWith(expect.anything(), 'inCoda');
+    });
+
+    it('offline non modifica un movimento già sincronizzato', async () => {
+      onLine.mockReturnValue(false);
+      const fixture = TestBed.createComponent(MovimentoModaleComponent);
+      fixture.componentRef.setInput('categorie', CATEGORIE);
+      fixture.componentRef.setInput('modalita', MODALITA);
+      fixture.componentRef.setInput('movimento', {
+        id: 3,
+        tipo: 'Uscita',
+        data: '2027-01-10',
+        importo: 10,
+        categoriaId: 1,
+        categoriaNome: 'Spesa',
+        modalitaPagamentoId: 10,
+        modalitaNome: 'Contanti',
+        modalitaDestinazioneId: null,
+        modalitaDestinazioneNome: null,
+        creatoDaUtenteId: 1,
+        creatoDaNome: 'Mario',
+        descrizione: null,
+        creatoIl: '',
+        modificatoIl: '',
+      });
+      fixture.detectChanges();
+
+      await fixture.componentInstance.salva();
+
+      expect(fixture.componentInstance.errore()).toBe(SERVE_CONNESSIONE);
+      expect(servizio.modifica).not.toHaveBeenCalled();
+      expect(modale.dismiss).not.toHaveBeenCalled();
     });
   });
 

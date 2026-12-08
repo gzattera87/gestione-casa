@@ -3,7 +3,7 @@
     <ion-buttons slot="start">
       <ion-button (click)="annulla()">Annulla</ion-button>
     </ion-buttons>
-    <ion-title>{{ movimento() ? 'Modifica movimento' : 'Nuovo movimento' }}</ion-title>
+    <ion-title>{{ movimento() || inCoda() ? 'Modifica movimento' : 'Nuovo movimento' }}</ion-title>
     <ion-buttons slot="end">
       <ion-button [strong]="true" [disabled]="salvataggio() || divisioneIncompleta()" (click)="salva()"
         >Salva</ion-button

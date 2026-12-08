@@ -170,6 +170,8 @@ export interface MovimentoRichiesta {
   divisione?: DivisioneSpesa;
   /** Solo con la divisione personalizzata. */
   quote?: { utenteId: number; importo: number }[];
+  /** UUID generato sul dispositivo: rende la creazione idempotente (ignorato in modifica). */
+  chiaveClient?: string;
 }
 
 /** Risposta di GET /movimenti: i totali si riferiscono ai soli movimenti filtrati, giroconti esclusi. */

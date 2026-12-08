@@ -19,7 +19,7 @@ describe('DashboardService', () => {
         provideHttpClientTesting(),
         {
           provide: AbitazioneCorrenteService,
-          useValue: { urlApi: (r: string) => `http://api/api/v1/abitazioni/7/${r}` },
+          useValue: { abitazioneId: () => 7, urlApi: (r: string) => `http://api/api/v1/abitazioni/7/${r}` },
         },
       ],
     });

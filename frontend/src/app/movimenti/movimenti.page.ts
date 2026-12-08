@@ -20,6 +20,7 @@ import {
   IonItemSliding,
   IonLabel,
   IonList,
+  IonListHeader,
   IonNote,
   IonSearchbar,
   IonSkeletonText,
@@ -34,6 +35,8 @@ import {
   add,
   chevronBack,
   chevronForward,
+  cloudOfflineOutline,
+  cloudUploadOutline,
   funnel,
   pricetag,
   repeatOutline,
@@ -47,7 +50,7 @@ import { registraIconeAnagrafiche } from '../anagrafiche/icone';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
 import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
-import { messaggioErrore } from '../core/errori';
+import { ServeConnessione, messaggioErrore } from '../core/errori';
 import type {
   Categoria,
   FiltriMovimenti,
@@ -56,9 +59,14 @@ import type {
   MovimentiMese,
   Movimento,
 } from '../core/modelli';
+import { DatiNonDisponibiliOffline } from '../core/offline/cache-dati.service';
+import { CodaMovimentiService, type OperazioneInCoda } from '../core/offline/coda-movimenti.service';
+import { ConnettivitaService, erroreDiRete } from '../core/offline/connettivita.service';
+import { StatoSincronizzazioneService } from '../core/offline/stato-sincronizzazione.service';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
+import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
 import type { Autore } from './filtri-movimenti.component';
 import { FiltriMovimentiComponent } from './filtri-movimenti.component';
@@ -96,6 +104,7 @@ const SOGLIA_SWIPE = 60;
     IonContent,
     IonSearchbar,
     IonList,
+    IonListHeader,
     IonItemGroup,
     IonItemDivider,
     IonItemSliding,
@@ -110,6 +119,7 @@ const SOGLIA_SWIPE = 60;
     IonFab,
     IonFabButton,
     SelettoreAbitazioneComponent,
+    StatoOfflineComponent,
   ],
 })
 export class MovimentiPage implements ViewWillEnter {
@@ -123,13 +133,36 @@ export class MovimentiPage implements ViewWillEnter {
   private readonly alert = inject(AlertController);
   private readonly toast = inject(ToastController);
   private readonly router = inject(Router);
+  private readonly coda = inject(CodaMovimentiService);
+  private readonly connettivita = inject(ConnettivitaService);
+  private readonly statoSincronizzazione = inject(StatoSincronizzazioneService);
 
   readonly mese = signal<Mese>(meseDi(new Date()));
+  /** Data dei dati mostrati se arrivano dalla cache del dispositivo (offline); null se dal server. */
+  readonly salvatoIl = signal<string | null>(null);
+  /** Offline, mese mai consultato su questo dispositivo. */
+  readonly nonDisponibile = signal(false);
+
+  /** Movimenti del mese ancora sul dispositivo: in cima all'elenco, esclusi dai totali. */
+  readonly inCoda = computed<OperazioneInCoda[]>(() => {
+    const abitazioneId = this.abitazioneCorrente.abitazioneId();
+    const { anno, mese } = this.mese();
+    return abitazioneId === null ? [] : this.coda.delMese(abitazioneId, anno, mese);
+  });
+  readonly notaTotali = computed(() => {
+    const n = this.inCoda().length;
+    if (n === 0) {
+      return null;
+    }
+    return n === 1 ? 'esclusi 1 movimento non sincronizzato' : `esclusi ${n} movimenti non sincronizzati`;
+  });
   readonly filtri = signal<FiltriMovimenti>({});
   readonly testo = signal('');
   readonly dati = signal<MovimentiMese | null>(null);
   readonly categorie = signal<Categoria[]>([]);
   readonly modalita = signal<ModalitaPagamento[]>([]);
+  /** Il modale si apre con le anagrafiche già lette (server o dispositivo). */
+  private primaLetturaAnagrafiche: Promise<void> = Promise.resolve();
   /** Impostazioni della ripartizione: il modale mostra "Pagato da" e "Dividi" solo se attiva. */
   readonly ripartizione = signal<ImpostazioniRipartizione | null>(null);
 
@@ -173,6 +206,8 @@ export class MovimentiPage implements ViewWillEnter {
       add,
       chevronBack,
       chevronForward,
+      cloudOfflineOutline,
+      cloudUploadOutline,
       funnel,
       pricetag,
       repeatOutline,
@@ -196,8 +231,26 @@ export class MovimentiPage implements ViewWillEnter {
       const abitazioneId = this.abitazioneCorrente.abitazioneId();
       if (abitazioneId !== null) {
         untracked(() => {
-          void this.caricaAnagrafiche();
+          this.primaLetturaAnagrafiche = this.caricaAnagrafiche();
           void this.generaRicorrenze(abitazioneId);
+        });
+      }
+    });
+    // Movimenti in coda registrati dal server, o connessione tornata: dati di nuovo dal server.
+    let primo = true;
+    effect(() => {
+      const sincronizzati = this.statoSincronizzazione.sincronizzati();
+      const online = this.connettivita.online();
+      if (primo) {
+        primo = false;
+        return;
+      }
+      if ((sincronizzati > 0 || online) && this.abitazioneCorrente.abitazioneId() !== null) {
+        untracked(() => {
+          void this.ricarica();
+          if (online) {
+            void this.caricaAnagrafiche();
+          }
         });
       }
     });
@@ -272,6 +325,12 @@ export class MovimentiPage implements ViewWillEnter {
       await toast.present();
       return;
     }
+    if (movimento && !navigator.onLine) {
+      // Offline si inseriscono nuovi movimenti, non si modificano quelli già sul server.
+      await this.mostraErrore(new ServeConnessione());
+      return;
+    }
+    await this.primaLetturaAnagrafiche;
     const modale = await this.modali.create({
       component: MovimentoModaleComponent,
       componentProps: {
@@ -308,8 +367,59 @@ export class MovimentiPage implements ViewWillEnter {
     }
   }
 
+  /** Movimento in coda: si corregge sul dispositivo (anche offline) e torna in attesa di invio. */
+  async apriInCoda(operazione: OperazioneInCoda): Promise<void> {
+    if (!this.correggibile(operazione)) {
+      return;
+    }
+    await this.primaLetturaAnagrafiche;
+    const modale = await this.modali.create({
+      component: MovimentoModaleComponent,
+      componentProps: {
+        inCoda: operazione,
+        categorie: this.categorie(),
+        modalita: this.modalita(),
+        ripartizione: this.ripartizione(),
+      },
+    });
+    await modale.present();
+    await modale.onWillDismiss();
+  }
+
+  /** Da correggere per "non più membro": l'abitazione non accetta più movimenti, si può solo scartare. */
+  correggibile(operazione: OperazioneInCoda): boolean {
+    return operazione.stato !== 'InInvio' && operazione.errore?.status !== 404;
+  }
+
+  /** Il movimento in coda non verrà mai inviato. */
+  async scarta(operazione: OperazioneInCoda, sliding?: IonItemSliding): Promise<void> {
+    await sliding?.close();
+    const alert = await this.alert.create({
+      header: 'Scartare il movimento?',
+      message: 'Non è ancora stato registrato: scartandolo non verrà mai inviato.',
+      buttons: [
+        { text: 'Annulla', role: 'cancel' },
+        { text: 'Scarta', role: 'destructive' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    if (role !== 'destructive') {
+      return;
+    }
+    try {
+      await this.coda.elimina(operazione.chiaveClient);
+    } catch (errore) {
+      await this.mostraErrore(errore);
+    }
+  }
+
   async elimina(movimento: Movimento, sliding: IonItemSliding): Promise<void> {
     await sliding.close();
+    if (!navigator.onLine) {
+      await this.mostraErrore(new ServeConnessione());
+      return;
+    }
     const alert = await this.alert.create({
       header: 'Eliminare il movimento?',
       message: movimento.descrizione ?? movimento.categoriaNome ?? 'Giroconto',
@@ -338,10 +448,12 @@ export class MovimentiPage implements ViewWillEnter {
   private async caricaMovimenti(mese: Mese, filtri: FiltriMovimenti): Promise<void> {
     const numero = ++this.richiesta;
     try {
-      const dati = await this.servizio.mese(mese.anno, mese.mese, filtri);
+      const { dati, origine, salvatoIl } = await this.servizio.meseConOrigine(mese.anno, mese.mese, filtri);
       if (numero !== this.richiesta) {
         return; // Risposta superata da una richiesta più recente.
       }
+      this.salvatoIl.set(origine === 'cache' ? salvatoIl : null);
+      this.nonDisponibile.set(false);
       this.dati.set(dati);
       this.autoriVisti.update((mappa) => {
         const nuova = new Map(mappa);
@@ -351,7 +463,12 @@ export class MovimentiPage implements ViewWillEnter {
     } catch (errore) {
       if (numero === this.richiesta) {
         this.dati.set({ anno: mese.anno, mese: mese.mese, movimenti: [], totaleEntrate: 0, totaleUscite: 0, saldo: 0 });
-        await this.mostraErrore(errore);
+        this.salvatoIl.set(null);
+        // Mese mai consultato offline: lo dice la pagina al posto di un elenco vuoto.
+        this.nonDisponibile.set(errore instanceof DatiNonDisponibiliOffline);
+        if (!this.nonDisponibile()) {
+          await this.mostraErrore(errore);
+        }
       }
     }
   }
@@ -380,6 +497,9 @@ export class MovimentiPage implements ViewWillEnter {
    * registrati ricarica il mese e lo segnala; gli avvisi (anagrafiche disattivate) in un toast warning.
    */
   private async generaRicorrenze(abitazioneId: number): Promise<void> {
+    if (!navigator.onLine) {
+      return; // Si genera alla prima apertura online.
+    }
     try {
       const esito = await this.ricorrenzeService.eseguiUnaVolta(abitazioneId);
       if (!esito || esito.movimentiCreati === 0 || this.abitazioneCorrente.abitazioneId() !== abitazioneId) {
@@ -407,7 +527,9 @@ export class MovimentiPage implements ViewWillEnter {
         await avviso.present();
       }
     } catch (errore) {
-      await this.mostraErrore(errore);
+      if (!erroreDiRete(errore)) {
+        await this.mostraErrore(errore);
+      }
     }
   }
 

@@ -29,6 +29,7 @@ import { link, personAdd, personCircle, shareSocial, shieldCheckmark, trash } fr
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { AbitazioneDettaglio, Invito, Membro, RuoloAbitazione } from '../core/modelli';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import { AbitazioniService } from './abitazioni.service';
 import { condividiLink } from './condivisione';
@@ -97,6 +98,9 @@ export class MembriPage {
   }
 
   async gestisci(membro: Membro): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     if (!this.amministratore()) {
       return;
     }
@@ -130,6 +134,9 @@ export class MembriPage {
   }
 
   async invita(): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const foglio = await this.azioni.create({
       header: 'Con quale ruolo?',
       subHeader: 'Il link vale 7 giorni e si può usare una sola volta.',
@@ -171,6 +178,9 @@ export class MembriPage {
   }
 
   async revoca(invito: Invito, sliding: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding.close();
     try {
       await this.servizio.revocaInvito(this.abitazioneId(), invito.id);

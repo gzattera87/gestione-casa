@@ -379,6 +379,9 @@ namespace Casa.Infrastructure.Migrations
                     b.Property<int?>("CategoriaId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("ChiaveClient")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("CreatoDaUtenteId")
                         .HasColumnType("integer");
 
@@ -424,6 +427,10 @@ namespace Casa.Infrastructure.Migrations
                     b.HasIndex("CreatoDaUtenteId");
 
                     b.HasIndex("PagatoDaUtenteId");
+
+                    b.HasIndex("AbitazioneId", "ChiaveClient")
+                        .IsUnique()
+                        .HasFilter("\"ChiaveClient\" IS NOT NULL");
 
                     b.HasIndex("AbitazioneId", "Data")
                         .IsDescending(false, true);

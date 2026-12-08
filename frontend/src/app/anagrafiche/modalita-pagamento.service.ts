@@ -4,16 +4,21 @@ import { firstValueFrom } from 'rxjs';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { ModalitaPagamento, ModalitaPagamentoRichiesta, Saldi, VoceOrdine } from '../core/modelli';
+import { CacheDatiService, chiaveCache } from '../core/offline/cache-dati.service';
 
 /** Modalità di pagamento dell'abitazione corrente: /api/v1/abitazioni/{id}/modalita-pagamento. */
 @Injectable({ providedIn: 'root' })
 export class ModalitaPagamentoService {
   private readonly http = inject(HttpClient);
   private readonly abitazione = inject(AbitazioneCorrenteService);
+  private readonly cache = inject(CacheDatiService);
 
   elenco(opzioni: { includiInattive?: boolean } = {}): Promise<ModalitaPagamento[]> {
     const params = opzioni.includiInattive ? new HttpParams().set('includiInattive', true) : undefined;
-    return firstValueFrom(this.http.get<ModalitaPagamento[]>(this.url(), { params }));
+    const chiave = chiaveCache(this.abitazione.abitazioneId(), `modalita?${params?.toString() ?? ''}`);
+    return this.cache
+      .leggi(chiave, () => this.http.get<ModalitaPagamento[]>(this.url(), { params }))
+      .then((r) => r.dati);
   }
 
   crea(richiesta: ModalitaPagamentoRichiesta): Promise<ModalitaPagamento> {

@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AlertController, ModalController, ToastController } from '@ionic/angular';
@@ -10,6 +10,8 @@ import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.serv
 import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Esecuzione, MovimentiMese, Movimento } from '../core/modelli';
+import { DatiNonDisponibiliOffline } from '../core/offline/cache-dati.service';
+import { CodaMovimentiService, type OperazioneInCoda } from '../core/offline/coda-movimenti.service';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 
 import { MovimentiPage } from './movimenti.page';
@@ -49,9 +51,49 @@ const esecuzione = (movimentiCreati: number, avvisi: string[] = []): Esecuzione 
   ricorrenze: movimentiCreati > 0 ? [{ id: 4, nome: 'Affitto', creati: movimentiCreati, avvisi }] : [],
 });
 
+const operazione = (chiave: string, extra: Partial<OperazioneInCoda> = {}): OperazioneInCoda => ({
+  chiaveClient: chiave,
+  abitazioneId: 7,
+  tipo: 'creaMovimento',
+  richiesta: {
+    tipo: 'Uscita',
+    data: '2027-02-10',
+    importo: 45.3,
+    categoriaId: 3,
+    modalitaPagamentoId: 1,
+    modalitaDestinazioneId: null,
+    descrizione: null,
+    chiaveClient: chiave,
+  },
+  anteprima: {
+    categoriaNome: 'Spesa alimentare',
+    modalitaNome: 'Contanti',
+    modalitaDestinazioneNome: null,
+    abitazioneNome: 'Casa al mare',
+  },
+  stato: 'InAttesa',
+  tentativi: 0,
+  creatoIl: '2027-02-10T10:00:00Z',
+  ...extra,
+});
+
 describe('MovimentiPage', () => {
   const abitazioneId = signal<number | null>(7);
-  const movimenti = { mese: vi.fn() };
+  const movimenti = {
+    mese: vi.fn(),
+    meseConOrigine: vi.fn(),
+  };
+  const operazioni = signal<OperazioneInCoda[]>([]);
+  const coda = {
+    operazioni,
+    numero: computed(() => operazioni().length),
+    delMese: (id: number, anno: number, m: number) =>
+      operazioni().filter(
+        (o) => o.abitazioneId === id && o.richiesta.data.startsWith(`${anno}-${String(m).padStart(2, '0')}`),
+      ),
+    elimina: vi.fn(async (chiave: string) => operazioni.update((e) => e.filter((o) => o.chiaveClient !== chiave))),
+  };
+  let onLine: ReturnType<typeof vi.spyOn>;
   const toast = { create: vi.fn() };
   const ripartizione = { impostazioni: vi.fn() };
   let esegui: ReturnType<typeof vi.spyOn>;
@@ -59,7 +101,17 @@ describe('MovimentiPage', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     abitazioneId.set(7);
+    operazioni.set([]);
+    onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 1, 15));
     movimenti.mese.mockResolvedValue(mese([affitto]));
+    // Stessi dati di mese(), dal server, salvo diversa indicazione del singolo test.
+    movimenti.meseConOrigine.mockImplementation(async (...args: unknown[]) => ({
+      dati: await (movimenti.mese as (...a: unknown[]) => Promise<MovimentiMese>)(...args),
+      origine: 'server',
+      salvatoIl: null,
+    }));
     toast.create.mockResolvedValue({ present: vi.fn() });
     ripartizione.impostazioni.mockResolvedValue({ attiva: false, dal: null, quote: [] });
 
@@ -85,10 +137,16 @@ describe('MovimentiPage', () => {
         { provide: ModalController, useValue: { create: vi.fn() } },
         { provide: AlertController, useValue: { create: vi.fn() } },
         { provide: ToastController, useValue: toast },
+        { provide: CodaMovimentiService, useValue: coda },
       ],
     }).compileComponents();
 
     esegui = vi.spyOn(TestBed.inject(RicorrenzeService), 'esegui').mockResolvedValue(esecuzione(0));
+  });
+
+  afterEach(() => {
+    onLine.mockRestore();
+    vi.useRealTimers();
   });
 
   async function stabilizza(fixture: ComponentFixture<MovimentiPage>): Promise<void> {
@@ -216,5 +274,112 @@ describe('MovimentiPage', () => {
     expect(modali.create).toHaveBeenCalledWith(
       expect.objectContaining({ componentProps: expect.objectContaining({ ripartizione: impostazioni }) }),
     );
+  });
+
+  describe('offline', () => {
+    const testo = (fixture: ComponentFixture<MovimentiPage>, selettore: string): string[] =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll(selettore)].map(
+        (e) => e.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+    it('Spesa senza rete: in cima come "Da sincronizzare", esclusa dai totali con la nota', async () => {
+      operazioni.set([
+        operazione('k'),
+        operazione('altro-mese', { richiesta: { ...operazione('x').richiesta, data: '2027-03-01' } }),
+      ]);
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+
+      expect(testo(fixture, 'ion-list.da-sincronizzare ion-list-header')).toEqual(['Da sincronizzare']);
+      expect(testo(fixture, 'ion-list.da-sincronizzare ion-item h2')).toEqual(['Spesa alimentare']);
+      expect(testo(fixture, '.nota-totali')).toEqual(['esclusi 1 movimento non sincronizzato']);
+      // I totali restano quelli del server.
+      expect(testo(fixture, '.totali')[0]).toMatch(/750[.,]00/);
+    });
+
+    it('Apertura senza rete: banner con la data dei dati salvati', async () => {
+      movimenti.meseConOrigine.mockResolvedValue({
+        dati: mese([affitto]),
+        origine: 'cache',
+        salvatoIl: new Date(2027, 1, 8, 10, 37).toISOString(),
+      });
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+
+      expect(testo(fixture, '.banner-cache')).toEqual(['Offline · dati del 08/02 alle 10:37']);
+    });
+
+    it('Mese mai consultato: "Dati non disponibili offline" invece di un elenco vuoto', async () => {
+      movimenti.meseConOrigine.mockRejectedValue(new DatiNonDisponibiliOffline());
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+
+      expect(testo(fixture, '.vuoto')).toEqual(['Dati non disponibili offline']);
+      expect(messaggi()).toEqual([]);
+    });
+
+    it('Correzione: "Correggi" apre il modale sul movimento in coda; "Scarta" lo toglie', async () => {
+      const daCorreggere = operazione('k', {
+        stato: 'DaCorreggere',
+        errore: { status: 400, messaggio: 'la categoria non è più attiva' },
+      });
+      operazioni.set([daCorreggere]);
+      const modali = TestBed.inject(ModalController) as unknown as { create: ReturnType<typeof vi.fn> };
+      modali.create.mockResolvedValue({
+        present: vi.fn(),
+        onWillDismiss: vi.fn().mockResolvedValue({ role: 'inCoda' }),
+      });
+      const alert = TestBed.inject(AlertController) as unknown as { create: ReturnType<typeof vi.fn> };
+      alert.create.mockResolvedValue({
+        present: vi.fn(),
+        onDidDismiss: vi.fn().mockResolvedValue({ role: 'destructive' }),
+      });
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+
+      expect(testo(fixture, '.motivo')).toEqual(['Da correggere: la categoria non è più attiva']);
+      expect(testo(fixture, 'ion-button.correggi')).toEqual(['Correggi']);
+
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('ion-button.correggi')!.click();
+      await stabilizza(fixture);
+      expect(modali.create).toHaveBeenCalledWith(
+        expect.objectContaining({ componentProps: expect.objectContaining({ inCoda: daCorreggere }) }),
+      );
+
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('ion-button.scarta')!.click();
+      await stabilizza(fixture);
+      expect(coda.elimina).toHaveBeenCalledWith('k');
+      expect(testo(fixture, 'ion-list.da-sincronizzare')).toEqual([]);
+    });
+
+    it('Non più membro: solo "Scarta"', async () => {
+      operazioni.set([
+        operazione('k', {
+          stato: 'DaCorreggere',
+          errore: { status: 404, messaggio: 'non sei più membro di Casa al mare' },
+        }),
+      ]);
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+
+      expect(testo(fixture, '.motivo')).toEqual(['Da correggere: non sei più membro di Casa al mare']);
+      expect(testo(fixture, 'ion-button.correggi')).toEqual([]);
+      expect(testo(fixture, 'ion-button.scarta')).toEqual(['Scarta']);
+    });
+
+    it('Azioni che richiedono la rete: offline non si modifica né elimina un movimento sincronizzato', async () => {
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+      onLine.mockReturnValue(false);
+      const modali = TestBed.inject(ModalController) as unknown as { create: ReturnType<typeof vi.fn> };
+      const alert = TestBed.inject(AlertController) as unknown as { create: ReturnType<typeof vi.fn> };
+
+      await fixture.componentInstance.apri(affitto);
+      await fixture.componentInstance.elimina(affitto, { close: vi.fn() } as never);
+
+      expect(modali.create).not.toHaveBeenCalled();
+      expect(alert.create).not.toHaveBeenCalled();
+      expect(messaggi()).toEqual(['Serve la connessione', 'Serve la connessione']);
+    });
   });
 });

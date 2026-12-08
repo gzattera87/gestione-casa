@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import { provideCacheSoloServer } from '../core/offline/testing';
 
 import { CategorieService } from './categorie.service';
 
@@ -17,9 +18,10 @@ describe('CategorieService', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideCacheSoloServer(),
         {
           provide: AbitazioneCorrenteService,
-          useValue: { urlApi: (r: string) => `http://api/api/v1/abitazioni/7/${r}` },
+          useValue: { abitazioneId: () => 7, urlApi: (r: string) => `http://api/api/v1/abitazioni/7/${r}` },
         },
       ],
     });

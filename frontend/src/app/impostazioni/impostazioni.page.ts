@@ -1,6 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, Injector, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
+  AlertController,
   IonButtons,
   IonContent,
   IonHeader,
@@ -21,8 +22,12 @@ import { fingerPrint, flash, home, logOut, personCircle, pricetags, repeat, wall
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { AuthService } from '../core/auth.service';
+import { ArchivioUtenteService } from '../core/offline/archivio-locale';
+import { CodaMovimentiService } from '../core/offline/coda-movimenti.service';
+import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 import { SbloccoBiometricoService } from '../core/sblocco-biometrico.service';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
+import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
 @Component({
   selector: 'app-impostazioni',
@@ -42,6 +47,7 @@ import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/sel
     IonToggle,
     RouterLink,
     SelettoreAbitazioneComponent,
+    StatoOfflineComponent,
   ],
 })
 export class ImpostazioniPage {
@@ -50,6 +56,11 @@ export class ImpostazioniPage {
   private readonly router = inject(Router);
   private readonly sblocco = inject(SbloccoBiometricoService);
   private readonly toast = inject(ToastController);
+  private readonly alert = inject(AlertController);
+  private readonly coda = inject(CodaMovimentiService);
+  private readonly archivio = inject(ArchivioUtenteService);
+  // Il sincronizzatore serve solo all'uscita.
+  private readonly injector = inject(Injector);
 
   readonly me = this.abitazioneCorrente.me;
   readonly abitazione = this.abitazioneCorrente.abitazione;
@@ -82,10 +93,52 @@ export class ImpostazioniPage {
     }
   }
 
+  /**
+   * Con movimenti non sincronizzati chiede conferma, perché uscendo si eliminano dal dispositivo
+   * insieme ai dati salvati dell'utente (un altro account sullo stesso telefono non li vede).
+   */
   async esci(): Promise<void> {
+    if (!(await this.confermaUscita())) {
+      return;
+    }
+    this.injector.get(SincronizzazioneService).ferma();
+    this.coda.svuotaMemoria();
+    try {
+      await this.archivio.eliminaDatiUtente();
+    } catch {
+      // Database già aperto altrove: resta, ma è separato per utente.
+    }
     await this.auth.esci();
     await this.abitazioneCorrente.reimposta();
     await this.router.navigateByUrl('/login', { replaceUrl: true });
+  }
+
+  /** true se si può uscire: coda vuota, "Esci comunque", o "Sincronizza e esci" riuscito del tutto. */
+  private async confermaUscita(): Promise<boolean> {
+    const n = this.coda.numero();
+    if (n === 0) {
+      return true;
+    }
+    const alert = await this.alert.create({
+      header: n === 1 ? 'Hai 1 movimento non sincronizzato' : `Hai ${n} movimenti non sincronizzati`,
+      message: 'Uscendo verranno persi.',
+      buttons: [
+        ...(navigator.onLine ? [{ text: 'Sincronizza e esci', role: 'sincronizza' }] : []),
+        { text: 'Esci comunque', role: 'destructive' },
+        { text: 'Annulla', role: 'cancel' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    if (role === 'destructive') {
+      return true;
+    }
+    if (role === 'sincronizza') {
+      await this.injector.get(SincronizzazioneService).sincronizza();
+      // Se qualcosa è rimasto (da correggere, server non raggiungibile) si chiede di nuovo.
+      return this.confermaUscita();
+    }
+    return false;
   }
 
   private async mostra(messaggio: string, colore: string): Promise<void> {

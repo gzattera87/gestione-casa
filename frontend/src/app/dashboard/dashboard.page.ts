@@ -36,6 +36,7 @@ import { ETICHETTE_MESI, formattaValore } from '../shared/grafici/formati';
 import { GraficoBarreComponent } from '../shared/grafici/grafico-barre.component';
 import { GraficoLineeComponent } from '../shared/grafici/grafico-linee.component';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
+import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
 import {
   formattaVariazione,
@@ -98,6 +99,7 @@ const MESI_ESTESI = [
     GraficoBarreComponent,
     GraficoLineeComponent,
     SelettoreAbitazioneComponent,
+    StatoOfflineComponent,
   ],
 })
 export class DashboardPage implements ViewWillEnter {

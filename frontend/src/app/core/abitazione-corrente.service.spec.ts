@@ -7,6 +7,7 @@ import { environment } from '../../environments/environment';
 
 import { AbitazioneCorrenteService } from './abitazione-corrente.service';
 import type { Me } from './modelli';
+import { provideCacheSoloServer } from './offline/testing';
 
 const ME: Me = {
   id: 1,
@@ -25,7 +26,7 @@ describe('AbitazioneCorrenteService', () => {
   beforeEach(async () => {
     await Preferences.clear();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideCacheSoloServer()],
     });
     servizio = TestBed.inject(AbitazioneCorrenteService);
     http = TestBed.inject(HttpTestingController);

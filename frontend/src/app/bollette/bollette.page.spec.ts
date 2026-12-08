@@ -8,6 +8,7 @@ import { CategorieService } from '../anagrafiche/categorie.service';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
 import { UtenzeService } from '../anagrafiche/utenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import { SERVE_CONNESSIONE } from '../shared/serve-connessione';
 
 import { BollettePage } from './bollette.page';
 import { BolletteService } from './bollette.service';
@@ -117,5 +118,28 @@ describe('BollettePage', () => {
     expect(modali.create).toHaveBeenLastCalledWith(
       expect.objectContaining({ componentProps: expect.objectContaining({ modalitaCategoriaId: 30 }) }),
     );
+  });
+
+  it('Azioni che richiedono la rete: offline nuova bolletta e pagamento mostrano "Serve la connessione"', async () => {
+    const fixture = TestBed.createComponent(BollettePage);
+    await stabilizza(fixture);
+    modali.create.mockClear();
+    toast.create.mockClear();
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const sliding = { close: vi.fn() };
+
+    try {
+      await fixture.componentInstance.apri();
+      await fixture.componentInstance.paga({ id: 9, utenzaId: 4, importo: 118.6 } as never, sliding as never);
+    } finally {
+      onLine.mockRestore();
+    }
+
+    expect(modali.create).not.toHaveBeenCalled();
+    expect(sliding.close).toHaveBeenCalled();
+    expect(toast.create.mock.calls.map(([o]) => (o as { message: string }).message)).toEqual([
+      SERVE_CONNESSIONE,
+      SERVE_CONNESSIONE,
+    ]);
   });
 });

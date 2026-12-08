@@ -5,6 +5,7 @@ import { addIcons } from 'ionicons';
 import { pieChart, receipt, settings, swapVertical } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 
 @Component({
   selector: 'app-tabs',
@@ -15,6 +16,7 @@ import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 export class TabsPage implements OnInit {
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly router = inject(Router);
+  private readonly sincronizzazione = inject(SincronizzazioneService);
 
   readonly errore = signal<string | null>(null);
 
@@ -24,6 +26,8 @@ export class TabsPage implements OnInit {
 
   ngOnInit(): void {
     void this.carica();
+    // Le rotte /tabs si aprono dopo login e sblocco: si inviano i movimenti rimasti in coda.
+    void this.sincronizzazione.avvia();
   }
 
   readonly riprova = (): void => {

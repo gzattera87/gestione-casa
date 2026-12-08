@@ -39,6 +39,7 @@ import type {
   SaldoMembro,
   Trasferimento,
 } from '../core/modelli';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import type { PersonaConti, PropostaRegolamento } from './regolamento-modale.component';
 import { RegolamentoModaleComponent } from './regolamento-modale.component';
@@ -160,6 +161,9 @@ export class ContiPage implements ViewWillEnter {
     regolamento: Regolamento | null = null,
     proposta: PropostaRegolamento | null = null,
   ): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const modale = await this.modali.create({
       component: RegolamentoModaleComponent,
       componentProps: { regolamento, proposta, persone: this.persone() },
@@ -172,6 +176,9 @@ export class ContiPage implements ViewWillEnter {
   }
 
   async eliminaRegolamento(regolamento: Regolamento, sliding: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding.close();
     const alert = await this.alert.create({
       header: 'Eliminare il regolamento?',
