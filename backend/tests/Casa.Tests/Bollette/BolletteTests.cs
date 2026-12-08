@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
+using Casa.Api.Anagrafiche;
 using Casa.Api.Bollette;
 using Casa.Api.Movimenti;
 using Casa.Api.Utenze;
 using Casa.Domain;
 using Casa.Tests.Anagrafiche;
 using Casa.Tests.Infrastruttura;
+using Casa.Tests.Soglie;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -145,6 +147,31 @@ public sealed class BolletteTests(DatabaseFixture database) : BolletteTestBase(d
         Assert.Null(daPagare.DataPagamento);
         Assert.Null(daPagare.MovimentoId);
         Assert.Empty((await casa.MeseAsync(2027, 1)).Movimenti);
+    }
+
+
+    // Avviso soglia sulla categoria "Utenze" al pagamento.
+    [Fact]
+    public async Task Pagamento_bolletta_restituisce_l_avviso_di_soglia_superata_su_Utenze()
+    {
+        var casa = await NuovaCasaAsync("Anna");
+        await casa.ImpostaSoglieAsync("Utenze", new SogliaSpesaRichiesta(PeriodoSoglia.Mensile, 150m, 100));
+        await casa.UscitaAsync(41.40m, new DateOnly(2027, 1, 5), categoria: "Utenze");
+        var luce = await casa.LuceAsync();
+        var bolletta = await casa.CreaBollettaAsync(BollettaLuce(luce.Id));
+
+        var risposta = await casa.PagaAsync(bolletta.Id, Gennaio18, casa.Conto);
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var pagata = (await risposta.Content.ReadFromJsonAsync<BollettaDto>(ClientAnagrafiche.Json))!;
+        Assert.Equal(StatoBolletta.Pagata, pagata.Stato);
+        var avviso = Assert.Single(pagata.AvvisiSoglia);
+        Assert.Equal("Utenze", avviso.CategoriaNome);
+        Assert.Equal(160m, avviso.Speso);
+        Assert.True(avviso.Superata);
+
+        // Il dettaglio non ricalcola gli avvisi soglia.
+        Assert.Empty((await casa.BollettaAsync(bolletta.Id)).AvvisiSoglia);
     }
 
     // 4.2 — Conguaglio negativo → movimento di entrata

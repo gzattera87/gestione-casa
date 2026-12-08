@@ -15,7 +15,7 @@ public interface IUsoAnagrafiche
 
 /// <summary>
 /// Verifica l'uso nei dati dell'abitazione corrente: movimenti (origine o destinazione per le
-/// modalità) e, per le modalità, utenze che la indicano come abituale.
+/// modalità) e, per le modalità, utenze o categorie che la indicano come abituale.
 /// </summary>
 public sealed class UsoAnagraficheMovimenti(CasaDbContext db) : IUsoAnagrafiche
 {
@@ -26,5 +26,6 @@ public sealed class UsoAnagraficheMovimenti(CasaDbContext db) : IUsoAnagrafiche
         await db.Movimenti.AnyAsync(
             m => m.ModalitaPagamentoId == modalitaPagamentoId || m.ModalitaDestinazioneId == modalitaPagamentoId,
             cancellationToken)
-        || await db.Utenze.AnyAsync(u => u.ModalitaPagamentoId == modalitaPagamentoId, cancellationToken);
+        || await db.Utenze.AnyAsync(u => u.ModalitaPagamentoId == modalitaPagamentoId, cancellationToken)
+        || await db.Categorie.AnyAsync(c => c.ModalitaPagamentoId == modalitaPagamentoId, cancellationToken);
 }

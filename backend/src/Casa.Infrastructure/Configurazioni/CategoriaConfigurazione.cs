@@ -30,7 +30,14 @@ internal sealed class CategoriaConfigurazione : IEntityTypeConfiguration<Categor
             .HasForeignKey(c => c.AbitazioneId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Destinazione delle FK composite (AbitazioneId, CategoriaId) di Movimento e Bolletta.
+        // FK composita: la modalità abituale è della stessa abitazione (come per Utenza).
+        builder.HasOne(c => c.ModalitaPagamento)
+            .WithMany()
+            .HasForeignKey(c => new { c.AbitazioneId, c.ModalitaPagamentoId })
+            .HasPrincipalKey(m => new { m.AbitazioneId, m.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Destinazione delle FK composite (AbitazioneId, CategoriaId) di Movimento, Bolletta e SogliaSpesa.
         builder.HasAlternateKey(c => new { c.AbitazioneId, c.Id });
     }
 }

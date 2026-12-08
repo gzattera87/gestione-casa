@@ -1,6 +1,7 @@
 using System.Globalization;
 using Casa.Api.Abitazioni;
 using Casa.Api.Comune;
+using Casa.Api.Soglie;
 using Casa.Domain;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
@@ -38,7 +39,11 @@ public sealed record BollettaDto(
     // Avvisi non bloccanti (es. periodo sovrapposto): valorizzati nel dettaglio, in creazione e in modifica.
     List<string> Avvisi,
     DateTimeOffset CreatoIl,
-    DateTimeOffset ModificatoIl);
+    DateTimeOffset ModificatoIl)
+{
+    /// <summary>Soglie di spesa raggiunte dal movimento di pagamento: valorizzato solo dal pagamento.</summary>
+    public List<AvvisoSogliaDto> AvvisiSoglia { get; init; } = [];
+}
 
 /// <summary>Body di creazione e modifica. Il pagamento si registra con POST /{id}/pagamento.</summary>
 public sealed record BollettaRichiesta(
@@ -245,6 +250,7 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         CasaDbContext db,
         TimeProvider timeProvider,
         IUtenteCorrente utenteCorrente,
+        IAvvisiSoglia avvisiSoglia,
         int id,
         PagamentoRichiesta richiesta,
         CancellationToken ct)
@@ -280,14 +286,14 @@ public sealed class BolletteEndpoints : IModuloAbitazione
             return CategoriaDiSistemaMancante();
         }
 
+        var movimento = new Movimento
+        {
+            Data = richiesta.Data,
+            ModalitaPagamentoId = richiesta.ModalitaPagamentoId,
+            CreatoDaUtenteId = utenteCorrente.Id,
+        };
         await using (var transazione = await db.Database.BeginTransactionAsync(ct))
         {
-            var movimento = new Movimento
-            {
-                Data = richiesta.Data,
-                ModalitaPagamentoId = richiesta.ModalitaPagamentoId,
-                CreatoDaUtenteId = utenteCorrente.Id,
-            };
             AllineaMovimento(movimento, bolletta, bolletta.Utenza.Nome, categoriaId.Value);
             db.Movimenti.Add(movimento);
             await db.SaveChangesAsync(ct);
@@ -298,7 +304,10 @@ public sealed class BolletteEndpoints : IModuloAbitazione
             await transazione.CommitAsync(ct);
         }
 
-        return TypedResults.Ok((await CaricaDtoAsync(db, timeProvider, id, ct))!);
+        return TypedResults.Ok((await CaricaDtoAsync(db, timeProvider, id, ct))! with
+        {
+            AvvisiSoglia = await avvisiSoglia.CalcolaAsync(movimento.CategoriaId, movimento.Tipo, movimento.Data, ct),
+        });
     }
 
     /// <summary>Annulla il pagamento eliminando il movimento collegato: la bolletta torna da pagare.</summary>

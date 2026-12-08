@@ -38,3 +38,16 @@
     var(--ion-color-medium-tint) 8px
   );
 }
+
+.soglia {
+  border-bottom: 1px solid var(--ion-color-step-150, var(--ion-color-light-shade));
+
+  ion-segment {
+    max-width: 240px;
+  }
+
+  .percentuale {
+    max-width: 96px;
+    margin-left: 12px;
+  }
+}

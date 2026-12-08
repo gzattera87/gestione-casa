@@ -1,5 +1,7 @@
 import type { OnInit } from '@angular/core';
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import type { AbstractControl, FormControl, FormGroup, ValidationErrors } from '@angular/forms';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   IonButton,
@@ -15,19 +17,48 @@ import {
   IonNote,
   IonSegment,
   IonSegmentButton,
+  IonSelect,
+  IonSelectOption,
   IonTitle,
   IonToggle,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { add, trash } from 'ionicons/icons';
 
 import { messaggioErrore } from '../core/errori';
-import type { Categoria, TipoCategoria } from '../core/modelli';
+import type {
+  Categoria,
+  CategoriaRichiesta,
+  ModalitaPagamento,
+  PeriodoSoglia,
+  SogliaSpesa,
+  TipoCategoria,
+} from '../core/modelli';
+import { leggiImporto, scriviImporto } from '../movimenti/importi';
 
 import { CategorieService } from './categorie.service';
 import { COLORI, NOMI_ICONE, registraIconeAnagrafiche } from './icone';
 
-/** Modale di creazione (senza `categoria`) o modifica di una categoria. Chiude con ruolo 'salvata'. */
+/** Soglie al massimo per categoria (vincolo del server). */
+export const MASSIMO_SOGLIE = 4;
+
+/** Una soglia nel modulo: importo e percentuale come testo digitato. */
+type FormSoglia = FormGroup<{
+  id: FormControl<number | null>;
+  periodo: FormControl<PeriodoSoglia>;
+  importo: FormControl<string>;
+  percentualeAvviso: FormControl<string>;
+}>;
+
+const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
+  leggiImporto(controllo.value) === null ? { importo: true } : null;
+
+/**
+ * Modale di creazione (senza `categoria`) o modifica di una categoria: dati, modalità abituale
+ * e, per le uscite, le soglie di spesa. Chiude con ruolo 'salvata'.
+ */
 @Component({
   selector: 'app-categoria-modale',
   templateUrl: 'categoria-modale.component.html',
@@ -47,6 +78,8 @@ import { COLORI, NOMI_ICONE, registraIconeAnagrafiche } from './icone';
     IonInput,
     IonSegment,
     IonSegmentButton,
+    IonSelect,
+    IonSelectOption,
     IonToggle,
     IonIcon,
     IonNote,
@@ -55,39 +88,70 @@ import { COLORI, NOMI_ICONE, registraIconeAnagrafiche } from './icone';
 export class CategoriaModaleComponent implements OnInit {
   private readonly modale = inject(ModalController);
   private readonly servizio = inject(CategorieService);
+  private readonly fb = inject(FormBuilder).nonNullable;
 
   /** Categoria da modificare; assente in creazione. */
   readonly categoria = input<Categoria | null>(null);
   /** Tipo proposto in creazione. */
   readonly tipo = input<TipoCategoria>('Uscita');
+  /** Modalità dell'abitazione, anche disattivate (per mostrare quella già associata). */
+  readonly modalita = input<ModalitaPagamento[]>([]);
 
   readonly icone = NOMI_ICONE;
   readonly colori = COLORI;
+  readonly massimoSoglie = MASSIMO_SOGLIE;
   readonly salvataggio = signal(false);
   readonly errore = signal<string | null>(null);
 
-  readonly form = inject(FormBuilder).nonNullable.group({
+  readonly form = this.fb.group({
     nome: ['', [Validators.required, Validators.maxLength(60), Validators.pattern(/\S/)]],
     tipo: ['Uscita' as TipoCategoria, Validators.required],
     icona: [null as string | null],
     colore: [null as string | null],
     attiva: [true],
+    modalitaPagamentoId: [null as number | null],
+    soglie: this.fb.array<FormSoglia>([]),
   });
+
+  private readonly tipoForm = toSignal(this.form.controls.tipo.valueChanges, { initialValue: 'Uscita' });
+  /** Le soglie esistono solo per le categorie di uscita. */
+  readonly uscita = computed(() => this.tipoForm() === 'Uscita');
+  /** Numero di soglie nel modulo (il FormArray non è un signal). */
+  readonly numeroSoglie = signal(0);
+
+  /** Modalità attive, più quella già associata alla categoria (anche se disattivata). */
+  readonly modalitaProposte = computed(() =>
+    this.modalita().filter((m) => m.attiva || m.id === this.categoria()?.modalitaPagamentoId),
+  );
 
   constructor() {
     registraIconeAnagrafiche();
+    addIcons({ add, trash });
+
+    // Passando a Entrata le soglie si tolgono: il server le rifiuterebbe.
+    this.form.controls.tipo.valueChanges.subscribe((tipo) => {
+      if (tipo === 'Entrata') {
+        this.form.controls.soglie.clear();
+        this.numeroSoglie.set(0);
+      }
+    });
   }
 
   ngOnInit(): void {
     const categoria = this.categoria();
     if (categoria) {
-      this.form.setValue({
+      this.form.patchValue({
         nome: categoria.nome,
         tipo: categoria.tipo,
         icona: categoria.icona,
         colore: categoria.colore,
         attiva: categoria.attiva,
+        modalitaPagamentoId: categoria.modalitaPagamentoId ?? null,
       });
+      for (const soglia of categoria.soglie ?? []) {
+        this.form.controls.soglie.push(this.nuovaSoglia(soglia));
+      }
+      this.numeroSoglie.set(this.form.controls.soglie.length);
       if (categoria.diSistema) {
         // Il server rifiuterebbe cambio di tipo e disattivazione: si bloccano già qui.
         this.form.controls.tipo.disable();
@@ -106,6 +170,20 @@ export class CategoriaModaleComponent implements OnInit {
     this.form.controls.colore.setValue(colore);
   }
 
+  /** Nuova soglia proposta: Mensile con avviso all'80%, importo da inserire. */
+  aggiungiSoglia(): void {
+    if (this.form.controls.soglie.length >= MASSIMO_SOGLIE) {
+      return;
+    }
+    this.form.controls.soglie.push(this.nuovaSoglia());
+    this.numeroSoglie.set(this.form.controls.soglie.length);
+  }
+
+  rimuoviSoglia(indice: number): void {
+    this.form.controls.soglie.removeAt(indice);
+    this.numeroSoglie.set(this.form.controls.soglie.length);
+  }
+
   annulla(): Promise<boolean> {
     return this.modale.dismiss(null, 'cancel');
   }
@@ -117,7 +195,23 @@ export class CategoriaModaleComponent implements OnInit {
     }
 
     const valori = this.form.getRawValue();
-    const richiesta = { ...valori, nome: valori.nome.trim() };
+    const richiesta: CategoriaRichiesta = {
+      nome: valori.nome.trim(),
+      tipo: valori.tipo,
+      icona: valori.icona,
+      colore: valori.colore,
+      attiva: valori.attiva,
+      modalitaPagamentoId: valori.modalitaPagamentoId,
+      soglie:
+        valori.tipo === 'Uscita'
+          ? valori.soglie.map((s) => ({
+              id: s.id,
+              periodo: s.periodo,
+              importo: leggiImporto(s.importo)!,
+              percentualeAvviso: Number(s.percentualeAvviso),
+            }))
+          : [],
+    };
     const categoria = this.categoria();
 
     this.salvataggio.set(true);
@@ -132,5 +226,17 @@ export class CategoriaModaleComponent implements OnInit {
     } finally {
       this.salvataggio.set(false);
     }
+  }
+
+  private nuovaSoglia(soglia?: SogliaSpesa): FormSoglia {
+    return this.fb.group({
+      id: [soglia?.id ?? (null as number | null)],
+      periodo: [soglia?.periodo ?? ('Mensile' as PeriodoSoglia), Validators.required],
+      importo: [soglia ? scriviImporto(soglia.importo) : '', [Validators.required, importoValido]],
+      percentualeAvviso: [
+        String(soglia?.percentualeAvviso ?? 80),
+        [Validators.required, Validators.pattern(/^\d{1,3}$/), Validators.min(1), Validators.max(100)],
+      ],
+    });
   }
 }

@@ -45,11 +45,12 @@ describe('PagamentoModaleComponent', () => {
     });
   });
 
-  function crea(abitualeId: number | null) {
+  function crea(abitualeId: number | null, categoriaId: number | null = null) {
     const fixture = TestBed.createComponent(PagamentoModaleComponent);
     fixture.componentRef.setInput('bolletta', BOLLETTA);
     fixture.componentRef.setInput('modalita', MODALITA);
     fixture.componentRef.setInput('modalitaAbitualeId', abitualeId);
+    fixture.componentRef.setInput('modalitaCategoriaId', categoriaId);
     fixture.detectChanges();
     return fixture.componentInstance;
   }
@@ -64,6 +65,14 @@ describe('PagamentoModaleComponent', () => {
   it('senza abituale (o se disattivata) propone la predefinita', () => {
     expect(crea(null).form.controls.modalitaPagamentoId.value).toBe(10);
     expect(crea(12).form.controls.modalitaPagamentoId.value).toBe(10);
+  });
+
+  it("senza abituale dell'utenza propone quella della categoria, se attiva", () => {
+    expect(crea(null, 11).form.controls.modalitaPagamentoId.value).toBe(11);
+    // L'abituale dell'utenza ha la precedenza sulla categoria.
+    expect(crea(10, 11).form.controls.modalitaPagamentoId.value).toBe(10);
+    // Abituale della categoria disattivata: la predefinita.
+    expect(crea(null, 12).form.controls.modalitaPagamentoId.value).toBe(10);
   });
 
   it('conferma il pagamento e chiude con ruolo pagata', async () => {

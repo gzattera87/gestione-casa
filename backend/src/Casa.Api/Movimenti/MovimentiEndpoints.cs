@@ -1,5 +1,6 @@
 using Casa.Api.Abitazioni;
 using Casa.Api.Comune;
+using Casa.Api.Soglie;
 using Casa.Domain;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
@@ -25,7 +26,11 @@ public sealed record MovimentoDto(
     string? Descrizione,
     DateTimeOffset CreatoIl,
     DateTimeOffset ModificatoIl,
-    int? BollettaId = null);
+    int? BollettaId = null)
+{
+    /// <summary>Soglie di spesa raggiunte: valorizzato solo in creazione e modifica.</summary>
+    public List<AvvisoSogliaDto> AvvisiSoglia { get; init; } = [];
+}
 
 /// <summary>Movimenti di un mese con i totali (dei soli movimenti filtrati). I giroconti non sono né entrate né uscite.</summary>
 public sealed record MovimentiMeseDto(
@@ -161,6 +166,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
     private static async Task<Results<Created<MovimentoDto>, ValidationProblem>> Crea(
         CasaDbContext db,
         IUtenteCorrente utenteCorrente,
+        IAvvisiSoglia avvisiSoglia,
         int abitazioneId,
         MovimentoRichiesta richiesta,
         CancellationToken ct)
@@ -176,13 +182,16 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         db.Movimenti.Add(movimento);
         await db.SaveChangesAsync(ct);
 
-        var dto = (await CaricaDtoAsync(db, movimento.Id, ct))!;
+        var dto = (await CaricaDtoAsync(db, movimento.Id, ct))! with
+        {
+            AvvisiSoglia = await avvisiSoglia.CalcolaAsync(movimento.CategoriaId, movimento.Tipo, movimento.Data, ct),
+        };
         return TypedResults.Created($"/api/v1/abitazioni/{abitazioneId}/movimenti/{movimento.Id}", dto);
     }
 
     /// <summary>Qualsiasi membro modifica qualsiasi movimento dell'abitazione; l'autore resta quello originale.</summary>
     private static async Task<Results<Ok<MovimentoDto>, ProblemHttpResult, ValidationProblem>> Modifica(
-        CasaDbContext db, int id, MovimentoRichiesta richiesta, CancellationToken ct)
+        CasaDbContext db, IAvvisiSoglia avvisiSoglia, int id, MovimentoRichiesta richiesta, CancellationToken ct)
     {
         var movimento = await db.Movimenti.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (movimento is null)
@@ -202,7 +211,12 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
 
         Applica(movimento, richiesta);
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok((await CaricaDtoAsync(db, id, ct))!);
+
+        // Si valuta solo la situazione nuova (categoria e data dopo la modifica).
+        return TypedResults.Ok((await CaricaDtoAsync(db, id, ct))! with
+        {
+            AvvisiSoglia = await avvisiSoglia.CalcolaAsync(movimento.CategoriaId, movimento.Tipo, movimento.Data, ct),
+        });
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> Elimina(CasaDbContext db, int id, CancellationToken ct)

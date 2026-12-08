@@ -37,6 +37,11 @@
             <p>Disattivata</p>
             } @else if (c.diSistema) {
             <p>Usata dalle bollette</p>
+            } @if (c.soglie.length) {
+            <p class="soglie">
+              <ion-icon name="speedometer-outline" aria-hidden="true"></ion-icon>
+              {{ c.soglie.length === 1 ? '1 soglia' : c.soglie.length + ' soglie' }} di spesa
+            </p>
             }
           </ion-label>
           <ion-reorder slot="end"></ion-reorder>

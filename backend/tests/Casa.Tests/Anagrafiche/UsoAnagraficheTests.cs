@@ -78,3 +78,26 @@ public sealed class UsoAnagraficheTests(DatabaseFixture database) : IAsyncLifeti
         Assert.False(dopo.Predefinita);
     }
 }
+
+/// <summary>Uso delle anagrafiche con l'implementazione reale di <see cref="IUsoAnagrafiche"/>.</summary>
+public sealed class UsoAnagraficheRealeTests(DatabaseFixture database) : ApiTestBase(database)
+{
+    [Fact]
+    public async Task Modalita_abituale_di_una_categoria_si_disattiva_e_la_categoria_mantiene_l_associazione()
+    {
+        var client = await ClientAnagrafiche.CreaAsync(Factory.ClientPer(TokenDiProva.NuovoUid()));
+        var bancomat = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Bancomat", TipoModalita.Carta));
+        var spesa = (await client.CategorieAsync()).Single(c => c.Nome == "Spesa alimentare");
+        var associa = await client.PutAsync($"{client.Categorie}/{spesa.Id}",
+            new CategoriaRichiesta(spesa.Nome, spesa.Tipo, spesa.Icona, spesa.Colore, ModalitaPagamentoId: bancomat.Id));
+        associa.EnsureSuccessStatusCode();
+
+        var risposta = await client.Http.DeleteAsync($"{client.Modalita}/{bancomat.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, risposta.StatusCode);
+        Assert.Contains(await client.ModalitaAsync("?includiInattive=true"), m => m.Id == bancomat.Id && !m.Attiva);
+        Assert.DoesNotContain(await client.ModalitaAsync(), m => m.Id == bancomat.Id);
+        var dopo = (await client.CategorieAsync()).Single(c => c.Id == spesa.Id);
+        Assert.Equal(bancomat.Id, dopo.ModalitaPagamentoId);
+    }
+}

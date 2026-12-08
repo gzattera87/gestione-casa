@@ -1,4 +1,5 @@
 using Casa.Api.Abitazioni;
+using Casa.Api.Anagrafiche;
 using Casa.Api.Comune;
 using Casa.Domain;
 using Casa.Infrastructure;
@@ -85,7 +86,7 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
     private static async Task<Results<Created<UtenzaDto>, ProblemHttpResult, ValidationProblem>> Crea(
         CasaDbContext db, int abitazioneId, UtenzaRichiesta richiesta, CancellationToken ct)
     {
-        if (await VerificaModalitaAsync(db, richiesta.ModalitaPagamentoId, giaAssociata: null, ct) is { } errore)
+        if (await db.VerificaModalitaAbitualeAsync(richiesta.ModalitaPagamentoId, giaAssociata: null, ct) is { } errore)
         {
             return errore;
         }
@@ -118,7 +119,7 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
             return NonTrovata();
         }
 
-        if (await VerificaModalitaAsync(db, richiesta.ModalitaPagamentoId, utenza.ModalitaPagamentoId, ct) is { } errore)
+        if (await db.VerificaModalitaAbitualeAsync(richiesta.ModalitaPagamentoId, utenza.ModalitaPagamentoId, ct) is { } errore)
         {
             return errore;
         }
@@ -161,33 +162,6 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
 
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
-    }
-
-    /// <summary>
-    /// La modalità abituale deve esistere nell'abitazione corrente (il filtro globale esclude le altre)
-    /// ed essere attiva, salvo che sia quella già associata all'utenza.
-    /// </summary>
-    private static async Task<ValidationProblem?> VerificaModalitaAsync(
-        CasaDbContext db, int? modalitaId, int? giaAssociata, CancellationToken ct)
-    {
-        if (modalitaId is null)
-        {
-            return null;
-        }
-
-        var attiva = await db.ModalitaPagamento.AsNoTracking()
-            .Where(m => m.Id == modalitaId)
-            .Select(m => (bool?)m.Attiva)
-            .SingleOrDefaultAsync(ct);
-        if (attiva is null)
-        {
-            return Problemi.NonValido("modalitaPagamentoId", "La modalità di pagamento non esiste in questa abitazione.");
-        }
-        if (attiva == false && modalitaId != giaAssociata)
-        {
-            return Problemi.NonValido("modalitaPagamentoId", "La modalità di pagamento è disattivata.");
-        }
-        return null;
     }
 
     private static void Applica(Utenza utenza, UtenzaRichiesta richiesta)

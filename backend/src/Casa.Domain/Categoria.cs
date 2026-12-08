@@ -22,4 +22,11 @@ public class Categoria : Entita, IDiAbitazione
     public bool DiSistema { get; set; }
 
     public bool Attiva { get; set; } = true;
+
+    /// <summary>Modalità abituale, proposta quando si registra un movimento della categoria (opzionale).</summary>
+    public int? ModalitaPagamentoId { get; set; }
+    public ModalitaPagamento? ModalitaPagamento { get; set; }
+
+    /// <summary>Soglie di spesa (solo per le categorie di uscita, al massimo quattro).</summary>
+    public List<SogliaSpesa> Soglie { get; set; } = [];
 }

@@ -100,7 +100,16 @@ export class MovimentoModaleComponent implements OnInit {
     );
   });
 
+  /** L'utente ha scelto la modalità a mano: la categoria non la cambia più. */
+  private modalitaToccata = false;
+
   constructor() {
+    // Nel nuovo movimento la categoria propone la sua modalità abituale (o la predefinita).
+    this.form.controls.categoriaId.valueChanges.subscribe((categoriaId) => {
+      if (!this.movimento() && !this.modalitaToccata) {
+        this.form.controls.modalitaPagamentoId.setValue(this.modalitaProposta(categoriaId));
+      }
+    });
     this.form.controls.tipo.valueChanges.subscribe((tipo) => {
       const categoria = this.categorie().find((c) => c.id === this.form.controls.categoriaId.value);
       if (tipo === 'Giroconto' || (categoria && categoria.tipo !== tipo)) {
@@ -125,9 +134,20 @@ export class MovimentoModaleComponent implements OnInit {
         descrizione: m.descrizione ?? '',
       });
     } else {
-      const predefinita = this.modalita().find((x) => x.predefinita && x.attiva);
-      this.form.controls.modalitaPagamentoId.setValue(predefinita?.id ?? null);
+      this.form.controls.modalitaPagamentoId.setValue(this.modalitaProposta(null));
     }
+  }
+
+  /** Scelta della modalità dall'utente (ionChange non scatta per i valori impostati dal codice). */
+  modalitaScelta(): void {
+    this.modalitaToccata = true;
+  }
+
+  /** Modalità abituale della categoria se attiva, altrimenti la predefinita dell'abitazione. */
+  private modalitaProposta(categoriaId: number | null): number | null {
+    const abituale = this.categorie().find((c) => c.id === categoriaId)?.modalitaPagamentoId;
+    const attive = this.modalita().filter((x) => x.attiva);
+    return (attive.find((x) => x.id === abituale) ?? attive.find((x) => x.predefinita))?.id ?? null;
   }
 
   /** Lifecycle Ionic: la modale è visibile, il focus va sull'importo. */

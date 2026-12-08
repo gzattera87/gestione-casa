@@ -35,12 +35,91 @@
           enterkeyhint="done"
         ></ion-input>
       </ion-item>
+      <ion-item>
+        <ion-select
+          formControlName="modalitaPagamentoId"
+          label="Modalità abituale"
+          interface="popover"
+          placeholder="Nessuna"
+          class="modalita-abituale"
+        >
+          <ion-select-option [value]="null">Nessuna</ion-select-option>
+          @for (m of modalitaProposte(); track m.id) {
+            <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
       @if (categoria()) {
         <ion-item>
           <ion-toggle formControlName="attiva">Attiva</ion-toggle>
         </ion-item>
       }
     </ion-list>
+
+    @if (uscita()) {
+      <section class="soglie" aria-label="Soglie di spesa">
+        <ion-list-header><ion-label>Soglie di spesa</ion-label></ion-list-header>
+        <ion-note class="nota">
+          Al salvataggio di un'uscita ricevi un avviso quando la spesa del mese o dell'anno raggiunge la percentuale
+          scelta.
+        </ion-note>
+        <ion-list [inset]="true" formArrayName="soglie">
+          @for (soglia of form.controls.soglie.controls; track soglia; let i = $index) {
+            <div class="soglia" [formGroupName]="i">
+              <ion-item>
+                <ion-segment formControlName="periodo" [attr.aria-label]="'Periodo soglia ' + (i + 1)">
+                  <ion-segment-button value="Mensile"><ion-label>Mensile</ion-label></ion-segment-button>
+                  <ion-segment-button value="Annuale"><ion-label>Annuale</ion-label></ion-segment-button>
+                </ion-segment>
+                <ion-button
+                  slot="end"
+                  fill="clear"
+                  color="danger"
+                  class="rimuovi-soglia"
+                  [attr.aria-label]="'Rimuovi soglia ' + (i + 1)"
+                  (click)="rimuoviSoglia(i)"
+                >
+                  <ion-icon slot="icon-only" name="trash" aria-hidden="true"></ion-icon>
+                </ion-button>
+              </ion-item>
+              <ion-item>
+                <ion-input
+                  formControlName="importo"
+                  label="Importo (€)"
+                  labelPlacement="stacked"
+                  inputmode="decimal"
+                  placeholder="0,00"
+                  errorText="Inserisci un importo maggiore di zero, con al massimo due decimali."
+                ></ion-input>
+                <ion-input
+                  formControlName="percentualeAvviso"
+                  label="Avviso al (%)"
+                  labelPlacement="stacked"
+                  inputmode="numeric"
+                  errorText="Da 1 a 100."
+                  class="percentuale"
+                ></ion-input>
+              </ion-item>
+            </div>
+          }
+          <ion-item
+            [button]="true"
+            [detail]="false"
+            [disabled]="numeroSoglie() >= massimoSoglie"
+            class="aggiungi-soglia"
+            (click)="aggiungiSoglia()"
+          >
+            <ion-icon slot="start" name="add" aria-hidden="true"></ion-icon>
+            <ion-label>
+              Aggiungi soglia
+              @if (numeroSoglie() >= massimoSoglie) {
+                <p>Massimo {{ massimoSoglie }} soglie</p>
+              }
+            </ion-label>
+          </ion-item>
+        </ion-list>
+      </section>
+    }
 
     <ion-list-header><ion-label>Icona</ion-label></ion-list-header>
     <div class="griglia" role="group" aria-label="Icona">

@@ -36,7 +36,7 @@ quindi niente migration EF Core.
 ## 6. Verifica end-to-end
 
 - [x] 6.1 Aggiungere `e2e/dashboard.spec.ts` (Playwright, backend simulato con `page.route` come in `sblocco-biometrico.spec.ts`): apertura della scheda, cambio anno, stato vuoto, nessuna sovrapposizione di etichette a 360 px di larghezza (screenshot). Verifica: `npm run test:e2e` verde.
-- [ ] 6.2 Prova manuale sul deploy DEV con dati reali: i totali dell'anno in "Spesa mensile" coincidono con la somma delle uscite mostrate nella scheda Movimenti mese per mese, e il totale utenze dell'anno coincide con le bollette ripartite a mano su un caso a cavallo d'anno; tema chiaro e scuro leggibili. Annotare l'esito nella PR.
+- [x] 6.2 Prova manuale sul deploy DEV con dati reali: i totali dell'anno in "Spesa mensile" coincidono con la somma delle uscite mostrate nella scheda Movimenti mese per mese, e il totale utenze dell'anno coincide con le bollette ripartite a mano su un caso a cavallo d'anno; tema chiaro e scuro leggibili. Annotare l'esito nella PR.
 
 ## Workflow follow-up
 
