@@ -10,6 +10,7 @@ import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.serv
 import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Esecuzione, MovimentiMese, Movimento } from '../core/modelli';
+import { RipartizioneService } from '../ripartizione/ripartizione.service';
 
 import { MovimentiPage } from './movimenti.page';
 import { MovimentiService } from './movimenti.service';
@@ -52,6 +53,7 @@ describe('MovimentiPage', () => {
   const abitazioneId = signal<number | null>(7);
   const movimenti = { mese: vi.fn() };
   const toast = { create: vi.fn() };
+  const ripartizione = { impostazioni: vi.fn() };
   let esegui: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
@@ -59,6 +61,7 @@ describe('MovimentiPage', () => {
     abitazioneId.set(7);
     movimenti.mese.mockResolvedValue(mese([affitto]));
     toast.create.mockResolvedValue({ present: vi.fn() });
+    ripartizione.impostazioni.mockResolvedValue({ attiva: false, dal: null, quote: [] });
 
     await TestBed.configureTestingModule({
       imports: [MovimentiPage],
@@ -68,6 +71,7 @@ describe('MovimentiPage', () => {
         { provide: MovimentiService, useValue: movimenti },
         { provide: CategorieService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
         { provide: ModalitaPagamentoService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
+        { provide: RipartizioneService, useValue: ripartizione },
         {
           provide: AbitazioneCorrenteService,
           useValue: {
@@ -170,5 +174,47 @@ describe('MovimentiPage', () => {
     const icone = fixture.nativeElement.querySelectorAll('ion-icon.ricorrente');
     expect(icone).toHaveLength(1);
     expect(icone[0].getAttribute('aria-label')).toBe('Da ricorrenza: Affitto');
+  });
+
+  it('sotto le uscite ripartite mostra chi ha pagato e in quante parti', async () => {
+    movimenti.mese.mockResolvedValue(
+      mese([
+        {
+          ...affitto,
+          pagatoDaUtenteId: 1,
+          pagatoDaNome: 'Mario',
+          divisione: 'Quote',
+          quote: [
+            { utenteId: 1, nome: 'Mario', importo: 375 },
+            { utenteId: 2, nome: 'Anna', importo: 375 },
+          ],
+        },
+        { ...affitto, id: 10, pagatoDaUtenteId: 2, pagatoDaNome: 'Anna', divisione: 'Personale' },
+        { ...affitto, id: 11, pagatoDaUtenteId: null, pagatoDaNome: null, divisione: null },
+      ]),
+    );
+    const fixture = TestBed.createComponent(MovimentiPage);
+    await stabilizza(fixture);
+
+    const righe = [...fixture.nativeElement.querySelectorAll('p.ripartita')].map((p: Element) => p.textContent?.trim());
+    expect(righe).toEqual(['Pagato da Mario · diviso in 2', 'Pagato da Anna · solo sua']);
+  });
+
+  it('passa al modale le impostazioni della ripartizione', async () => {
+    const impostazioni = { attiva: true, dal: '2027-01-01', quote: [] };
+    ripartizione.impostazioni.mockResolvedValue(impostazioni);
+    const modali = TestBed.inject(ModalController) as unknown as { create: ReturnType<typeof vi.fn> };
+    modali.create.mockResolvedValue({
+      present: vi.fn(),
+      onWillDismiss: vi.fn().mockResolvedValue({ role: 'cancel' }),
+    });
+    const fixture = TestBed.createComponent(MovimentiPage);
+    await stabilizza(fixture);
+
+    await fixture.componentInstance.apri();
+
+    expect(modali.create).toHaveBeenCalledWith(
+      expect.objectContaining({ componentProps: expect.objectContaining({ ripartizione: impostazioni }) }),
+    );
   });
 });

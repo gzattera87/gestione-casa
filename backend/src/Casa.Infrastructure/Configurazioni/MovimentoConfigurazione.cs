@@ -28,7 +28,24 @@ internal sealed class MovimentoConfigurazione : IEntityTypeConfiguration<Movimen
             t.HasCheckConstraint(
                 "CK_Movimento_Ricorrenza",
                 "(\"MovimentoRicorrenteId\" IS NULL) = (\"DataOccorrenza\" IS NULL)");
+            // Pagatore e divisione solo sulle uscite; una divisione richiede il pagatore.
+            t.HasCheckConstraint(
+                "CK_Movimento_Ripartizione",
+                """
+                ("Tipo" = 2 OR ("PagatoDaUtenteId" IS NULL AND "Divisione" IS NULL))
+                AND ("Divisione" IS NULL OR ("PagatoDaUtenteId" IS NOT NULL AND "Divisione" IN (1, 2, 3)))
+                """);
         });
+
+        builder.Property(m => m.Divisione).HasColumnType("smallint");
+
+        builder.HasOne(m => m.PagatoDa)
+            .WithMany()
+            .HasForeignKey(m => m.PagatoDaUtenteId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Destinazione della FK composita (AbitazioneId, MovimentoId) di QuotaMovimento.
+        builder.HasAlternateKey(m => new { m.AbitazioneId, m.Id });
 
         builder.Property(m => m.DataOccorrenza).HasColumnType("date");
 

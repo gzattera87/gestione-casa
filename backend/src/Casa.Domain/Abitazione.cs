@@ -9,5 +9,11 @@ public class Abitazione : Entita
     public required string Nome { get; set; }
     public string? Indirizzo { get; set; }
 
+    /// <summary>Ripartizione delle spese tra i membri (conti tra membri).</summary>
+    public bool RipartizioneAttiva { get; set; }
+
+    /// <summary>Data da cui le uscite entrano nella ripartizione; obbligatoria se attiva.</summary>
+    public DateOnly? RipartizioneDal { get; set; }
+
     public List<MembroAbitazione> Membri { get; set; } = [];
 }

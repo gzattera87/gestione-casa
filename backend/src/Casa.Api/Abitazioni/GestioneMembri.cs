@@ -1,5 +1,6 @@
 using Casa.Domain;
 using Casa.Infrastructure;
+using Casa.Infrastructure.Ripartizione;
 using Microsoft.EntityFrameworkCore;
 
 namespace Casa.Api.Abitazioni;
@@ -96,8 +97,10 @@ public sealed class GestioneMembri(CasaDbContext db, CacheAppartenenza cacheAppa
         }
 
         // Movimenti e bollette registrati dal membro restano: CreatoDaUtenteId punta all'Utente.
+        // Il peso nella ripartizione si toglie; quote e regolamenti già registrati restano (ex membro).
         db.MembriAbitazione.Remove(membro);
         await db.SaveChangesAsync(ct);
+        await PesiMembri.RimuoviMembroAsync(db, abitazioneId, membro.UtenteId, ct);
         await transazione.CommitAsync(ct);
 
         cacheAppartenenza.Invalida(membro.UtenteId, abitazioneId);

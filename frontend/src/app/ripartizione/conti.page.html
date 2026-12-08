@@ -1,0 +1,127 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/dashboard" text="Indietro"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Conti tra membri</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="apriRegolamento()" aria-label="Nuovo regolamento">
+        <ion-icon slot="icon-only" name="add" aria-hidden="true"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (saldi(); as s) { @if (impostazioni()?.attiva === false) {
+  <ion-note class="ion-padding" style="display: block" color="warning">
+    La ripartizione delle spese è disattivata: le nuove uscite non entrano nei conti.
+    <a [routerLink]="['/tabs/impostazioni/abitazioni', abitazioneId(), 'ripartizione']">Impostazioni</a>
+  </ion-note>
+  }
+
+  <ion-list [inset]="true" class="saldi">
+    <ion-list-header><ion-label>Saldi</ion-label></ion-list-header>
+    @for (m of s.membri; track m.utenteId) {
+    <ion-item [button]="true" [detail]="false" (click)="seleziona(m)" class="saldo">
+      <ion-label>
+        <h2>
+          {{ m.nome }} @if (m.exMembro) {
+          <ion-badge color="medium">ex membro</ion-badge>
+          }
+        </h2>
+        <p>Ha pagato {{ m.pagato | currency: 'EUR' }} · sua parte {{ m.dovuto | currency: 'EUR' }}</p>
+        @if (m.regolatoDato || m.regolatoRicevuto) {
+        <p>
+          Regolati: dati {{ m.regolatoDato | currency: 'EUR' }}, ricevuti {{ m.regolatoRicevuto | currency: 'EUR' }}
+        </p>
+        }
+      </ion-label>
+      <ion-text slot="end" [color]="colore(m.saldo)" class="importo-saldo">
+        <strong>{{ m.saldo > 0 ? '+' : '' }}{{ m.saldo | currency: 'EUR' }}</strong>
+      </ion-text>
+    </ion-item>
+    }
+  </ion-list>
+
+  @if (selezionato(); as m) {
+  <ion-list [inset]="true" class="dettaglio">
+    <ion-list-header>
+      <ion-label>Spese di {{ m.nome }}</ion-label>
+    </ion-list-header>
+    <ion-item lines="none">
+      <ion-button slot="start" fill="clear" (click)="spostaMese(-1)" aria-label="Mese precedente">
+        <ion-icon slot="icon-only" name="chevron-back"></ion-icon>
+      </ion-button>
+      <ion-label class="ion-text-center">{{ primoDelMese() | date: 'MMMM yyyy' }}</ion-label>
+      <ion-button slot="end" fill="clear" (click)="spostaMese(1)" aria-label="Mese successivo">
+        <ion-icon slot="icon-only" name="chevron-forward"></ion-icon>
+      </ion-button>
+    </ion-item>
+    @if (dettaglio(); as d) { @for (u of d.uscite; track u.movimentoId) {
+    <ion-item>
+      <ion-label>
+        <h3>{{ u.descrizione || u.categoriaNome }}</h3>
+        <p>{{ u.data | date: 'd MMM' }} · pagato da {{ u.pagatoDaNome }} · {{ u.importo | currency: 'EUR' }}</p>
+      </ion-label>
+      <ion-note slot="end">sua parte {{ u.quota | currency: 'EUR' }}</ion-note>
+    </ion-item>
+    } @empty {
+    <ion-item><ion-label color="medium">Nessuna spesa divisa in questo mese.</ion-label></ion-item>
+    } @if (d.uscite.length > 0) {
+    <ion-item lines="none">
+      <ion-label color="medium"
+        >Nel mese: ha pagato {{ d.pagato | currency: 'EUR' }}, sua parte {{ d.dovuto | currency: 'EUR' }}</ion-label
+      >
+    </ion-item>
+    } } @else {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-list [inset]="true" class="trasferimenti">
+    <ion-list-header><ion-label>Per pareggiare</ion-label></ion-list-header>
+    @for (t of s.trasferimenti; track t.daUtenteId + '-' + t.aUtenteId) {
+    <ion-item class="trasferimento">
+      <ion-label>
+        <h2>{{ t.daNome }} deve {{ t.importo | currency: 'EUR' }} a {{ t.aNome }}</h2>
+      </ion-label>
+      <ion-button slot="end" fill="outline" size="small" class="regola" (click)="regola(t)"
+        >Segna come regolato</ion-button
+      >
+    </ion-item>
+    } @empty {
+    <ion-item><ion-label color="medium">I conti sono in pari.</ion-label></ion-item>
+    }
+  </ion-list>
+
+  <ion-list [inset]="true" class="regolamenti">
+    <ion-list-header><ion-label>Regolamenti</ion-label></ion-list-header>
+    @for (r of regolamenti(); track r.id) {
+    <ion-item-sliding #sliding>
+      <ion-item [button]="true" [detail]="false" (click)="apriRegolamento(r)">
+        <ion-label>
+          <h2>{{ r.daNome }} <ion-icon name="arrow-forward" aria-label="a"></ion-icon> {{ r.aNome }}</h2>
+          <p>{{ r.data | date: 'd MMM yyyy' }}@if (r.nota) { · {{ r.nota }}}</p>
+        </ion-label>
+        <ion-note slot="end">{{ r.importo | currency: 'EUR' }}</ion-note>
+      </ion-item>
+      <ion-item-options side="end">
+        <ion-item-option color="danger" (click)="eliminaRegolamento(r, sliding)">
+          <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+        </ion-item-option>
+      </ion-item-options>
+    </ion-item-sliding>
+    } @empty {
+    <ion-item><ion-label color="medium">Nessun regolamento registrato.</ion-label></ion-item>
+    }
+  </ion-list>
+  } @else {
+  <ion-list [inset]="true">
+    @for (i of [1, 2, 3]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 70%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+</ion-content>

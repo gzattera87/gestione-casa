@@ -1,0 +1,66 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="'/tabs/impostazioni/abitazioni/' + id()" text="Abitazione"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Ripartizione spese</ion-title>
+    @if (amministratore()) {
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (impostazioni(); as imp) {
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-toggle formControlName="attiva" class="attiva">Dividi le spese tra i membri</ion-toggle>
+      </ion-item>
+      <ion-item>
+        <ion-input formControlName="dal" type="date" label="Valida dal" labelPlacement="stacked"></ion-input>
+      </ion-item>
+    </ion-list>
+    <ion-note class="ion-padding-horizontal" style="display: block"
+      >Le uscite precedenti a questa data non entrano nei conti tra i membri.</ion-note
+    >
+  </form>
+
+  <ion-list [inset]="true" class="pesi">
+    <ion-list-header><ion-label>Quote predefinite</ion-label></ion-list-header>
+    @for (q of imp.quote; track q.utenteId) {
+    <ion-item>
+      <ion-input
+        [formControl]="pesi.controls['' + q.utenteId]"
+        class="peso"
+        [label]="q.nome"
+        type="number"
+        inputmode="numeric"
+        min="0"
+        max="100"
+      ></ion-input>
+      <ion-note slot="end" class="percentuale">
+        @if (percentuali(); as p) { {{ p[q.utenteId] | number: '1.0-1' }}% } @else { – }
+      </ion-note>
+    </ion-item>
+    }
+  </ion-list>
+  <ion-note class="ion-padding-horizontal" style="display: block">
+    Pesi interi da 0 a 100: 1 e 1 dividono a metà, 3 e 2 dividono 60% e 40%. Cambiare i pesi non modifica le uscite già
+    salvate.
+  </ion-note>
+
+  @if (!amministratore()) {
+  <ion-note class="ion-padding sola-lettura" style="display: block" color="medium"
+    >Solo un Amministratore può modificare la ripartizione.</ion-note
+  >
+  } } @else if (!errore()) {
+  <ion-list [inset]="true">
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+  </ion-list>
+  } @if (errore(); as messaggio) {
+  <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+  }
+</ion-content>

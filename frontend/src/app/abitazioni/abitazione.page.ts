@@ -19,7 +19,7 @@ import {
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkCircle, create, exit, people, trash } from 'ionicons/icons';
+import { checkmarkCircle, create, exit, gitCompare, people, trash, wallet } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
@@ -70,7 +70,7 @@ export class AbitazionePage {
   readonly corrente = computed(() => this.abitazioneCorrente.abitazioneId() === this.abitazioneId());
 
   constructor() {
-    addIcons({ create, people, exit, trash, checkmarkCircle });
+    addIcons({ create, people, exit, trash, checkmarkCircle, gitCompare, wallet });
     effect(() => void this.carica(this.abitazioneId()));
   }
 

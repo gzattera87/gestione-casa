@@ -20,6 +20,10 @@ export const routes: Routes = [
         loadComponent: () => import('../dashboard/dashboard.page').then((m) => m.DashboardPage),
       },
       {
+        path: 'dashboard/conti',
+        loadComponent: () => import('../ripartizione/conti.page').then((m) => m.ContiPage),
+      },
+      {
         path: 'impostazioni',
         loadComponent: () => import('../impostazioni/impostazioni.page').then((m) => m.ImpostazioniPage),
       },
@@ -34,6 +38,11 @@ export const routes: Routes = [
       {
         path: 'impostazioni/abitazioni/:id/membri',
         loadComponent: () => import('../abitazioni/membri.page').then((m) => m.MembriPage),
+      },
+      {
+        path: 'impostazioni/abitazioni/:id/ripartizione',
+        loadComponent: () =>
+          import('../ripartizione/impostazioni-ripartizione.page').then((m) => m.ImpostazioniRipartizionePage),
       },
       {
         path: 'impostazioni/categorie',

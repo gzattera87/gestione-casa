@@ -1,0 +1,67 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ regolamento() ? 'Modifica regolamento' : 'Nuovo regolamento' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-select
+          formControlName="daUtenteId"
+          class="da"
+          label="Chi ha dato"
+          interface="action-sheet"
+          placeholder="Scegli"
+        >
+          @for (p of persone(); track p.utenteId) {
+            <ion-select-option [value]="p.utenteId">{{ p.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-select formControlName="aUtenteId" class="a" label="A chi" interface="action-sheet" placeholder="Scegli">
+          @for (p of persone(); track p.utenteId) {
+            <ion-select-option [value]="p.utenteId">{{ p.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="importo"
+          label="Importo (€)"
+          labelPlacement="stacked"
+          inputmode="decimal"
+          placeholder="0,00"
+          errorText="Inserisci un importo maggiore di zero, con al massimo due decimali."
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input formControlName="data" type="date" label="Data" labelPlacement="stacked"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="nota"
+          label="Nota"
+          labelPlacement="stacked"
+          placeholder="Facoltativa (es. bonifico)"
+          [maxlength]="200"
+        ></ion-input>
+      </ion-item>
+    </ion-list>
+
+    <ion-note class="ion-padding-horizontal" style="display: block"
+      >Il regolamento cambia solo i conti tra i membri: non è un movimento e non compare nei totali.</ion-note
+    >
+    @if (errore(); as messaggio) {
+      <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+    }
+  </form>
+</ion-content>

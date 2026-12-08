@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { CostiUnitari, SpeseAnno, UtenzeAnno } from '../core/modelli';
+import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { CREA_GRAFICO } from '../shared/grafici/chart-setup';
 
 import { DashboardPage } from './dashboard.page';
@@ -81,6 +82,7 @@ describe('DashboardPage', () => {
     costiUnitari: vi.fn(),
   };
   const toast = { create: vi.fn().mockResolvedValue({ present: vi.fn() }) };
+  const ripartizione = { impostazioni: vi.fn(), saldi: vi.fn() };
 
   beforeEach(async () => {
     abitazioneId.set(7);
@@ -88,16 +90,19 @@ describe('DashboardPage', () => {
     servizio.utenze.mockReset().mockImplementation((anno: number) => Promise.resolve(utenze(anno, 118.6)));
     servizio.costiUnitari.mockReset().mockResolvedValue(COSTI);
     toast.create.mockClear();
+    ripartizione.impostazioni.mockReset().mockResolvedValue({ attiva: false, dal: null, quote: [] });
+    ripartizione.saldi.mockReset();
 
     await TestBed.configureTestingModule({
       imports: [DashboardPage],
       providers: [
         provideRouter([]),
         { provide: DashboardService, useValue: servizio },
+        { provide: RipartizioneService, useValue: ripartizione },
         {
           provide: AbitazioneCorrenteService,
           useValue: {
-            me: signal(null),
+            me: signal({ id: 2, email: 'anna@x', nomeVisualizzato: 'Anna', abitazioni: [] }),
             abitazioni: signal([]),
             abitazione: signal(null),
             abitazioneId,
@@ -205,5 +210,49 @@ describe('DashboardPage', () => {
     expect(toast.create).toHaveBeenCalledWith(
       expect.objectContaining({ color: 'danger', buttons: [expect.objectContaining({ text: 'Riprova' })] }),
     );
+  });
+
+  it('con la ripartizione attiva mostra la card "Conti tra membri" con il mio saldo', async () => {
+    ripartizione.impostazioni.mockResolvedValue({ attiva: true, dal: '2027-01-01', quote: [] });
+    ripartizione.saldi.mockResolvedValue({
+      al: null,
+      membri: [
+        {
+          utenteId: 1,
+          nome: 'Mario',
+          exMembro: false,
+          pagato: 600,
+          dovuto: 480,
+          regolatoDato: 0,
+          regolatoRicevuto: 0,
+          saldo: 120,
+        },
+        {
+          utenteId: 2,
+          nome: 'Anna',
+          exMembro: false,
+          pagato: 360,
+          dovuto: 480,
+          regolatoDato: 0,
+          regolatoRicevuto: 0,
+          saldo: -120,
+        },
+      ],
+      trasferimenti: [{ daUtenteId: 2, daNome: 'Anna', aUtenteId: 1, aNome: 'Mario', importo: 120 }],
+    });
+
+    const { el } = await crea();
+
+    const card = el.querySelector('ion-card.conti');
+    expect(card).not.toBeNull();
+    expect(card!.textContent).toContain('Devi dare');
+    expect(card!.textContent).toContain('1 trasferimento');
+  });
+
+  it('con la ripartizione disattivata la card non compare', async () => {
+    const { el } = await crea();
+
+    expect(el.querySelector('ion-card.conti')).toBeNull();
+    expect(ripartizione.saldi).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ using Casa.Api.Soglie;
 using Casa.Domain;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
+using Casa.Infrastructure.Ripartizione;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -182,12 +183,21 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         return TypedResults.Created($"/api/v1/abitazioni/{abitazioneId}/bollette/{bolletta.Id}", dto);
     }
 
-    /// <summary>Se la bolletta è pagata, il movimento collegato segue importo, verso e descrizione.</summary>
+    /// <summary>
+    /// Se la bolletta è pagata, il movimento collegato segue importo, verso e descrizione; le quote si
+    /// ricalcolano conservando il pagatore già fissato.
+    /// </summary>
     private static async Task<Results<Ok<BollettaDto>, ProblemHttpResult, ValidationProblem>> Modifica(
-        CasaDbContext db, TimeProvider timeProvider, int id, BollettaRichiesta richiesta, CancellationToken ct)
+        CasaDbContext db,
+        TimeProvider timeProvider,
+        RipartizioneMovimenti ripartizione,
+        int id,
+        BollettaRichiesta richiesta,
+        CancellationToken ct)
     {
         var bolletta = await db.Bollette
             .Include(b => b.Movimento)
+            .ThenInclude(m => m!.Quote)
             .SingleOrDefaultAsync(b => b.Id == id, ct);
         if (bolletta is null)
         {
@@ -210,7 +220,15 @@ public sealed class BolletteEndpoints : IModuloAbitazione
             }
 
             var nomeUtenza = await db.Utenze.Where(u => u.Id == bolletta.UtenzaId).Select(u => u.Nome).SingleAsync(ct);
+            var datiRipartizione = movimento.Divisione is null
+                ? DatiRipartizione.Proposta
+                : new DatiRipartizione(new PagatoDaRichiesta(movimento.PagatoDaUtenteId));
             AllineaMovimento(movimento, bolletta, nomeUtenza, categoriaId.Value);
+            var errori = await ripartizione.ApplicaAsync(movimento, datiRipartizione, ct);
+            if (errori.Count > 0)
+            {
+                return TypedResults.ValidationProblem(errori);
+            }
         }
 
         await db.SaveChangesAsync(ct);
@@ -251,6 +269,7 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         TimeProvider timeProvider,
         IUtenteCorrente utenteCorrente,
         IAvvisiSoglia avvisiSoglia,
+        RipartizioneMovimenti ripartizione,
         int id,
         PagamentoRichiesta richiesta,
         CancellationToken ct)
@@ -292,9 +311,17 @@ public sealed class BolletteEndpoints : IModuloAbitazione
             ModalitaPagamentoId = richiesta.ModalitaPagamentoId,
             CreatoDaUtenteId = utenteCorrente.Id,
         };
+        AllineaMovimento(movimento, bolletta, bolletta.Utenza.Nome, categoriaId.Value);
+
+        // Pagatore proposto dalla modalità scelta, divisione secondo le quote.
+        var errori = await ripartizione.ApplicaAsync(movimento, DatiRipartizione.Proposta, ct);
+        if (errori.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errori);
+        }
+
         await using (var transazione = await db.Database.BeginTransactionAsync(ct))
         {
-            AllineaMovimento(movimento, bolletta, bolletta.Utenza.Nome, categoriaId.Value);
             db.Movimenti.Add(movimento);
             await db.SaveChangesAsync(ct);
 

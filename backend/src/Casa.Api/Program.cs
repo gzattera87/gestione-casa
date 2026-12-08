@@ -9,6 +9,7 @@ using Casa.Api.Dashboard;
 using Casa.Api.Movimenti;
 using Casa.Api.Profilo;
 using Casa.Api.Ricorrenze;
+using Casa.Api.Ripartizione;
 using Casa.Api.Soglie;
 using Casa.Api.Utenze;
 using Casa.Infrastructure;
@@ -51,6 +52,9 @@ builder.Services.AddSingleton<IModuloAbitazione, UtenzeEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, BolletteEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, DashboardEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, RicorrenzeEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, ImpostazioniEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, ContiEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, RegolamentiEndpoints>();
 
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
