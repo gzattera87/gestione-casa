@@ -1,0 +1,101 @@
+.vuota {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+
+  ion-icon {
+    font-size: 64px;
+    color: var(--ion-color-medium);
+  }
+}
+
+.anno {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.riepilogo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+
+  ion-card {
+    margin-inline: 8px;
+  }
+
+  ion-card:first-child {
+    margin-inline-start: 16px;
+  }
+
+  ion-card:last-child {
+    margin-inline-end: 16px;
+  }
+
+  ion-card-title {
+    font-size: 1.3rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.variazione {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ion-text-color);
+
+  ion-icon {
+    font-size: 1.1rem;
+  }
+}
+
+ion-card-content {
+  padding-inline: 8px;
+}
+
+.unita {
+  margin: 8px 8px 4px;
+  font-size: 0.9rem;
+  color: var(--ion-color-medium);
+}
+
+.membro {
+  .barra {
+    height: 6px;
+    margin-top: 6px;
+    border-radius: 3px;
+    background: var(--ion-color-light);
+
+    span {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+      background: var(--ion-color-primary);
+    }
+  }
+
+  &.ex .barra span {
+    background: var(--ion-color-medium);
+  }
+
+  .importo {
+    font-variant-numeric: tabular-nums;
+    color: var(--ion-text-color);
+  }
+}
+
+.caricamento {
+  padding: 16px;
+
+  .blocco {
+    height: 80px;
+    margin-bottom: 16px;
+    border-radius: 8px;
+  }
+
+  .grande {
+    height: 220px;
+  }
+}

@@ -1,0 +1,209 @@
+import { signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { ToastController } from '@ionic/angular';
+import { vi } from 'vitest';
+
+import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import type { CostiUnitari, SpeseAnno, UtenzeAnno } from '../core/modelli';
+import { CREA_GRAFICO } from '../shared/grafici/chart-setup';
+
+import { DashboardPage } from './dashboard.page';
+import { DashboardService } from './dashboard.service';
+
+const ANNO = new Date().getFullYear();
+
+function spese(anno: number, totale: number, precedente: number): SpeseAnno {
+  return {
+    anno,
+    mesi: Array.from({ length: 12 }, (_, i) => ({
+      mese: i + 1,
+      totale: i === 0 ? totale : 0,
+      totaleAnnoPrecedente: i === 0 ? precedente : 0,
+      categorie: i === 0 && totale > 0 ? [{ categoriaId: 1, importo: totale }] : [],
+    })),
+    totale,
+    totaleAnnoPrecedente: precedente,
+    categorie: totale > 0 ? [{ id: 1, nome: 'Casa', colore: '#6D4C41', icona: 'home', attiva: true, totale }] : [],
+    membri:
+      totale > 0
+        ? [
+            { utenteId: 1, nome: 'Mario', membroAttuale: true, totale: totale - 80 },
+            { utenteId: 2, nome: 'Luca', membroAttuale: false, totale: 80 },
+          ]
+        : [],
+  };
+}
+
+function utenze(anno: number, totale: number): UtenzeAnno {
+  return {
+    anno,
+    mesi: Array.from({ length: 12 }, (_, i) => ({
+      mese: i + 1,
+      totale: i === 0 ? totale : 0,
+      totaleAnnoPrecedente: 0,
+      utenze: i === 0 && totale > 0 ? [{ utenzaId: 4, importo: totale }] : [],
+    })),
+    totale,
+    totaleAnnoPrecedente: 0,
+    utenze: totale > 0 ? [{ id: 4, nome: 'Luce casa', tipo: 'Luce', attiva: true, totale }] : [],
+  };
+}
+
+const COSTI: CostiUnitari = {
+  dal: '2025-01',
+  al: '2026-12',
+  serie: [
+    {
+      utenzaId: 4,
+      nome: 'Luce casa',
+      tipo: 'Luce',
+      unitaMisura: 'kWh',
+      punti: [
+        {
+          bollettaId: 9,
+          periodoDal: '2026-11-01',
+          periodoAl: '2026-12-31',
+          consumo: 420,
+          importo: 118.6,
+          costoUnitario: 0.2824,
+        },
+      ],
+    },
+  ],
+};
+
+describe('DashboardPage', () => {
+  const abitazioneId = signal<number | null>(7);
+  const servizio = {
+    spese: vi.fn(),
+    utenze: vi.fn(),
+    costiUnitari: vi.fn(),
+  };
+  const toast = { create: vi.fn().mockResolvedValue({ present: vi.fn() }) };
+
+  beforeEach(async () => {
+    abitazioneId.set(7);
+    servizio.spese.mockReset().mockImplementation((anno: number) => Promise.resolve(spese(anno, 12600, 12000)));
+    servizio.utenze.mockReset().mockImplementation((anno: number) => Promise.resolve(utenze(anno, 118.6)));
+    servizio.costiUnitari.mockReset().mockResolvedValue(COSTI);
+    toast.create.mockClear();
+
+    await TestBed.configureTestingModule({
+      imports: [DashboardPage],
+      providers: [
+        provideRouter([]),
+        { provide: DashboardService, useValue: servizio },
+        {
+          provide: AbitazioneCorrenteService,
+          useValue: {
+            me: signal(null),
+            abitazioni: signal([]),
+            abitazione: signal(null),
+            abitazioneId,
+          },
+        },
+        { provide: ToastController, useValue: toast },
+        {
+          provide: CREA_GRAFICO,
+          useValue: () => ({ data: {}, options: {}, update: vi.fn(), destroy: vi.fn() }),
+        },
+      ],
+    }).compileComponents();
+  });
+
+  /** Lascia risolvere le chiamate simulate al servizio e aggiorna la vista. */
+  async function stabilizza(fixture: ComponentFixture<DashboardPage>): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((fine) => setTimeout(fine));
+    fixture.detectChanges();
+  }
+
+  async function crea() {
+    const fixture = TestBed.createComponent(DashboardPage);
+    await stabilizza(fixture);
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('all apertura mostra l anno corrente dell abitazione corrente', async () => {
+    const { el } = await crea();
+
+    expect(servizio.spese).toHaveBeenCalledWith(ANNO);
+    expect(servizio.utenze).toHaveBeenCalledWith(ANNO);
+    expect(servizio.costiUnitari).toHaveBeenCalledWith();
+    expect(el.querySelector('ion-title.anno')!.textContent).toContain(String(ANNO));
+    // Non si va oltre l'anno corrente.
+    expect(el.querySelector<HTMLIonButtonElement>('ion-button.anno-successivo')!.disabled).toBe(true);
+  });
+
+  it('mostra le cinque sezioni con la variazione sull anno precedente', async () => {
+    const { el } = await crea();
+
+    expect(el.querySelector('.riepilogo')).not.toBeNull();
+    expect(el.querySelector('.sezione-spese app-grafico-barre')).not.toBeNull();
+    expect(el.querySelector('.sezione-utenze app-grafico-barre')).not.toBeNull();
+    expect(el.querySelector('.sezione-costi app-grafico-linee')).not.toBeNull();
+    expect(el.querySelector('.sezione-costi h3')!.textContent).toContain('€/kWh · Luce casa');
+    expect(el.querySelector('.variazione-spese')!.textContent).toContain(`+5,0% rispetto al ${ANNO - 1}`);
+
+    const membri = el.querySelectorAll('.sezione-membri ion-item.membro');
+    expect(membri).toHaveLength(2);
+    expect(membri[1]!.classList).toContain('ex');
+    expect(membri[1]!.textContent).toContain('ex membro');
+  });
+
+  it('cambiando anno ricarica e confronta con l anno prima', async () => {
+    const { fixture, el } = await crea();
+
+    el.querySelector<HTMLElement>('ion-button.anno-precedente')!.click();
+    await stabilizza(fixture);
+
+    expect(servizio.spese).toHaveBeenLastCalledWith(ANNO - 1);
+    expect(servizio.utenze).toHaveBeenLastCalledWith(ANNO - 1);
+    expect(el.querySelector('ion-title.anno')!.textContent).toContain(String(ANNO - 1));
+    expect(el.querySelector('.variazione-spese')!.textContent).toContain(`rispetto al ${ANNO - 2}`);
+  });
+
+  it('cambiando abitazione ricarica i dati', async () => {
+    const { fixture } = await crea();
+    expect(servizio.spese).toHaveBeenCalledTimes(1);
+
+    abitazioneId.set(8);
+    await stabilizza(fixture);
+
+    expect(servizio.spese).toHaveBeenCalledTimes(2);
+    expect(servizio.costiUnitari).toHaveBeenCalledTimes(2);
+  });
+
+  it('senza uscite né bollette invita a registrarle al posto dei grafici', async () => {
+    servizio.spese.mockImplementation((anno: number) => Promise.resolve(spese(anno, 0, 0)));
+    servizio.utenze.mockImplementation((anno: number) => Promise.resolve(utenze(anno, 0)));
+    servizio.costiUnitari.mockResolvedValue({ dal: '2025-01', al: '2026-12', serie: [] });
+
+    const { el } = await crea();
+
+    expect(el.querySelector('.vuota')!.textContent).toContain('Registra movimenti e bollette');
+    expect(el.querySelector('app-grafico-barre')).toBeNull();
+    expect(el.querySelector('.riepilogo')).toBeNull();
+  });
+
+  it('senza anno precedente non mostra la variazione', async () => {
+    servizio.spese.mockImplementation((anno: number) => Promise.resolve(spese(anno, 500, 0)));
+
+    const { el } = await crea();
+
+    expect(el.querySelector('.variazione-spese')).toBeNull();
+    expect(el.querySelector('.riepilogo')!.textContent).toContain(`Nessun dato per il ${ANNO - 1}`);
+  });
+
+  it('in caso di errore mostra un toast con "Riprova"', async () => {
+    servizio.spese.mockRejectedValue(new Error('rete'));
+
+    await crea();
+
+    expect(toast.create).toHaveBeenCalledWith(
+      expect.objectContaining({ color: 'danger', buttons: [expect.objectContaining({ text: 'Riprova' })] }),
+    );
+  });
+});

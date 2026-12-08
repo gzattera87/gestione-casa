@@ -273,3 +273,90 @@ export interface AnteprimaInvito {
   scadeIl: string;
   giaMembro: boolean;
 }
+
+/** GET /dashboard/spese: uscite dell'anno per mese e categoria (per data del movimento). */
+export interface SpeseAnno {
+  anno: number;
+  /** Sempre 12 elementi, gennaio–dicembre. */
+  mesi: MeseSpesa[];
+  totale: number;
+  totaleAnnoPrecedente: number;
+  /** Categorie con uscite nell'anno, anche disattivate, per totale decrescente. */
+  categorie: CategoriaRiepilogo[];
+  membri: SpesaMembro[];
+}
+
+export interface MeseSpesa {
+  /** 1-12 */
+  mese: number;
+  totale: number;
+  totaleAnnoPrecedente: number;
+  categorie: { categoriaId: number; importo: number }[];
+}
+
+export interface CategoriaRiepilogo {
+  id: number;
+  nome: string;
+  colore: string | null;
+  icona: string | null;
+  attiva: boolean;
+  totale: number;
+}
+
+export interface SpesaMembro {
+  utenteId: number;
+  nome: string;
+  /** False per chi ha lasciato l'abitazione. */
+  membroAttuale: boolean;
+  totale: number;
+}
+
+/** GET /dashboard/utenze: bollette ripartite sui mesi di competenza. */
+export interface UtenzeAnno {
+  anno: number;
+  mesi: MeseUtenze[];
+  totale: number;
+  totaleAnnoPrecedente: number;
+  utenze: UtenzaRiepilogo[];
+}
+
+export interface MeseUtenze {
+  mese: number;
+  totale: number;
+  totaleAnnoPrecedente: number;
+  utenze: { utenzaId: number; importo: number }[];
+}
+
+export interface UtenzaRiepilogo {
+  id: number;
+  nome: string;
+  tipo: TipoUtenza;
+  attiva: boolean;
+  totale: number;
+}
+
+/** GET /dashboard/costi-unitari: un punto per bolletta con consumo. */
+export interface CostiUnitari {
+  /** yyyy-MM */
+  dal: string;
+  /** yyyy-MM */
+  al: string;
+  serie: SerieCostoUnitario[];
+}
+
+export interface SerieCostoUnitario {
+  utenzaId: number;
+  nome: string;
+  tipo: TipoUtenza;
+  unitaMisura: UnitaMisura;
+  punti: PuntoCostoUnitario[];
+}
+
+export interface PuntoCostoUnitario {
+  bollettaId: number;
+  periodoDal: string;
+  periodoAl: string;
+  consumo: number;
+  importo: number;
+  costoUnitario: number;
+}
