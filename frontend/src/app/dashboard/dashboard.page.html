@@ -5,11 +5,160 @@
       <app-selettore-abitazione></app-selettore-abitazione>
     </ion-buttons>
   </ion-toolbar>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button class="anno-precedente" aria-label="Anno precedente" (click)="spostaAnno(-1)">
+        <ion-icon slot="icon-only" name="chevron-back"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title class="anno">{{ anno() }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button
+        class="anno-successivo"
+        aria-label="Anno successivo"
+        [disabled]="anno() >= annoCorrente"
+        (click)="spostaAnno(1)"
+      >
+        <ion-icon slot="icon-only" name="chevron-forward"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="aggiorna($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (spese() && utenze()) { @if (vuota()) {
   <div class="vuota">
     <ion-icon aria-hidden="true" name="pie-chart"></ion-icon>
-    <ion-text color="medium"><p>Qui vedrai quanto costa la casa nel tempo.</p></ion-text>
+    <ion-text color="medium">
+      <p>Nel {{ anno() }} non ci sono uscite né bollette.</p>
+      <p>Registra movimenti e bollette per vedere quanto costa la casa.</p>
+    </ion-text>
   </div>
+  } @else {
+  <section class="riepilogo" aria-label="Riepilogo dell'anno">
+    <ion-card>
+      <ion-card-header>
+        <ion-card-subtitle>Uscite {{ anno() }}</ion-card-subtitle>
+        <ion-card-title class="totale-spese">{{ spese()!.totale | currency: 'EUR' }}</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        @if (variazioneSpese(); as v) {
+        <span class="variazione variazione-spese">
+          @if (v.icona) {
+          <ion-icon aria-hidden="true" [name]="v.icona"></ion-icon>
+          } {{ v.testo }} rispetto al {{ anno() - 1 }}
+        </span>
+        } @else {
+        <ion-note>Nessun dato per il {{ anno() - 1 }}</ion-note>
+        }
+      </ion-card-content>
+    </ion-card>
+    <ion-card>
+      <ion-card-header>
+        <ion-card-subtitle>Utenze {{ anno() }}</ion-card-subtitle>
+        <ion-card-title class="totale-utenze">{{ utenze()!.totale | currency: 'EUR' }}</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        @if (variazioneUtenze(); as v) {
+        <span class="variazione">
+          @if (v.icona) {
+          <ion-icon aria-hidden="true" [name]="v.icona"></ion-icon>
+          } {{ v.testo }} rispetto al {{ anno() - 1 }}
+        </span>
+        } @else {
+        <ion-note>Nessun dato per il {{ anno() - 1 }}</ion-note>
+        }
+      </ion-card-content>
+    </ion-card>
+  </section>
+
+  <ion-card class="sezione-spese">
+    <ion-card-header>
+      <ion-card-title>Spesa mensile per categoria</ion-card-title>
+      <ion-card-subtitle>Per data di pagamento · linea tratteggiata: {{ anno() - 1 }}</ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content>
+      <app-grafico-barre
+        [etichette]="etichetteMesi"
+        [serie]="serieSpese()"
+        [confronto]="confrontoSpese()"
+        [descrizione]="descrizioneSpese()"
+      ></app-grafico-barre>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card class="sezione-utenze">
+    <ion-card-header>
+      <ion-card-title>Utenze per mese</ion-card-title>
+      <ion-card-subtitle>Per periodo di consumo · linea tratteggiata: {{ anno() - 1 }}</ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content>
+      @if (utenze()!.utenze.length > 0) {
+      <app-grafico-barre
+        [etichette]="etichetteMesi"
+        [serie]="serieUtenze()"
+        [confronto]="confrontoUtenze()"
+        [descrizione]="descrizioneUtenze()"
+      ></app-grafico-barre>
+      } @else {
+      <ion-note>Nessuna bolletta di competenza del {{ anno() }}.</ion-note>
+      }
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card class="sezione-costi">
+    <ion-card-header>
+      <ion-card-title>Costo unitario</ion-card-title>
+      <ion-card-subtitle>Per bolletta, ultimi 24 mesi</ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content>
+      @for (g of graficiCosti(); track g.unita) {
+      <!-- Con una sola serie non c è legenda: il titolo nomina l utenza. -->
+      <h3 class="unita">{{ g.etichettaUnita }}@if (g.serie.length === 1) { · {{ g.serie[0]!.nome }}}</h3>
+      <app-grafico-linee
+        [etichette]="g.etichette"
+        [serie]="g.serie"
+        [formato]="g.formato"
+        [descrizione]="descrizioneCosti(g.etichettaUnita, g.serie.map((s) => s.nome))"
+      ></app-grafico-linee>
+      } @empty {
+      <ion-note>Nessuna bolletta con consumo negli ultimi 24 mesi.</ion-note>
+      }
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card class="sezione-membri">
+    <ion-card-header>
+      <ion-card-title>Uscite registrate da</ion-card-title>
+      <ion-card-subtitle>{{ anno() }}</ion-card-subtitle>
+    </ion-card-header>
+    <ion-list lines="none">
+      @for (m of spese()!.membri; track m.utenteId) {
+      <ion-item class="membro" [class.ex]="!m.membroAttuale">
+        <ion-label>
+          <h3>
+            {{ m.nome }} @if (!m.membroAttuale) {
+            <ion-note>(ex membro)</ion-note>
+            }
+          </h3>
+          <div class="barra" aria-hidden="true"><span [style.width.%]="larghezzaMembro(m.totale)"></span></div>
+        </ion-label>
+        <ion-note slot="end" class="importo">{{ m.totale | currency: 'EUR' }}</ion-note>
+      </ion-item>
+      } @empty {
+      <ion-item><ion-note>Nessuna uscita nel {{ anno() }}.</ion-note></ion-item>
+      }
+    </ion-list>
+  </ion-card>
+  } } @else if (caricamento()) {
+  <div class="caricamento" aria-busy="true">
+    <ion-skeleton-text [animated]="true" class="blocco"></ion-skeleton-text>
+    <ion-skeleton-text [animated]="true" class="blocco grande"></ion-skeleton-text>
+    <ion-skeleton-text [animated]="true" class="blocco grande"></ion-skeleton-text>
+  </div>
+  }
 </ion-content>

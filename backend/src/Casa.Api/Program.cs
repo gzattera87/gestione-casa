@@ -5,6 +5,7 @@ using Casa.Api.Anagrafiche;
 using Casa.Api.Autenticazione;
 using Casa.Api.Bollette;
 using Casa.Api.Comune;
+using Casa.Api.Dashboard;
 using Casa.Api.Movimenti;
 using Casa.Api.Profilo;
 using Casa.Api.Utenze;
@@ -45,6 +46,7 @@ builder.Services.AddSingleton<IModuloAbitazione, MovimentiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, SaldiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, UtenzeEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, BolletteEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, DashboardEndpoints>();
 
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
