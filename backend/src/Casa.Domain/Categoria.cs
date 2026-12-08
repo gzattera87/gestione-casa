@@ -31,6 +31,9 @@ public class Categoria : Entita, IDiAbitazione
     public int? FornitoreId { get; set; }
     public Fornitore? Fornitore { get; set; }
 
+    /// <summary>Nasconde l'importo dei movimenti della categoria nell'elenco dei movimenti dell'app.</summary>
+    public bool ImportoNascosto { get; set; }
+
     /// <summary>Soglie di spesa (solo per le categorie di uscita, al massimo quattro).</summary>
     public List<SogliaSpesa> Soglie { get; set; } = [];
 }

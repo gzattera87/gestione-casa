@@ -86,6 +86,31 @@ public sealed class IsolamentoMovimentiTests(DatabaseFixture database) : Movimen
         Assert.Single((await mare.MeseAsync(2027, 1)).Movimenti);
     }
 
+    // movimenti — Importo nascosto del movimento, scenario "Movimento di un'altra abitazione".
+    [Fact]
+    public async Task Movimento_nascosto_di_un_altra_abitazione_risponde_404_senza_importo()
+    {
+        var milano = await NuovaCasaAsync("Anna");
+        var mare = await NuovaCasaAsync("Mario");
+        var stipendio = mare.Categoria("Stipendio");
+        (await mare.Client.PutAsync($"{mare.Client.Categorie}/{stipendio}",
+            new Casa.Api.Anagrafiche.CategoriaRichiesta("Stipendio", TipoMovimento.Entrata, ImportoNascosto: true))).EnsureSuccessStatusCode();
+        var nascosto = await mare.EntrataAsync(2100m, Gennaio10);
+        Assert.True(nascosto.ImportoNascosto);
+
+        var sullaPropriaRotta = await milano.Client.Http.GetAsync($"{milano.Movimenti}/{nascosto.Id}");
+        var sullaRottaAltrui = await milano.Client.Http.GetAsync($"{mare.Movimenti}/{nascosto.Id}");
+
+        Assert.Equal(HttpStatusCode.NotFound, sullaPropriaRotta.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, sullaRottaAltrui.StatusCode);
+        foreach (var risposta in new[] { sullaPropriaRotta, sullaRottaAltrui })
+        {
+            var corpo = await risposta.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("importoNascosto", corpo);
+            Assert.DoesNotContain("2100", corpo);
+        }
+    }
+
     [Fact]
     public async Task Non_membro_sulla_rotta_di_un_altra_abitazione_risponde_404()
     {

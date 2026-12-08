@@ -21,6 +21,7 @@ const categoria = (id: number, nome: string, tipo: 'Entrata' | 'Uscita'): Catego
   fornitoreId: null,
   fornitoreNome: null,
   soglie: [],
+  importoNascosto: false,
 });
 
 const modalita = (id: number, nome: string, predefinita = false): ModalitaPagamento => ({

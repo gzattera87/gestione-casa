@@ -5,6 +5,8 @@ context: |
   Obiettivo: registrare entrate e uscite, le modalità di pagamento usate
   e le bollette delle utenze (luce, gas, acqua, internet, TARI...) per capire
   quanto costa la casa nel tempo.
+  Rispondi sempre in italiano (spiegazioni, commenti e riassunti).
+  Mantieni in inglese solo nomi di file, codice, variabili e keyword tecniche se necessario.
 
   Stack:
   - Frontend: Ionic 9 + Angular 22 (standalone components, signals), PWA con

@@ -39,6 +39,8 @@ export interface Categoria {
   fornitoreNome: string | null;
   /** Soglie di spesa: solo per le categorie di uscita, al massimo quattro. */
   soglie: SogliaSpesa[];
+  /** Nasconde l'importo dei suoi movimenti nell'elenco della scheda Movimenti. */
+  importoNascosto: boolean;
 }
 
 /** Body di creazione e modifica di una categoria. */
@@ -53,6 +55,8 @@ export interface CategoriaRichiesta {
   modalitaPagamentoId?: number | null;
   /** Nullo = nessun fornitore abituale. */
   fornitoreId?: number | null;
+  /** Assente = falso. */
+  importoNascosto?: boolean;
   /** Sostituisce l'elenco delle soglie; assente o null in modifica = invariate. */
   soglie?: SogliaSpesaRichiesta[] | null;
 }
@@ -159,6 +163,8 @@ export interface Movimento {
   /** Fornitore di entrate e uscite; mai per i giroconti. */
   fornitoreId?: number | null;
   fornitoreNome?: string | null;
+  /** Importo da mascherare nell'elenco (dalla categoria); assente nei mesi salvati prima del campo. */
+  importoNascosto?: boolean;
   creatoDaUtenteId: number;
   creatoDaNome: string;
   descrizione: string | null;

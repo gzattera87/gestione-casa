@@ -159,8 +159,9 @@ public sealed class CategorieTests(DatabaseFixture database) : ApiTestBase(datab
 
     private static CategoriaRichiesta Richiesta(
         CategoriaDto c, List<SogliaSpesaRichiesta>? soglie = null, int? modalita = null, TipoMovimento? tipo = null,
-        int? fornitore = null, string? colore = null) =>
-        new(c.Nome, tipo ?? c.Tipo, c.Icona, colore ?? c.Colore, ModalitaPagamentoId: modalita, Soglie: soglie, FornitoreId: fornitore);
+        int? fornitore = null, string? colore = null, bool importoNascosto = false) =>
+        new(c.Nome, tipo ?? c.Tipo, c.Icona, colore ?? c.Colore, ModalitaPagamentoId: modalita, Soglie: soglie, FornitoreId: fornitore,
+            ImportoNascosto: importoNascosto);
 
     private static async Task<CategoriaDto> LeggiAsync(HttpResponseMessage risposta) =>
         (await risposta.Content.ReadFromJsonAsync<CategoriaDto>(ClientAnagrafiche.Json))!;
@@ -497,5 +498,87 @@ public sealed class CategorieTests(DatabaseFixture database) : ApiTestBase(datab
 
         Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
         Assert.Equal(energiaX.Id, (await LeggiAsync(risposta)).FornitoreId);
+    }
+
+    // ── Importo nascosto nell'elenco ─────────────────────────────────────────────
+
+    private static async Task<CategoriaDto> StipendioAsync(ClientAnagrafiche client) =>
+        (await client.CategorieAsync()).Single(c => c.Nome == "Stipendio");
+
+    // categorie — Importo nascosto nell'elenco, scenario "Attivazione".
+    [Fact]
+    public async Task Attivazione_importo_nascosto_lo_salva_e_lo_restituisce()
+    {
+        var client = await NuovoUtenteAsync();
+        var stipendio = await StipendioAsync(client);
+        Assert.False(stipendio.ImportoNascosto);
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{stipendio.Id}", Richiesta(stipendio, importoNascosto: true));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.True((await LeggiAsync(risposta)).ImportoNascosto);
+        Assert.True((await StipendioAsync(client)).ImportoNascosto);
+    }
+
+    // categorie — Importo nascosto nell'elenco, scenario "Disattivazione".
+    [Fact]
+    public async Task Disattivazione_importo_nascosto()
+    {
+        var client = await NuovoUtenteAsync();
+        var stipendio = await StipendioAsync(client);
+        await client.PutAsync($"{client.Categorie}/{stipendio.Id}", Richiesta(stipendio, importoNascosto: true));
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{stipendio.Id}", Richiesta(stipendio, importoNascosto: false));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.False((await LeggiAsync(risposta)).ImportoNascosto);
+        Assert.False((await StipendioAsync(client)).ImportoNascosto);
+    }
+
+    // categorie — Importo nascosto nell'elenco, scenario "Richiesta senza il campo".
+    [Fact]
+    public async Task Richiesta_senza_il_campo_salva_importo_non_nascosto()
+    {
+        var client = await NuovoUtenteAsync();
+        var regali = await LeggiAsync(await client.PostAsync(client.Categorie,
+            new CategoriaRichiesta("Regali", TipoMovimento.Uscita, ImportoNascosto: true)));
+        Assert.True(regali.ImportoNascosto);
+
+        var crea = await client.PostAsync(client.Categorie, new { nome = "Animali", tipo = TipoMovimento.Uscita });
+        var modifica = await client.PutAsync($"{client.Categorie}/{regali.Id}", new { nome = "Regali", tipo = TipoMovimento.Uscita });
+
+        Assert.Equal(HttpStatusCode.Created, crea.StatusCode);
+        Assert.False((await LeggiAsync(crea)).ImportoNascosto);
+        Assert.Equal(HttpStatusCode.OK, modifica.StatusCode);
+        Assert.False((await LeggiAsync(modifica)).ImportoNascosto);
+    }
+
+    // categorie — Importo nascosto nell'elenco, scenario "Categoria di sistema".
+    [Fact]
+    public async Task Categoria_di_sistema_accetta_importo_nascosto()
+    {
+        var client = await NuovoUtenteAsync();
+        var utenze = (await client.CategorieAsync()).Single(c => c.Nome == "Utenze");
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{utenze.Id}", Richiesta(utenze, importoNascosto: true));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var dopo = await LeggiAsync(risposta);
+        Assert.True(dopo.ImportoNascosto);
+        Assert.True(dopo.DiSistema);
+    }
+
+    // categorie — Importo nascosto nell'elenco, scenario "Categoria di un'altra abitazione".
+    [Fact]
+    public async Task Importo_nascosto_su_categoria_di_un_altra_abitazione_risponde_404_e_non_salva_nulla()
+    {
+        var mare = await NuovoUtenteAsync();
+        var estraneo = await NuovoUtenteAsync();
+        var stipendio = await StipendioAsync(mare);
+
+        var risposta = await estraneo.PutAsync($"{mare.Categorie}/{stipendio.Id}", Richiesta(stipendio, importoNascosto: true));
+
+        Assert.Equal(HttpStatusCode.NotFound, risposta.StatusCode);
+        Assert.False((await StipendioAsync(mare)).ImportoNascosto);
     }
 }

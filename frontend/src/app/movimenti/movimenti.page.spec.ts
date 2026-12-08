@@ -438,4 +438,164 @@ describe('MovimentiPage', () => {
       expect(messaggi()).toEqual(['Serve la connessione', 'Serve la connessione']);
     });
   });
+
+  describe('importo nascosto', () => {
+    const stipendio: Movimento = {
+      ...affitto,
+      id: 20,
+      tipo: 'Entrata',
+      importo: 2100,
+      categoriaId: 1,
+      categoriaNome: 'Stipendio',
+      movimentoRicorrenteId: null,
+      ricorrenzaNome: null,
+      importoNascosto: true,
+    };
+    const regalo: Movimento = { ...stipendio, id: 21, importo: 80, categoriaId: 2, categoriaNome: 'Regali' };
+    const spesa: Movimento = {
+      ...affitto,
+      id: 22,
+      importo: 45.3,
+      categoriaNome: 'Spesa alimentare',
+      movimentoRicorrenteId: null,
+      ricorrenzaNome: null,
+      importoNascosto: false,
+    };
+    const gennaio: MovimentiMese = {
+      anno: 2027,
+      mese: 2,
+      movimenti: [stipendio, regalo, spesa],
+      totaleEntrate: 2180,
+      totaleUscite: 45.3,
+      saldo: 2134.7,
+    };
+
+    const el = (fixture: ComponentFixture<MovimentiPage>) => fixture.nativeElement as HTMLElement;
+    const riga = (fixture: ComponentFixture<MovimentiPage>, indice: number) =>
+      el(fixture).querySelectorAll<HTMLElement>('ion-item.movimento')[indice];
+    const importo = (r: Element) => r.querySelector('ion-note.importo')?.textContent?.replace(/\s+/g, ' ').trim();
+    const occhio = (r: Element) => r.querySelector<HTMLElement>('ion-button.mostra-importo');
+    /** Ionic sposta `aria-label` dall'host al pulsante nativo, e lo aggiorna a ogni cambio. */
+    const etichetta = (b: HTMLElement | null) =>
+      b?.shadowRoot?.querySelector('button')?.getAttribute('aria-label') ?? b?.getAttribute('aria-label');
+
+    /** Come stabilizza, più un frame: Stencil riflette `aria-label` e icone dei componenti Ionic al render successivo. */
+    async function aggiorna(fixture: ComponentFixture<MovimentiPage>): Promise<void> {
+      await stabilizza(fixture);
+      await new Promise((fine) => requestAnimationFrame(fine));
+      await stabilizza(fixture);
+    }
+
+    async function apriPagina(dati: MovimentiMese = gennaio): Promise<ComponentFixture<MovimentiPage>> {
+      movimenti.mese.mockResolvedValue(dati);
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await aggiorna(fixture);
+      return fixture;
+    }
+
+    it('Elenco con importo nascosto: "+ ••••" e "Mostra importo", le altre righe come prima', async () => {
+      const fixture = await apriPagina();
+
+      expect(importo(riga(fixture, 0))).toBe('+ ••••');
+      expect(etichetta(occhio(riga(fixture, 0)))).toBe('Mostra importo');
+      expect(occhio(riga(fixture, 0))?.querySelector('ion-icon')?.getAttribute('name')).toBe('eye-outline');
+      expect(importo(riga(fixture, 2))).toMatch(/^−.*45[.,]30/);
+      expect(occhio(riga(fixture, 2))).toBeNull();
+    });
+
+    it("Mostrare l'importo di una riga: solo quella, senza aprire il dettaglio", async () => {
+      const modali = TestBed.inject(ModalController) as unknown as { create: ReturnType<typeof vi.fn> };
+      const fixture = await apriPagina();
+
+      occhio(riga(fixture, 0))!.click();
+      await aggiorna(fixture);
+
+      expect(importo(riga(fixture, 0))).toMatch(/^\+.*2[.,]?100[.,]00/);
+      expect(etichetta(occhio(riga(fixture, 0)))).toBe('Nascondi importo');
+      expect(occhio(riga(fixture, 0))?.querySelector('ion-icon')?.getAttribute('name')).toBe('eye-off-outline');
+      expect(importo(riga(fixture, 1))).toBe('+ ••••');
+      expect(modali.create).not.toHaveBeenCalled();
+    });
+
+    it("Rinascondere l'importo: secondo tocco sull'occhio", async () => {
+      const fixture = await apriPagina();
+
+      occhio(riga(fixture, 0))!.click();
+      await aggiorna(fixture);
+      occhio(riga(fixture, 0))!.click();
+      await aggiorna(fixture);
+
+      expect(importo(riga(fixture, 0))).toBe('+ ••••');
+      expect(etichetta(occhio(riga(fixture, 0)))).toBe('Mostra importo');
+    });
+
+    it('Ritorno alla scheda: lasciandola gli importi mostrati tornano nascosti', async () => {
+      const fixture = await apriPagina();
+      occhio(riga(fixture, 0))!.click();
+      await aggiorna(fixture);
+
+      fixture.componentInstance.ionViewWillLeave();
+      fixture.componentInstance.ionViewWillEnter();
+      await aggiorna(fixture);
+
+      expect(importo(riga(fixture, 0))).toBe('+ ••••');
+    });
+
+    it('cambiando mese o abitazione gli importi mostrati tornano nascosti', async () => {
+      const fixture = await apriPagina();
+      const pagina = fixture.componentInstance;
+
+      pagina.mostraOnasconde('m:20', new Event('click'));
+      pagina.spostaMese(1);
+      pagina.spostaMese(-1);
+      await aggiorna(fixture);
+      expect(pagina.mostrati().size).toBe(0);
+
+      pagina.mostraOnasconde('m:20', new Event('click'));
+      abitazioneId.set(8);
+      await aggiorna(fixture);
+      expect(pagina.mostrati().size).toBe(0);
+    });
+
+    it('Movimento in coda offline: "+ ••••" con l\'occhio se la categoria nasconde l\'importo', async () => {
+      const categorie = TestBed.inject(CategorieService) as unknown as { elenco: ReturnType<typeof vi.fn> };
+      categorie.elenco.mockResolvedValue([
+        { id: 1, nome: 'Stipendio', tipo: 'Entrata', importoNascosto: true },
+        { id: 3, nome: 'Spesa alimentare', tipo: 'Uscita', importoNascosto: false },
+      ]);
+      const entrata = operazione('k', {
+        richiesta: { ...operazione('k').richiesta, tipo: 'Entrata', importo: 2100, categoriaId: 1 },
+      });
+      operazioni.set([entrata, operazione('s')]);
+      const modali = TestBed.inject(ModalController) as unknown as { create: ReturnType<typeof vi.fn> };
+      const fixture = await apriPagina(mese([spesa]));
+      const inCoda = () => [...el(fixture).querySelectorAll('ion-list.da-sincronizzare ion-item')];
+
+      expect(importo(inCoda()[0])).toBe('+ ••••');
+      expect(etichetta(occhio(inCoda()[0]))).toBe('Mostra importo');
+      expect(occhio(inCoda()[1])).toBeNull();
+
+      occhio(inCoda()[0])!.click();
+      await aggiorna(fixture);
+
+      expect(importo(inCoda()[0])).toMatch(/^\+.*2[.,]?100[.,]00/);
+      expect(modali.create).not.toHaveBeenCalled();
+    });
+
+    it("Categoria non nascosta: nessun occhio nell'elenco", async () => {
+      const fixture = await apriPagina(mese([spesa, { ...affitto, importoNascosto: undefined }]));
+
+      expect(el(fixture).querySelectorAll('ion-button.mostra-importo')).toHaveLength(0);
+      expect(el(fixture).textContent).not.toContain('••••');
+    });
+
+    it("Totali invariati: entrate e saldo includono l'importo nascosto e restano visibili", async () => {
+      const fixture = await apriPagina();
+
+      const totali = el(fixture).querySelector('.totali')?.textContent ?? '';
+      expect(totali).toMatch(/2[.,]?180[.,]00/);
+      expect(totali).toMatch(/2[.,]?134[.,]70/);
+      expect(totali).not.toContain('••••');
+    });
+  });
 });

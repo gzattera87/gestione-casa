@@ -22,7 +22,8 @@ public sealed record CategoriaDto(
     string? ModalitaPagamentoNome,
     int? FornitoreId,
     string? FornitoreNome,
-    List<SogliaSpesaDto> Soglie);
+    List<SogliaSpesaDto> Soglie,
+    bool ImportoNascosto);
 
 public sealed record SogliaSpesaDto(int Id, PeriodoSoglia Periodo, decimal Importo, short PercentualeAvviso);
 
@@ -31,7 +32,8 @@ public sealed record SogliaSpesaRichiesta(PeriodoSoglia Periodo, decimal Importo
 
 /// <summary>
 /// Body di creazione e modifica. <c>Ordine</c> nullo in creazione = in fondo; <c>Attiva</c> si usa solo in modifica.
-/// <c>ModalitaPagamentoId</c> e <c>FornitoreId</c> nulli = nessuna modalità o fornitore abituale. <c>Soglie</c> sostituisce l'elenco delle soglie:
+/// <c>ModalitaPagamentoId</c> e <c>FornitoreId</c> nulli = nessuna modalità o fornitore abituale.
+/// <c>ImportoNascosto</c> omesso = falso, anche in modifica. <c>Soglie</c> sostituisce l'elenco delle soglie:
 /// nullo in creazione = nessuna, in modifica = invariate; vuoto = nessuna soglia.
 /// </summary>
 public sealed record CategoriaRichiesta(
@@ -43,7 +45,8 @@ public sealed record CategoriaRichiesta(
     bool? Attiva = null,
     int? ModalitaPagamentoId = null,
     List<SogliaSpesaRichiesta>? Soglie = null,
-    int? FornitoreId = null);
+    int? FornitoreId = null,
+    bool ImportoNascosto = false);
 
 public sealed class SogliaSpesaRichiestaValidator : AbstractValidator<SogliaSpesaRichiesta>
 {
@@ -161,6 +164,7 @@ public sealed class CategorieEndpoints : IModuloAbitazione
             Ordine = ordine,
             ModalitaPagamentoId = richiesta.ModalitaPagamentoId,
             FornitoreId = richiesta.FornitoreId,
+            ImportoNascosto = richiesta.ImportoNascosto,
         };
         if (SostituisciSoglie(categoria, richiesta.Soglie ?? []) is { } sogliaEstranea)
         {
@@ -237,6 +241,7 @@ public sealed class CategorieEndpoints : IModuloAbitazione
         categoria.Attiva = richiesta.Attiva ?? categoria.Attiva;
         categoria.ModalitaPagamentoId = richiesta.ModalitaPagamentoId;
         categoria.FornitoreId = richiesta.FornitoreId;
+        categoria.ImportoNascosto = richiesta.ImportoNascosto;
 
         if (!await SalvaAsync(db, ct))
         {
@@ -375,5 +380,6 @@ public sealed class CategorieEndpoints : IModuloAbitazione
             c.Soglie
                 .OrderBy(s => s.Id)
                 .Select(s => new SogliaSpesaDto(s.Id, s.Periodo, s.Importo, s.PercentualeAvviso))
-                .ToList());
+                .ToList(),
+            c.ImportoNascosto);
 }

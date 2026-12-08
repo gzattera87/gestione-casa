@@ -102,10 +102,26 @@
           <p>In invio…</p>
           }
         </ion-label>
+        @let chiaveCoda = 'c:' + op.chiaveClient; @let nascostaCoda = nascostoInCoda(op);
         <ion-note slot="end" class="importo" [class]="op.richiesta.tipo.toLowerCase()">
-          {{ op.richiesta.tipo === 'Entrata' ? '+' : op.richiesta.tipo === 'Uscita' ? '−' : '' }}{{ op.richiesta.importo
-          | currency: 'EUR' }}
+          {{ op.richiesta.tipo === 'Entrata' ? '+' : op.richiesta.tipo === 'Uscita' ? '−' : '' }}{{ nascostaCoda &&
+          !mostrati().has(chiaveCoda) ? ' ••••' : (op.richiesta.importo | currency: 'EUR') }}
         </ion-note>
+        @if (nascostaCoda) {
+        <ion-button
+          slot="end"
+          fill="clear"
+          class="mostra-importo"
+          [attr.aria-label]="mostrati().has(chiaveCoda) ? 'Nascondi importo' : 'Mostra importo'"
+          (click)="mostraOnasconde(chiaveCoda, $event)"
+        >
+          <ion-icon
+            slot="icon-only"
+            aria-hidden="true"
+            [name]="mostrati().has(chiaveCoda) ? 'eye-off-outline' : 'eye-outline'"
+          ></ion-icon>
+        </ion-button>
+        }
       </ion-item>
       @if (op.stato === 'InAttesa') {
       <ion-item-options side="end">
@@ -166,9 +182,26 @@
             <p class="ripartita">{{ riga }}</p>
             }
           </ion-label>
+          @let chiave = 'm:' + m.id;
           <ion-note slot="end" class="importo" [class]="m.tipo.toLowerCase()">
-            {{ m.tipo === 'Entrata' ? '+' : m.tipo === 'Uscita' ? '−' : '' }}{{ m.importo | currency: 'EUR' }}
+            {{ m.tipo === 'Entrata' ? '+' : m.tipo === 'Uscita' ? '−' : '' }}{{ nascosto(m) && !mostrati().has(chiave) ?
+            ' ••••' : (m.importo | currency: 'EUR') }}
           </ion-note>
+          @if (nascosto(m)) {
+          <ion-button
+            slot="end"
+            fill="clear"
+            class="mostra-importo"
+            [attr.aria-label]="mostrati().has(chiave) ? 'Nascondi importo' : 'Mostra importo'"
+            (click)="mostraOnasconde(chiave, $event)"
+          >
+            <ion-icon
+              slot="icon-only"
+              aria-hidden="true"
+              [name]="mostrati().has(chiave) ? 'eye-off-outline' : 'eye-outline'"
+            ></ion-icon>
+          </ion-button>
+          }
         </ion-item>
         <ion-item-options side="end">
           <ion-item-option color="danger" (click)="elimina(m, sliding)">

@@ -24,6 +24,7 @@ internal sealed class CategoriaConfigurazione : IEntityTypeConfiguration<Categor
         builder.Property(c => c.Ordine).HasDefaultValue((short)0);
         builder.Property(c => c.DiSistema).HasDefaultValue(false);
         builder.Property(c => c.Attiva).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(c => c.ImportoNascosto).HasDefaultValue(false);
 
         builder.HasOne<Abitazione>()
             .WithMany()

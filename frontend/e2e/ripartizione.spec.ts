@@ -43,6 +43,7 @@ const CATEGORIE = [
     modalitaPagamentoId: null,
     modalitaPagamentoNome: null,
     soglie: [],
+    importoNascosto: false,
   },
 ];
 

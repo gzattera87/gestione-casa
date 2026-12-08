@@ -41,6 +41,7 @@ const categoria = (
   fornitoreId,
   fornitoreNome: null,
   soglie: [],
+  importoNascosto: false,
 });
 
 const modalita = (id: number, nome: string, predefinita = false, attiva = true): ModalitaPagamento => ({
@@ -269,6 +270,42 @@ describe('MovimentoModaleComponent', () => {
     expect(c.form.controls.tipo.value).toBe('Uscita');
     expect(c.form.controls.data.value).toBe(oggiIso());
     expect(c.form.controls.modalitaPagamentoId.value).toBe(11);
+  });
+
+  it("Dettaglio sempre in chiaro: l'importo nascosto nell'elenco è leggibile e modificabile", async () => {
+    const fixture = TestBed.createComponent(MovimentoModaleComponent);
+    fixture.componentRef.setInput(
+      'categorie',
+      CATEGORIE.map((x) => (x.id === 2 ? { ...x, importoNascosto: true } : x)),
+    );
+    fixture.componentRef.setInput('modalita', MODALITA);
+    fixture.componentRef.setInput('movimento', {
+      id: 20,
+      tipo: 'Entrata',
+      data: '2027-01-27',
+      importo: 2100,
+      categoriaId: 2,
+      categoriaNome: 'Stipendio',
+      modalitaPagamentoId: 11,
+      modalitaNome: 'Conto corrente',
+      modalitaDestinazioneId: null,
+      modalitaDestinazioneNome: null,
+      creatoDaUtenteId: 1,
+      creatoDaNome: 'Mario',
+      descrizione: null,
+      creatoIl: '',
+      modificatoIl: '',
+      importoNascosto: true,
+    } satisfies Movimento);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const c = fixture.componentInstance;
+    const campo = (fixture.nativeElement as HTMLElement).querySelector('ion-input.importo') as HTMLIonInputElement;
+
+    expect(c.form.controls.importo.value).toBe('2100,00');
+    expect(campo.value).toBe('2100,00');
+    expect(c.form.controls.importo.enabled).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('••••');
   });
 
   it('propone solo le categorie attive del tipo scelto', () => {

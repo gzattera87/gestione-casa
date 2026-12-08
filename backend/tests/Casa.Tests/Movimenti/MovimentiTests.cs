@@ -381,4 +381,77 @@ public sealed class MovimentiTests(DatabaseFixture database) : MovimentiTestBase
         Assert.All(mese.Movimenti, m => Assert.Equal(esselunga.Id, m.FornitoreId));
         Assert.Equal((0m, 65.30m, -65.30m), (mese.TotaleEntrate, mese.TotaleUscite, mese.Saldo));
     }
+
+    // ── Importo nascosto del movimento ──────────────────────────────────────────
+
+    /// <summary>Attiva o disattiva "Nascondi importo" sulla categoria indicata.</summary>
+    private static async Task ImpostaImportoNascostoAsync(CasaDiProva casa, int categoriaId, string nome, TipoMovimento tipo, bool nascosto)
+    {
+        var risposta = await casa.Client.PutAsync($"{casa.Client.Categorie}/{categoriaId}",
+            new CategoriaRichiesta(nome, tipo, ImportoNascosto: nascosto));
+        risposta.EnsureSuccessStatusCode();
+    }
+
+    private static async Task<MovimentoDto> LeggiMovimentoAsync(CasaDiProva casa, int id) =>
+        (await casa.Client.Http.GetFromJsonAsync<MovimentoDto>($"{casa.Movimenti}/{id}", ClientAnagrafiche.Json))!;
+
+    // movimenti — Importo nascosto del movimento, scenari "Movimento di categoria nascosta" e
+    // "Movimento di categoria non nascosta": elenco mensile, GET per id, POST e PUT.
+    [Fact]
+    public async Task Movimento_di_categoria_nascosta_ha_importo_nascosto_e_importo_intero()
+    {
+        var casa = await NuovaCasaAsync();
+        await ImpostaImportoNascostoAsync(casa, casa.Categoria("Stipendio"), "Stipendio", TipoMovimento.Entrata, true);
+
+        var creato = await casa.EntrataAsync(2100m, Gennaio10);
+        var spesa = await casa.UscitaAsync(45.30m, Gennaio10);
+        var modifica = await casa.Client.PutAsync($"{casa.Movimenti}/{creato.Id}",
+            new MovimentoRichiesta(TipoMovimento.Entrata, Gennaio10, 2150m, casa.Categoria("Stipendio"), casa.Conto));
+        var modificato = (await modifica.Content.ReadFromJsonAsync<MovimentoDto>(ClientAnagrafiche.Json))!;
+
+        Assert.Equal((true, 2100m), (creato.ImportoNascosto, creato.Importo));
+        Assert.Equal((true, 2150m), (modificato.ImportoNascosto, modificato.Importo));
+        var letto = await LeggiMovimentoAsync(casa, creato.Id);
+        Assert.Equal((true, 2150m), (letto.ImportoNascosto, letto.Importo));
+        var mese = (await casa.MeseAsync(2027, 1)).Movimenti;
+        Assert.Equal((true, 2150m), (mese.Single(m => m.Id == creato.Id).ImportoNascosto, mese.Single(m => m.Id == creato.Id).Importo));
+
+        Assert.False(spesa.ImportoNascosto);
+        Assert.False((await LeggiMovimentoAsync(casa, spesa.Id)).ImportoNascosto);
+        Assert.False(mese.Single(m => m.Id == spesa.Id).ImportoNascosto);
+    }
+
+    // movimenti — Importo nascosto del movimento, scenario "Giroconto".
+    [Fact]
+    public async Task Giroconto_non_ha_mai_importo_nascosto()
+    {
+        var casa = await NuovaCasaAsync();
+        await ImpostaImportoNascostoAsync(casa, casa.Categoria("Stipendio"), "Stipendio", TipoMovimento.Entrata, true);
+
+        var giroconto = await casa.GirocontoAsync(100m, Gennaio10, casa.Conto, casa.Contanti);
+
+        Assert.False(giroconto.ImportoNascosto);
+        Assert.False((await LeggiMovimentoAsync(casa, giroconto.Id)).ImportoNascosto);
+        Assert.False(Assert.Single((await casa.MeseAsync(2027, 1)).Movimenti).ImportoNascosto);
+    }
+
+    // movimenti — Importo nascosto del movimento, scenario "Cambio dell'impostazione della categoria".
+    [Fact]
+    public async Task Cambio_dell_impostazione_vale_anche_per_i_movimenti_gia_registrati()
+    {
+        var casa = await NuovaCasaAsync();
+        var regali = await casa.Client.CreaCategoriaAsync("Regali");
+        var dicembre = new DateOnly(2026, 12, 20);
+        var prima = await casa.CreaAsync(new MovimentoRichiesta(TipoMovimento.Uscita, dicembre, 80m, regali.Id, casa.Conto));
+        Assert.False(prima.ImportoNascosto);
+
+        await ImpostaImportoNascostoAsync(casa, regali.Id, "Regali", TipoMovimento.Uscita, true);
+
+        Assert.True(Assert.Single((await casa.MeseAsync(2026, 12)).Movimenti).ImportoNascosto);
+        Assert.True((await LeggiMovimentoAsync(casa, prima.Id)).ImportoNascosto);
+
+        await ImpostaImportoNascostoAsync(casa, regali.Id, "Regali", TipoMovimento.Uscita, false);
+
+        Assert.False(Assert.Single((await casa.MeseAsync(2026, 12)).Movimenti).ImportoNascosto);
+    }
 }

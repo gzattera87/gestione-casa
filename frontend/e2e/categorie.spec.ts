@@ -39,6 +39,7 @@ function categoria(id: number, nome: string, tipo: 'Entrata' | 'Uscita', extra: 
     modalitaPagamentoId: null,
     modalitaPagamentoNome: null,
     soglie: [],
+    importoNascosto: false,
     ...extra,
   };
 }

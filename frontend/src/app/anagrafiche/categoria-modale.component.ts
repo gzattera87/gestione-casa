@@ -114,6 +114,7 @@ export class CategoriaModaleComponent implements OnInit {
     attiva: [true],
     modalitaPagamentoId: [null as number | null],
     fornitoreId: [null as number | null],
+    importoNascosto: [false],
     soglie: this.fb.array<FormSoglia>([]),
   });
 
@@ -157,6 +158,7 @@ export class CategoriaModaleComponent implements OnInit {
         attiva: categoria.attiva,
         modalitaPagamentoId: categoria.modalitaPagamentoId ?? null,
         fornitoreId: categoria.fornitoreId ?? null,
+        importoNascosto: categoria.importoNascosto ?? false,
       });
       for (const soglia of categoria.soglie ?? []) {
         this.form.controls.soglie.push(this.nuovaSoglia(soglia));
@@ -213,6 +215,7 @@ export class CategoriaModaleComponent implements OnInit {
       attiva: valori.attiva,
       modalitaPagamentoId: valori.modalitaPagamentoId,
       fornitoreId: valori.fornitoreId,
+      importoNascosto: valori.importoNascosto,
       soglie:
         valori.tipo === 'Uscita'
           ? valori.soglie.map((s) => ({

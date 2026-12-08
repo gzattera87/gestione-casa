@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import type { ViewWillEnter } from '@ionic/angular';
+import type { ViewWillEnter, ViewWillLeave } from '@ionic/angular';
 import {
   AlertController,
   IonBadge,
@@ -37,6 +37,8 @@ import {
   chevronForward,
   cloudOfflineOutline,
   cloudUploadOutline,
+  eyeOffOutline,
+  eyeOutline,
   funnel,
   pricetag,
   repeatOutline,
@@ -124,7 +126,7 @@ const SOGLIA_SWIPE = 60;
     StatoOfflineComponent,
   ],
 })
-export class MovimentiPage implements ViewWillEnter {
+export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
   private readonly servizio = inject(MovimentiService);
   private readonly categorieService = inject(CategorieService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
@@ -206,6 +208,12 @@ export class MovimentiPage implements ViewWillEnter {
 
   private readonly categoriePerId = computed(() => new Map(this.categorie().map((c) => [c.id, c])));
 
+  /**
+   * Righe con importo nascosto che l'utente ha scelto di mostrare: `m:<id>` per i movimenti del
+   * server, `c:<chiaveClient>` per quelli in coda. Si svuota lasciando la scheda o cambiando mese o abitazione.
+   */
+  readonly mostrati = signal<ReadonlySet<string>>(new Set());
+
   constructor() {
     addIcons({
       add,
@@ -213,6 +221,8 @@ export class MovimentiPage implements ViewWillEnter {
       chevronForward,
       cloudOfflineOutline,
       cloudUploadOutline,
+      eyeOffOutline,
+      eyeOutline,
       funnel,
       pricetag,
       repeatOutline,
@@ -230,6 +240,12 @@ export class MovimentiPage implements ViewWillEnter {
       if (abitazioneId !== null) {
         untracked(() => void this.caricaMovimenti(mese, filtri));
       }
+    });
+    // Cambiando mese o abitazione gli importi mostrati tornano nascosti.
+    effect(() => {
+      this.abitazioneCorrente.abitazioneId();
+      this.mese();
+      untracked(() => this.mostrati.set(new Set()));
     });
     // Anagrafiche e, alla prima apertura dell'abitazione nella sessione, movimenti ricorrenti dovuti.
     effect(() => {
@@ -271,6 +287,34 @@ export class MovimentiPage implements ViewWillEnter {
       void this.caricaAnagrafiche();
       void this.ricarica();
     }
+  }
+
+  /** Lasciando la scheda gli importi mostrati tornano nascosti. */
+  ionViewWillLeave(): void {
+    this.mostrati.set(new Set());
+  }
+
+  /** Movimento del server con importo da nascondere: lo dice il server, secondo la categoria. */
+  nascosto(m: Movimento): boolean {
+    return m.importoNascosto === true;
+  }
+
+  /** Movimento in coda con importo da nascondere: il server non c'è ancora, decide la categoria salvata. */
+  nascostoInCoda(op: OperazioneInCoda): boolean {
+    const categoriaId = op.richiesta.categoriaId;
+    return categoriaId != null && this.categoriePerId().get(categoriaId)?.importoNascosto === true;
+  }
+
+  /** Mostra o rinasconde l'importo di una riga, senza aprirne il dettaglio. */
+  mostraOnasconde(chiave: string, evento: Event): void {
+    evento.stopPropagation();
+    this.mostrati.update((mostrati) => {
+      const nuovi = new Set(mostrati);
+      if (!nuovi.delete(chiave)) {
+        nuovi.add(chiave);
+      }
+      return nuovi;
+    });
   }
 
   spostaMese(delta: number): void {

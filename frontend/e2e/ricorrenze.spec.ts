@@ -38,6 +38,7 @@ const CATEGORIE = [{ id: 3, nome: 'Casa' }].map((c) => ({
   modalitaPagamentoId: null,
   modalitaPagamentoNome: null,
   soglie: [],
+  importoNascosto: false,
   ...c,
 }));
 

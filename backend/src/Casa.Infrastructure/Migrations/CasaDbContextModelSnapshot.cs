@@ -189,6 +189,11 @@ namespace Casa.Infrastructure.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<bool>("ImportoNascosto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<int?>("ModalitaPagamentoId")
                         .HasColumnType("integer");
 

@@ -34,7 +34,8 @@ public sealed record MovimentoDto(
     string? PagatoDaNome = null,
     DivisioneSpesa? Divisione = null,
     int? FornitoreId = null,
-    string? FornitoreNome = null)
+    string? FornitoreNome = null,
+    bool ImportoNascosto = false)
 {
     /// <summary>Quote dei membri se l'uscita è ripartita, in ordine di <c>UtenteId</c>.</summary>
     public List<QuotaMovimentoDto> Quote { get; init; } = [];
@@ -361,7 +362,8 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             x.PagatoDa == null ? null : x.PagatoDa.NomeVisualizzato ?? x.PagatoDa.Email,
             x.Divisione,
             x.FornitoreId,
-            x.Fornitore == null ? null : x.Fornitore.Nome)
+            x.Fornitore == null ? null : x.Fornitore.Nome,
+            x.Categoria != null && x.Categoria.ImportoNascosto)
         {
             Quote = x.Quote
                 .OrderBy(q => q.UtenteId)

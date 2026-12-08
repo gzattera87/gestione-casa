@@ -21,6 +21,7 @@ const UTENZE: Categoria = {
   fornitoreId: null,
   fornitoreNome: null,
   soglie: [],
+  importoNascosto: false,
 };
 
 describe('CategoriaModaleComponent', () => {
@@ -319,6 +320,55 @@ describe('CategoriaModaleComponent', () => {
       await componente.salva();
 
       expect(servizio.modifica).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('importo nascosto', () => {
+    const STIPENDIO: Categoria = {
+      ...UTENZE,
+      id: 7,
+      nome: 'Stipendio',
+      tipo: 'Entrata',
+      diSistema: false,
+      importoNascosto: true,
+    };
+
+    it('Modulo della categoria: sotto il fornitore abituale c\'è "Nascondi importo nell\'elenco movimenti"', () => {
+      const fixture = creaFixture({ tipo: 'Entrata' });
+      const el = fixture.nativeElement as HTMLElement;
+
+      const voci = Array.from(el.querySelectorAll('ion-item'));
+      const fornitore = voci.findIndex((i) => i.querySelector('ion-select.fornitore-abituale'));
+      const toggle = voci[fornitore + 1].querySelector('ion-toggle.importo-nascosto');
+      expect(toggle?.textContent?.trim()).toBe("Nascondi importo nell'elenco movimenti");
+      expect(fixture.componentInstance.form.controls.importoNascosto.value).toBe(false);
+    });
+
+    it('in modifica il toggle segue la categoria, anche per le uscite', () => {
+      expect(crea({ categoria: STIPENDIO }).form.controls.importoNascosto.value).toBe(true);
+      expect(crea({ categoria: UTENZE }).form.controls.importoNascosto.value).toBe(false);
+      expect(
+        creaFixture({ categoria: UTENZE }).nativeElement.querySelector('ion-toggle.importo-nascosto'),
+      ).not.toBeNull();
+    });
+
+    it('invia importoNascosto vero o falso nella richiesta', async () => {
+      servizio.modifica.mockResolvedValue({ id: 7 });
+      servizio.crea.mockResolvedValue({ id: 9 });
+      const modifica = crea({ categoria: STIPENDIO });
+
+      await modifica.salva();
+      expect(servizio.modifica).toHaveBeenLastCalledWith(7, expect.objectContaining({ importoNascosto: true }));
+
+      modifica.form.controls.importoNascosto.setValue(false);
+      await modifica.salva();
+      expect(servizio.modifica).toHaveBeenLastCalledWith(7, expect.objectContaining({ importoNascosto: false }));
+
+      const nuova = crea({ tipo: 'Entrata' });
+      nuova.form.controls.nome.setValue('Regali');
+      nuova.form.controls.importoNascosto.setValue(true);
+      await nuova.salva();
+      expect(servizio.crea).toHaveBeenLastCalledWith(expect.objectContaining({ importoNascosto: true }));
     });
   });
 });
