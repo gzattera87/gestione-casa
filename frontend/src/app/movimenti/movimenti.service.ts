@@ -73,6 +73,7 @@ export function filtraMese(dati: MovimentiMese, filtri: FiltriMovimenti): Movime
         m.modalitaPagamentoId === filtri.modalitaId ||
         m.modalitaDestinazioneId === filtri.modalitaId) &&
       (filtri.creatoDa == null || m.creatoDaUtenteId === filtri.creatoDa) &&
+      (filtri.fornitoreId == null || m.fornitoreId === filtri.fornitoreId) &&
       (!testo || (m.descrizione ?? '').toLowerCase().includes(testo)),
   );
   if (movimenti.length === dati.movimenti.length) {

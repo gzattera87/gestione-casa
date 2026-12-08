@@ -6,6 +6,7 @@ import { AlertController, ModalController, ToastController } from '@ionic/angula
 import { vi } from 'vitest';
 
 import { CategorieService } from '../anagrafiche/categorie.service';
+import { FornitoriService } from '../anagrafiche/fornitori.service';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
 import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
@@ -48,7 +49,9 @@ const mese = (movimenti: Movimento[]): MovimentiMese => ({
 
 const esecuzione = (movimentiCreati: number, avvisi: string[] = []): Esecuzione => ({
   movimentiCreati,
-  ricorrenze: movimentiCreati > 0 ? [{ id: 4, nome: 'Affitto', creati: movimentiCreati, avvisi }] : [],
+  bolletteCreate: 0,
+  ricorrenze:
+    movimentiCreati > 0 ? [{ id: 4, nome: 'Affitto', creati: movimentiCreati, avvisi, bolletteCreate: 0 }] : [],
 });
 
 const operazione = (chiave: string, extra: Partial<OperazioneInCoda> = {}): OperazioneInCoda => ({
@@ -123,6 +126,7 @@ describe('MovimentiPage', () => {
         { provide: MovimentiService, useValue: movimenti },
         { provide: CategorieService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
         { provide: ModalitaPagamentoService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
+        { provide: FornitoriService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
         { provide: RipartizioneService, useValue: ripartizione },
         {
           provide: AbitazioneCorrenteService,
@@ -209,6 +213,15 @@ describe('MovimentiPage', () => {
     expect(messaggi()).toEqual(['Registrato 1 movimento ricorrente']);
   });
 
+  it("Messaggio all'apertura: con bollette 'Registrati da ricorrenze: 1 movimento, 1 bolletta'", async () => {
+    esegui.mockResolvedValue({ ...esecuzione(1), bolletteCreate: 1 });
+    const fixture = TestBed.createComponent(MovimentiPage);
+    await stabilizza(fixture);
+
+    expect(movimenti.mese).toHaveBeenCalledTimes(2);
+    expect(messaggi()).toEqual(['Registrati da ricorrenze: 1 movimento, 1 bolletta']);
+  });
+
   it("se la generazione fallisce si riprova all'apertura successiva", async () => {
     esegui.mockRejectedValueOnce(new Error('offline'));
     const fixture = TestBed.createComponent(MovimentiPage);
@@ -256,6 +269,49 @@ describe('MovimentiPage', () => {
 
     const righe = [...fixture.nativeElement.querySelectorAll('p.ripartita')].map((p: Element) => p.textContent?.trim());
     expect(righe).toEqual(['Pagato da Mario · diviso in 2', 'Pagato da Anna · solo sua']);
+  });
+
+  it('Elenco con fornitore: "Categoria · Fornitore" nella riga', async () => {
+    const spesa: Movimento = {
+      ...affitto,
+      id: 12,
+      importo: 45.3,
+      categoriaNome: 'Spesa alimentare',
+      fornitoreId: 20,
+      fornitoreNome: 'Esselunga',
+      movimentoRicorrenteId: null,
+      ricorrenzaNome: null,
+    };
+    movimenti.mese.mockResolvedValue(
+      mese([spesa, { ...spesa, id: 13, descrizione: 'Pane e latte' }, { ...spesa, id: 14, fornitoreNome: null }]),
+    );
+    const fixture = TestBed.createComponent(MovimentiPage);
+    await stabilizza(fixture);
+
+    const righe = [...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-item.movimento')];
+    const titolo = (r: Element) => r.querySelector('h2')?.textContent?.replace(/\s+/g, ' ').trim();
+    const dettaglio = (r: Element) => r.querySelector('p.dettaglio')?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(righe.map(titolo)).toEqual(['Spesa alimentare · Esselunga', 'Pane e latte', 'Spesa alimentare']);
+    expect(dettaglio(righe[1])).toBe('Spesa alimentare · Esselunga · Conto corrente · Mario');
+  });
+
+  it('Filtro per fornitore: i filtri scelti chiedono il mese con fornitoreId', async () => {
+    const modali = TestBed.inject(ModalController) as unknown as { create: ReturnType<typeof vi.fn> };
+    modali.create.mockResolvedValue({
+      present: vi.fn(),
+      onWillDismiss: vi.fn().mockResolvedValue({ role: 'applica', data: { fornitoreId: 20 } }),
+    });
+    const fixture = TestBed.createComponent(MovimentiPage);
+    await stabilizza(fixture);
+
+    await fixture.componentInstance.apriFiltri();
+    await stabilizza(fixture);
+
+    expect(modali.create).toHaveBeenCalledWith(
+      expect.objectContaining({ componentProps: expect.objectContaining({ fornitori: [] }) }),
+    );
+    expect(movimenti.mese).toHaveBeenLastCalledWith(2027, 2, expect.objectContaining({ fornitoreId: 20 }));
+    expect(fixture.componentInstance.filtriAttivi()).toBe(1);
   });
 
   it('passa al modale le impostazioni della ripartizione', async () => {

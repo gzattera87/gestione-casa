@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type {
   Categoria,
+  Fornitore,
   ImpostazioniRipartizione,
   ModalitaPagamento,
   Movimento,
@@ -25,6 +26,7 @@ const categoria = (
   tipo: 'Entrata' | 'Uscita',
   attiva = true,
   modalitaPagamentoId: number | null = null,
+  fornitoreId: number | null = null,
 ): Categoria => ({
   id,
   nome,
@@ -36,6 +38,8 @@ const categoria = (
   attiva,
   modalitaPagamentoId,
   modalitaPagamentoNome: null,
+  fornitoreId,
+  fornitoreNome: null,
   soglie: [],
 });
 
@@ -118,6 +122,7 @@ describe('MovimentoModaleComponent', () => {
           categoriaNome: 'Spesa',
           modalitaNome: 'Conto corrente',
           modalitaDestinazioneNome: null,
+          fornitoreNome: null,
           abitazioneNome: 'Casa Milano',
         },
       );
@@ -416,6 +421,187 @@ describe('MovimentoModaleComponent', () => {
       c.form.controls.categoriaId.setValue(5);
 
       expect(c.form.controls.modalitaPagamentoId.value).toBe(11);
+    });
+  });
+
+  describe('fornitore', () => {
+    const fornitore = (id: number, nome: string, attiva = true): Fornitore => ({ id, nome, note: null, attiva });
+    const FORNITORI = [fornitore(20, 'Esselunga'), fornitore(21, 'Lidl'), fornitore(22, 'Chiuso', false)];
+    const CATEGORIE_FORNITORE = [
+      categoria(1, 'Spesa alimentare', 'Uscita', true, null, 20),
+      categoria(4, 'Svago', 'Uscita'),
+      categoria(5, 'Ferramenta', 'Uscita', true, null, 22),
+      categoria(2, 'Stipendio', 'Entrata'),
+    ];
+    const SALVATO: Movimento = {
+      id: 3,
+      tipo: 'Uscita',
+      data: '2027-03-01',
+      importo: 20,
+      categoriaId: 4,
+      categoriaNome: 'Svago',
+      modalitaPagamentoId: 10,
+      modalitaNome: 'Contanti',
+      modalitaDestinazioneId: null,
+      modalitaDestinazioneNome: null,
+      fornitoreId: 22,
+      fornitoreNome: 'Chiuso',
+      creatoDaUtenteId: 1,
+      creatoDaNome: 'Mario',
+      descrizione: null,
+      creatoIl: '',
+      modificatoIl: '',
+    };
+
+    function creaF(movimento?: Movimento) {
+      const fixture = TestBed.createComponent(MovimentoModaleComponent);
+      fixture.componentRef.setInput('categorie', CATEGORIE_FORNITORE);
+      fixture.componentRef.setInput('modalita', MODALITA);
+      fixture.componentRef.setInput('fornitori', FORNITORI);
+      if (movimento) fixture.componentRef.setInput('movimento', movimento);
+      fixture.detectChanges();
+      return { fixture, c: fixture.componentInstance };
+    }
+
+    /** Scelta dell'utente: il select aggiorna il valore ed emette ionChange. */
+    function scegliFornitore(fixture: ReturnType<typeof creaF>['fixture'], id: number | null): void {
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLIonSelectElement>('ion-select.fornitore')!;
+      fixture.componentInstance.form.controls.fornitoreId.setValue(id);
+      select.dispatchEvent(new CustomEvent('ionChange', { detail: { value: id } }));
+    }
+
+    it('il nuovo movimento parte senza fornitore e propone solo quelli attivi', () => {
+      const { fixture, c } = creaF();
+
+      expect(c.form.controls.fornitoreId.value).toBeNull();
+      const opzioni = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('ion-select.fornitore ion-select-option'),
+      ).map((o) => o.textContent?.trim());
+      expect(opzioni).toEqual(['Nessuno', 'Esselunga', 'Lidl']);
+    });
+
+    it('Fornitore proposto dalla categoria', () => {
+      const { c } = creaF();
+
+      c.form.controls.categoriaId.setValue(1);
+
+      expect(c.form.controls.fornitoreId.value).toBe(20);
+    });
+
+    it('Cambio categoria senza fornitore abituale: il fornitore torna vuoto', () => {
+      const { c } = creaF();
+      c.form.controls.categoriaId.setValue(1);
+
+      c.form.controls.categoriaId.setValue(4);
+
+      expect(c.form.controls.fornitoreId.value).toBeNull();
+    });
+
+    it('Fornitore scelto a mano: la categoria non lo cambia', () => {
+      const { fixture, c } = creaF();
+      scegliFornitore(fixture, 21);
+
+      c.form.controls.categoriaId.setValue(1);
+
+      expect(c.form.controls.fornitoreId.value).toBe(21);
+    });
+
+    it('Fornitore abituale disattivato: nessuna proposta', () => {
+      const { c } = creaF();
+
+      c.form.controls.categoriaId.setValue(5);
+
+      expect(c.form.controls.fornitoreId.value).toBeNull();
+    });
+
+    it('Giroconto: il campo è nascosto e il movimento si salva senza fornitore', async () => {
+      servizio.crea.mockResolvedValue({ id: 5 });
+      const { fixture, c } = creaF();
+      c.form.controls.categoriaId.setValue(1);
+      expect(c.form.controls.fornitoreId.value).toBe(20);
+
+      c.form.controls.tipo.setValue('Giroconto');
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('ion-select.fornitore')).toBeNull();
+      expect(c.form.controls.fornitoreId.value).toBeNull();
+      c.form.patchValue({ importo: '100', modalitaPagamentoId: 10, modalitaDestinazioneId: 11 });
+      await c.salva();
+      expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'Giroconto', fornitoreId: null }));
+    });
+
+    it('Modifica di un movimento esistente: cambiando categoria il fornitore non cambia', async () => {
+      servizio.modifica.mockResolvedValue({ id: 3 });
+      const { c } = creaF(SALVATO);
+
+      expect(c.fornitoriProposti().map((f) => f.nome)).toEqual(['Esselunga', 'Lidl', 'Chiuso']);
+      expect(c.form.controls.fornitoreId.value).toBe(22);
+      c.form.controls.categoriaId.setValue(1);
+
+      expect(c.form.controls.fornitoreId.value).toBe(22);
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(10);
+      await c.salva();
+      expect(servizio.modifica).toHaveBeenCalledWith(3, expect.objectContaining({ fornitoreId: 22 }));
+    });
+
+    it('invia il fornitore con il nuovo movimento', async () => {
+      servizio.crea.mockResolvedValue({ id: 6 });
+      const { c } = creaF();
+      c.form.patchValue({ importo: '45,30', categoriaId: 1 });
+
+      await c.salva();
+
+      expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ categoriaId: 1, fornitoreId: 20 }));
+    });
+
+    it('Movimento registrato offline: la coda salva fornitoreId e il nome per l\'elenco', async () => {
+      onLine.mockReturnValue(false);
+      const { c } = creaF();
+      c.form.patchValue({ importo: '45,30', categoriaId: 1 });
+
+      await c.salva();
+
+      expect(coda.accoda).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ fornitoreId: 20 }),
+        expect.objectContaining({ categoriaNome: 'Spesa alimentare', fornitoreNome: 'Esselunga' }),
+      );
+    });
+
+    it('un movimento in coda mantiene il fornitore scelto, senza nuove proposte', () => {
+      onLine.mockReturnValue(false);
+      const fixture = TestBed.createComponent(MovimentoModaleComponent);
+      fixture.componentRef.setInput('categorie', CATEGORIE_FORNITORE);
+      fixture.componentRef.setInput('modalita', MODALITA);
+      fixture.componentRef.setInput('fornitori', FORNITORI);
+      fixture.componentRef.setInput('inCoda', {
+        chiaveClient: 'k-2',
+        abitazioneId: 7,
+        tipo: 'creaMovimento',
+        richiesta: {
+          tipo: 'Uscita',
+          data: '2027-01-10',
+          importo: 45.3,
+          categoriaId: 4,
+          modalitaPagamentoId: 10,
+          modalitaDestinazioneId: null,
+          fornitoreId: 21,
+          descrizione: null,
+          chiaveClient: 'k-2',
+        },
+        anteprima: { categoriaNome: 'Svago', modalitaNome: 'Contanti', modalitaDestinazioneNome: null, abitazioneNome: 'Casa' },
+        stato: 'DaCorreggere',
+        tentativi: 1,
+        creatoIl: '2027-01-10T10:00:00Z',
+      });
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      expect(c.form.controls.fornitoreId.value).toBe(21);
+
+      c.form.controls.categoriaId.setValue(1);
+
+      expect(c.form.controls.fornitoreId.value).toBe(21);
     });
   });
 

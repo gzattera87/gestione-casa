@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -6,14 +7,22 @@ import { vi } from 'vitest';
 
 import { CategorieService } from '../anagrafiche/categorie.service';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
+import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { UtenzeService } from '../anagrafiche/utenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import type { Bolletta, Esecuzione } from '../core/modelli';
 import { SERVE_CONNESSIONE } from '../shared/serve-connessione';
 
 import { BollettePage } from './bollette.page';
 import { BolletteService } from './bollette.service';
 
 const ANNO = new Date().getFullYear();
+
+const esecuzione = (movimentiCreati: number, bolletteCreate: number): Esecuzione => ({
+  movimentiCreati,
+  bolletteCreate,
+  ricorrenze: [],
+});
 
 describe('BollettePage', () => {
   const abitazioneId = signal<number | null>(7);
@@ -23,6 +32,7 @@ describe('BollettePage', () => {
   const categorie = { elenco: vi.fn() };
   const toast = { create: vi.fn().mockResolvedValue({ present: vi.fn() }) };
   const modali = { create: vi.fn() };
+  let esegui: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
     abitazioneId.set(7);
@@ -35,6 +45,7 @@ describe('BollettePage', () => {
       imports: [BollettePage],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
         { provide: BolletteService, useValue: servizio },
         { provide: UtenzeService, useValue: utenze },
         { provide: ModalitaPagamentoService, useValue: modalita },
@@ -48,6 +59,8 @@ describe('BollettePage', () => {
         { provide: ToastController, useValue: toast },
       ],
     }).compileComponents();
+
+    esegui = vi.spyOn(TestBed.inject(RicorrenzeService), 'esegui').mockResolvedValue(esecuzione(0, 0));
   });
 
   async function stabilizza(fixture: ComponentFixture<BollettePage>): Promise<void> {
@@ -120,7 +133,62 @@ describe('BollettePage', () => {
     );
   });
 
-  it('Azioni che richiedono la rete: offline nuova bolletta e pagamento mostrano "Serve la connessione"', async () => {
+  it('Apertura dalla scheda Bollette: registra le bollette dovute, ricarica e lo segnala, una volta per abitazione', async () => {
+    toast.create.mockClear();
+    esegui.mockResolvedValue(esecuzione(0, 1));
+    const fixture = TestBed.createComponent(BollettePage);
+    await stabilizza(fixture);
+
+    expect(esegui).toHaveBeenCalledTimes(1);
+    expect(servizio.elenco).toHaveBeenCalledTimes(2);
+    expect(toast.create).toHaveBeenCalledWith(
+      expect.objectContaining({ color: 'success', message: 'Registrati da ricorrenze: 1 bolletta' }),
+    );
+
+    // Riaprire la scheda (o aprire Movimenti) nella stessa sessione non rigenera.
+    const seconda = TestBed.createComponent(BollettePage);
+    await stabilizza(seconda);
+    expect(esegui).toHaveBeenCalledTimes(1);
+
+    abitazioneId.set(8);
+    await stabilizza(fixture);
+    expect(esegui).toHaveBeenCalledTimes(2);
+  });
+
+  it("Indicazione nell'elenco: la bolletta generata da una ricorrenza mostra l'icona della ripetizione", async () => {
+    const bolletta = (dati: Partial<Bolletta>) =>
+      ({
+        id: 1,
+        utenzaId: 4,
+        utenzaNome: 'Fibra casa',
+        utenzaTipo: 'Internet',
+        unitaMisura: 'Nessuna',
+        periodoDal: `${ANNO}-02-01`,
+        periodoAl: `${ANNO}-02-28`,
+        importo: 29.9,
+        dataScadenza: `${ANNO}-02-01`,
+        dataPagamento: null,
+        costoUnitario: null,
+        stato: 'DaPagare',
+        aCredito: false,
+        movimentoRicorrenteId: null,
+        movimentoRicorrenteNome: null,
+        ...dati,
+      }) as Bolletta;
+    servizio.elenco.mockResolvedValue([
+      bolletta({ movimentoRicorrenteId: 5, movimentoRicorrenteNome: 'Internet' }),
+      bolletta({ id: 2 }),
+    ]);
+    const fixture = TestBed.createComponent(BollettePage);
+    await stabilizza(fixture);
+
+    const righe = Array.from(fixture.nativeElement.querySelectorAll('ion-item-sliding')) as HTMLElement[];
+    expect(righe).toHaveLength(2);
+    expect(righe[0].querySelector('ion-icon.ricorrente')?.getAttribute('aria-label')).toBe('Da ricorrenza: Internet');
+    expect(righe[1].querySelector('ion-icon.ricorrente')).toBeNull();
+  });
+
+  it('Azioni che richiedono la rete:offline nuova bolletta e pagamento mostrano "Serve la connessione"', async () => {
     const fixture = TestBed.createComponent(BollettePage);
     await stabilizza(fixture);
     modali.create.mockClear();

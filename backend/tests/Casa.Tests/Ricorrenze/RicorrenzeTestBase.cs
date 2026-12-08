@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Casa.Api.Abitazioni;
 using Casa.Api.Ricorrenze;
 using Casa.Domain;
 using Casa.Tests.Anagrafiche;
@@ -57,4 +58,17 @@ public abstract class RicorrenzeTestBase : MovimentiTestBase
 
     protected void Oggi(DateOnly data) =>
         _tempo.SetUtcNow(new DateTimeOffset(data.ToDateTime(new TimeOnly(11, 0)), TimeSpan.Zero));
+
+    /// <summary>"Anna", invitata come membro nella casa: il client HTTP con cui agisce.</summary>
+    protected async Task<HttpClient> MembroAsync(CasaDiProva casa)
+    {
+        var anna = Factory.ClientPer(TokenDiProva.NuovoUid(), nome: "Anna");
+        await ClientAnagrafiche.CreaAsync(anna);
+        var invito = await casa.Client.PostAsync(
+            $"/api/v1/abitazioni/{casa.Client.AbitazioneId}/inviti", new InvitoRichiesta(RuoloAbitazione.Membro));
+        invito.EnsureSuccessStatusCode();
+        var link = (await invito.Content.ReadFromJsonAsync<InvitoDto>(ClientAnagrafiche.Json))!.Link;
+        (await anna.PostAsync($"/api/v1/inviti/{link[(link.LastIndexOf('/') + 1)..]}/accetta", null)).EnsureSuccessStatusCode();
+        return anna;
+    }
 }

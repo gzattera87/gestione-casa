@@ -60,6 +60,38 @@ public sealed class IsolamentoAnagraficheTests(DatabaseFixture database) : ApiTe
     }
 
     [Fact]
+    public async Task Fornitori_di_un_abitazione_di_cui_non_si_e_membri_rispondono_404()
+    {
+        var (milano, mare) = await DueAbitazioniAsync();
+        await mare.CreaFornitoreAsync("Esselunga");
+
+        var elenco = await milano.Http.GetAsync(mare.Fornitori);
+        var crea = await milano.PostAsync(mare.Fornitori, new FornitoreRichiesta("Intruso"));
+
+        Assert.Equal(HttpStatusCode.NotFound, elenco.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, crea.StatusCode);
+        Assert.DoesNotContain(await mare.FornitoriAsync(), f => f.Nome == "Intruso");
+    }
+
+    [Fact]
+    public async Task Fornitore_di_un_altra_abitazione_risponde_404()
+    {
+        var (milano, mare) = await DueAbitazioniAsync();
+        var fornitoreMare = await mare.CreaFornitoreAsync("Bagni Aurora");
+        var url = $"{milano.Fornitori}/{fornitoreMare.Id}";
+
+        var leggi = await milano.Http.GetAsync(url);
+        var modifica = await milano.PutAsync(url, new FornitoreRichiesta("Rubato"));
+        var elimina = await milano.Http.DeleteAsync(url);
+
+        Assert.Equal(HttpStatusCode.NotFound, leggi.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, modifica.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, elimina.StatusCode);
+        Assert.DoesNotContain(await milano.FornitoriAsync("?includiInattive=true"), f => f.Id == fornitoreMare.Id);
+        Assert.Contains(await mare.FornitoriAsync(), f => f.Id == fornitoreMare.Id && f.Nome == "Bagni Aurora");
+    }
+
+    [Fact]
     public async Task Conto_di_addebito_di_un_altra_abitazione_risponde_400()
     {
         var (milano, mare) = await DueAbitazioniAsync();

@@ -23,19 +23,28 @@ import {
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, pause, play, playSkipForward, repeat, trash } from 'ionicons/icons';
+import { add, pause, play, playSkipForward, receipt, repeat, trash } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { ArretratiRiattivazione, Categoria, ModalitaPagamento, Ricorrenza } from '../core/modelli';
+import type {
+  ArretratiRiattivazione,
+  Categoria,
+  Fornitore,
+  ModalitaPagamento,
+  Ricorrenza,
+  Utenza,
+} from '../core/modelli';
 import { scriviImporto } from '../movimenti/importi';
 import { dataBreve, testoRipetizione } from '../shared/calendario-ricorrenza';
 import { serveConnessione } from '../shared/serve-connessione';
 
 import { CategorieService } from './categorie.service';
+import { FornitoriService } from './fornitori.service';
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
 import { RicorrenzaModaleComponent } from './ricorrenza-modale.component';
 import { RicorrenzeService } from './ricorrenze.service';
+import { UtenzeService } from './utenze.service';
 
 /**
  * Impostazioni → Movimenti ricorrenti: elenco con ripetizione, prossima data e stato;
@@ -70,6 +79,8 @@ export class RicorrenzePage {
   private readonly servizio = inject(RicorrenzeService);
   private readonly categorieService = inject(CategorieService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
+  private readonly fornitoriService = inject(FornitoriService);
+  private readonly utenzeService = inject(UtenzeService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
   private readonly alert = inject(AlertController);
@@ -80,7 +91,7 @@ export class RicorrenzePage {
   private readonly modalita = signal<ModalitaPagamento[]>([]);
 
   constructor() {
-    addIcons({ add, trash, pause, play, playSkipForward, repeat });
+    addIcons({ add, trash, pause, play, playSkipForward, receipt, repeat });
 
     effect(() => {
       if (this.abitazioneCorrente.abitazioneId() !== null) {
@@ -137,9 +148,23 @@ export class RicorrenzePage {
     if (await serveConnessione(this.toast)) {
       return;
     }
+    // Letti all'apertura (anche disattivati): possono essere appena stati creati nelle altre pagine.
+    // Caricati a parte: se uno dei due fallisce il modale ha comunque l'altro.
+    const [fornitori, utenze] = await Promise.all([
+      this.fornitoriService
+        .elenco({ includiInattive: true })
+        .catch((errore: unknown) => this.elencoVuoto<Fornitore>(errore)),
+      this.utenzeService.elenco({ includiInattive: true }).catch((errore: unknown) => this.elencoVuoto<Utenza>(errore)),
+    ]);
     const modale = await this.modali.create({
       component: RicorrenzaModaleComponent,
-      componentProps: { ricorrenza: ricorrenza ?? null, categorie: this.categorie(), modalita: this.modalita() },
+      componentProps: {
+        ricorrenza: ricorrenza ?? null,
+        categorie: this.categorie(),
+        modalita: this.modalita(),
+        fornitori,
+        utenze,
+      },
     });
     await modale.present();
     const { role } = await modale.onWillDismiss();
@@ -229,6 +254,11 @@ export class RicorrenzePage {
     } catch (errore) {
       await this.mostraErrore(errore);
     }
+  }
+
+  private async elencoVuoto<T>(errore: unknown): Promise<T[]> {
+    await this.mostraErrore(errore);
+    return [];
   }
 
   private async mostraErrore(errore: unknown): Promise<void> {

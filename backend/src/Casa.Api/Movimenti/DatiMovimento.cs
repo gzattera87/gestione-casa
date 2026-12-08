@@ -1,3 +1,4 @@
+using Casa.Api.Anagrafiche;
 using Casa.Domain;
 using Casa.Infrastructure;
 using FluentValidation;
@@ -16,7 +17,14 @@ public interface IDatiMovimento
     int ModalitaPagamentoId { get; }
 
     int? ModalitaDestinazioneId { get; }
+
+    /// <summary>Fornitore opzionale di entrate e uscite; mai per i giroconti.</summary>
+    int? FornitoreId { get; }
+
     string? Descrizione { get; }
+
+    /// <summary>Utenza collegata (solo ricorrenze): sostituisce la categoria.</summary>
+    int? UtenzaId => null;
 }
 
 /// <summary>Regole di forma dei dati del movimento, incluse con <c>Include</c> nei validatori delle richieste.</summary>
@@ -34,13 +42,14 @@ public sealed class DatiMovimentoValidator : AbstractValidator<IDatiMovimento>
 
         When(r => r.Tipo is TipoMovimento.Entrata or TipoMovimento.Uscita, () =>
         {
-            RuleFor(r => r.CategoriaId).NotNull().WithMessage("La categoria è obbligatoria.");
+            RuleFor(r => r.CategoriaId).NotNull().When(r => r.UtenzaId is null).WithMessage("La categoria è obbligatoria.");
             RuleFor(r => r.ModalitaDestinazioneId).Null().WithMessage("Solo un giroconto ha una modalità di destinazione.");
         });
 
         When(r => r.Tipo == TipoMovimento.Giroconto, () =>
         {
             RuleFor(r => r.CategoriaId).Null().WithMessage("Un giroconto non ha categoria.");
+            RuleFor(r => r.FornitoreId).Null().WithMessage("Un giroconto non ha fornitore.");
             RuleFor(r => r.ModalitaDestinazioneId)
                 .NotNull().WithMessage("La modalità di destinazione è obbligatoria.")
                 .NotEqual(r => r.ModalitaPagamentoId).WithMessage("Origine e destinazione devono essere diverse.");
@@ -49,7 +58,8 @@ public sealed class DatiMovimentoValidator : AbstractValidator<IDatiMovimento>
 }
 
 /// <summary>Anagrafiche già associate al dato in modifica: restano accettate anche se disattivate.</summary>
-public sealed record AnagraficheAssociate(int? CategoriaId, int? ModalitaPagamentoId, int? ModalitaDestinazioneId)
+public sealed record AnagraficheAssociate(
+    int? CategoriaId, int? ModalitaPagamentoId, int? ModalitaDestinazioneId, int? FornitoreId = null)
 {
     public static readonly AnagraficheAssociate Nessuna = new(null, null, null);
 }
@@ -91,6 +101,11 @@ public static class VerificheMovimento
         if (richiesta.ModalitaDestinazioneId is { } destinazioneId)
         {
             await VerificaModalitaAsync(db, "modalitaDestinazioneId", destinazioneId, modalitaAssociate, errori, ct);
+        }
+
+        if (await db.ErroreFornitoreAsync(richiesta.FornitoreId, associate.FornitoreId, ct, richiesta.Tipo) is { } erroreFornitore)
+        {
+            errori[VerificheFornitore.Campo] = [erroreFornitore];
         }
 
         return errori;

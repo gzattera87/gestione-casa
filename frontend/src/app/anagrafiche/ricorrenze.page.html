@@ -23,9 +23,17 @@
         [class.inattiva]="!r.attiva || r.conclusa"
         (click)="apri(r)"
       >
+        @if (r.utenzaId) {
+        <ion-icon name="receipt" slot="start" class="bollette" role="img" aria-label="Registra bollette"></ion-icon>
+        } @else {
         <ion-icon aria-hidden="true" name="repeat" slot="start"></ion-icon>
+        }
         <ion-label>
-          <h2>{{ r.nome }}</h2>
+          <h2>
+            {{ r.nome }}@if (r.utenzaNome) {
+            <ion-text color="medium" class="utenza"> · {{ r.utenzaNome }}</ion-text>
+            }
+          </h2>
           <p class="dettaglio">{{ dettaglio(r) }}</p>
         </ion-label>
         <ion-note slot="end" class="stato">{{ stato(r) }}</ion-note>

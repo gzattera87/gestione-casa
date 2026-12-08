@@ -31,6 +31,7 @@ import { messaggioErrore } from '../core/errori';
 import type {
   Categoria,
   CategoriaRichiesta,
+  Fornitore,
   ModalitaPagamento,
   PeriodoSoglia,
   SogliaSpesa,
@@ -96,6 +97,8 @@ export class CategoriaModaleComponent implements OnInit {
   readonly tipo = input<TipoCategoria>('Uscita');
   /** Modalità dell'abitazione, anche disattivate (per mostrare quella già associata). */
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Fornitori dell'abitazione, anche disattivati (per mostrare quello già associato). */
+  readonly fornitori = input<Fornitore[]>([]);
 
   readonly icone = NOMI_ICONE;
   readonly colori = COLORI;
@@ -110,6 +113,7 @@ export class CategoriaModaleComponent implements OnInit {
     colore: [null as string | null],
     attiva: [true],
     modalitaPagamentoId: [null as number | null],
+    fornitoreId: [null as number | null],
     soglie: this.fb.array<FormSoglia>([]),
   });
 
@@ -122,6 +126,11 @@ export class CategoriaModaleComponent implements OnInit {
   /** Modalità attive, più quella già associata alla categoria (anche se disattivata). */
   readonly modalitaProposte = computed(() =>
     this.modalita().filter((m) => m.attiva || m.id === this.categoria()?.modalitaPagamentoId),
+  );
+
+  /** Fornitori attivi, più quello già associato alla categoria (anche se disattivato). */
+  readonly fornitoriProposti = computed(() =>
+    this.fornitori().filter((f) => f.attiva || f.id === this.categoria()?.fornitoreId),
   );
 
   constructor() {
@@ -147,6 +156,7 @@ export class CategoriaModaleComponent implements OnInit {
         colore: categoria.colore,
         attiva: categoria.attiva,
         modalitaPagamentoId: categoria.modalitaPagamentoId ?? null,
+        fornitoreId: categoria.fornitoreId ?? null,
       });
       for (const soglia of categoria.soglie ?? []) {
         this.form.controls.soglie.push(this.nuovaSoglia(soglia));
@@ -202,6 +212,7 @@ export class CategoriaModaleComponent implements OnInit {
       colore: valori.colore,
       attiva: valori.attiva,
       modalitaPagamentoId: valori.modalitaPagamentoId,
+      fornitoreId: valori.fornitoreId,
       soglie:
         valori.tipo === 'Uscita'
           ? valori.soglie.map((s) => ({

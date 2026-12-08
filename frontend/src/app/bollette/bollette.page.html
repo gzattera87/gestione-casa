@@ -54,7 +54,16 @@
           <ion-icon aria-hidden="true" [name]="icone[b.utenzaTipo]"></ion-icon>
         </span>
         <ion-label>
-          <h2>{{ b.utenzaNome }}</h2>
+          <h2>
+            {{ b.utenzaNome }} @if (b.movimentoRicorrenteId) {
+            <ion-icon
+              name="repeat-outline"
+              class="ricorrente"
+              role="img"
+              [attr.aria-label]="'Da ricorrenza: ' + b.movimentoRicorrenteNome"
+            ></ion-icon>
+            }
+          </h2>
           <p>{{ b.periodoDal | date: 'd MMM yy' }} – {{ b.periodoAl | date: 'd MMM yy' }}</p>
           <p>
             @if (b.dataPagamento) { Pagata il {{ b.dataPagamento | date: 'd MMM yyyy' }} @if (b.modalitaPagamentoNome) {

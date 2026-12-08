@@ -46,6 +46,7 @@ builder.Services.AddSingleton<IModuloAbitazione, MembriEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, InvitiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, CategorieEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, ModalitaPagamentoEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, FornitoriEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, MovimentiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, SaldiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, UtenzeEndpoints>();

@@ -49,6 +49,20 @@
           }
         </ion-select>
       </ion-item>
+      <ion-item>
+        <ion-select
+          formControlName="fornitoreId"
+          label="Fornitore abituale"
+          interface="popover"
+          placeholder="Nessuno"
+          class="fornitore-abituale"
+        >
+          <ion-select-option [value]="null">Nessuno</ion-select-option>
+          @for (f of fornitoriProposti(); track f.id) {
+            <ion-select-option [value]="f.id">{{ f.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
       @if (categoria()) {
         <ion-item>
           <ion-toggle formControlName="attiva">Attiva</ion-toggle>

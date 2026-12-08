@@ -27,6 +27,7 @@ public sealed class ClientAnagrafiche
 
     public string Categorie => $"/api/v1/abitazioni/{AbitazioneId}/categorie";
     public string Modalita => $"/api/v1/abitazioni/{AbitazioneId}/modalita-pagamento";
+    public string Fornitori => $"/api/v1/abitazioni/{AbitazioneId}/fornitori";
 
     public static async Task<ClientAnagrafiche> CreaAsync(HttpClient http)
     {
@@ -57,6 +58,20 @@ public sealed class ClientAnagrafiche
         risposta.EnsureSuccessStatusCode();
         return (await risposta.Content.ReadFromJsonAsync<CategoriaDto>(Json))!;
     }
+
+    public async Task<List<FornitoreDto>> FornitoriAsync(string query = "") =>
+        (await Http.GetFromJsonAsync<List<FornitoreDto>>(Fornitori + query, Json))!;
+
+    public async Task<FornitoreDto> CreaFornitoreAsync(string nome, string? note = null)
+    {
+        var risposta = await PostAsync(Fornitori, new FornitoreRichiesta(nome, note));
+        risposta.EnsureSuccessStatusCode();
+        return (await risposta.Content.ReadFromJsonAsync<FornitoreDto>(Json))!;
+    }
+
+    /// <summary>Elimina il fornitore: se è usato viene solo disattivato.</summary>
+    public async Task EliminaFornitoreAsync(int id) =>
+        (await Http.DeleteAsync($"{Fornitori}/{id}")).EnsureSuccessStatusCode();
 
     public async Task<ModalitaPagamentoDto> CreaModalitaAsync(ModalitaPagamentoRichiesta richiesta)
     {

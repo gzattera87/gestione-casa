@@ -40,7 +40,10 @@ public sealed record BollettaDto(
     // Avvisi non bloccanti (es. periodo sovrapposto): valorizzati nel dettaglio, in creazione e in modifica.
     List<string> Avvisi,
     DateTimeOffset CreatoIl,
-    DateTimeOffset ModificatoIl)
+    DateTimeOffset ModificatoIl,
+    // Ricorrenza che ha generato la bolletta (null se inserita a mano).
+    int? MovimentoRicorrenteId = null,
+    string? MovimentoRicorrenteNome = null)
 {
     /// <summary>Soglie di spesa raggiunte dal movimento di pagamento: valorizzato solo dal pagamento.</summary>
     public List<AvvisoSogliaDto> AvvisiSoglia { get; init; } = [];
@@ -213,17 +216,19 @@ public sealed class BolletteEndpoints : IModuloAbitazione
 
         if (bolletta.Movimento is { } movimento)
         {
-            var categoriaId = await CategoriaDiSistemaAsync(db, TipoMovimentoDi(bolletta), ct);
+            var categoriaId = await CategoriaDiSistemaAsync(db, bolletta.TipoMovimentoPagamento, ct);
             if (categoriaId is null)
             {
                 return CategoriaDiSistemaMancante();
             }
 
-            var nomeUtenza = await db.Utenze.Where(u => u.Id == bolletta.UtenzaId).Select(u => u.Nome).SingleAsync(ct);
+            var utenza = await db.Utenze.Where(u => u.Id == bolletta.UtenzaId)
+                .Select(u => new { u.Nome, u.FornitoreId })
+                .SingleAsync(ct);
             var datiRipartizione = movimento.Divisione is null
                 ? DatiRipartizione.Proposta
                 : new DatiRipartizione(new PagatoDaRichiesta(movimento.PagatoDaUtenteId));
-            AllineaMovimento(movimento, bolletta, nomeUtenza, categoriaId.Value);
+            bolletta.AllineaMovimento(movimento, utenza.Nome, categoriaId.Value, utenza.FornitoreId);
             var errori = await ripartizione.ApplicaAsync(movimento, datiRipartizione, ct);
             if (errori.Count > 0)
             {
@@ -299,7 +304,7 @@ public sealed class BolletteEndpoints : IModuloAbitazione
             return Problemi.NonValido("modalitaPagamentoId", "La modalità di pagamento è disattivata.");
         }
 
-        var categoriaId = await CategoriaDiSistemaAsync(db, TipoMovimentoDi(bolletta), ct);
+        var categoriaId = await CategoriaDiSistemaAsync(db, bolletta.TipoMovimentoPagamento, ct);
         if (categoriaId is null)
         {
             return CategoriaDiSistemaMancante();
@@ -311,7 +316,7 @@ public sealed class BolletteEndpoints : IModuloAbitazione
             ModalitaPagamentoId = richiesta.ModalitaPagamentoId,
             CreatoDaUtenteId = utenteCorrente.Id,
         };
-        AllineaMovimento(movimento, bolletta, bolletta.Utenza.Nome, categoriaId.Value);
+        bolletta.AllineaMovimento(movimento, bolletta.Utenza.Nome, categoriaId.Value, bolletta.Utenza.FornitoreId);
 
         // Pagatore proposto dalla modalità scelta, divisione secondo le quote.
         var errori = await ripartizione.ApplicaAsync(movimento, DatiRipartizione.Proposta, ct);
@@ -403,23 +408,6 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         bolletta.Note = Pulisci(richiesta.Note);
     }
 
-    /// <summary>Importo, verso, categoria e descrizione del movimento derivano dalla bolletta; data e modalità no.</summary>
-    private static void AllineaMovimento(Movimento movimento, Bolletta bolletta, string nomeUtenza, int categoriaId)
-    {
-        movimento.Tipo = TipoMovimentoDi(bolletta);
-        movimento.CategoriaId = categoriaId;
-        movimento.ModalitaDestinazioneId = null;
-        movimento.Importo = Math.Abs(bolletta.Importo);
-        movimento.Descrizione = Descrizione(nomeUtenza, bolletta.PeriodoDal, bolletta.PeriodoAl);
-    }
-
-    /// <summary>"Bolletta Luce casa 01/11/2026–31/12/2026".</summary>
-    public static string Descrizione(string nomeUtenza, DateOnly dal, DateOnly al) =>
-        string.Create(CultureInfo.InvariantCulture, $"Bolletta {nomeUtenza} {dal:dd/MM/yyyy}–{al:dd/MM/yyyy}");
-
-    private static TipoMovimento TipoMovimentoDi(Bolletta bolletta) =>
-        bolletta.ACredito ? TipoMovimento.Entrata : TipoMovimento.Uscita;
-
     /// <summary>
     /// Categoria di sistema del verso ("Utenze" per le uscite, "Rimborsi utenze" per le entrate),
     /// cercata per flag e tipo: resta valida anche se l'utente la rinomina.
@@ -484,7 +472,9 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         string CreatoDaNome,
         string? Note,
         DateTimeOffset CreatoIl,
-        DateTimeOffset ModificatoIl);
+        DateTimeOffset ModificatoIl,
+        int? MovimentoRicorrenteId,
+        string? MovimentoRicorrenteNome);
 
     private static readonly System.Linq.Expressions.Expression<Func<Bolletta, Riga>> ProiezioneRiga =
         b => new Riga(
@@ -508,7 +498,9 @@ public sealed class BolletteEndpoints : IModuloAbitazione
             b.CreatoDa.NomeVisualizzato ?? b.CreatoDa.Email,
             b.Note,
             b.CreatoIl,
-            b.ModificatoIl);
+            b.ModificatoIl,
+            b.MovimentoRicorrenteId,
+            b.MovimentoRicorrente == null ? null : b.MovimentoRicorrente.Nome);
 
     private static BollettaDto ToDto(Riga r, DateOnly oggi, List<string> avvisi) => new(
         r.Id,
@@ -535,7 +527,9 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         r.Note,
         avvisi,
         r.CreatoIl,
-        r.ModificatoIl);
+        r.ModificatoIl,
+        r.MovimentoRicorrenteId,
+        r.MovimentoRicorrenteNome);
 
     private static ProblemHttpResult NonTrovata() => Problemi.NonTrovato("Bolletta non trovata");
 

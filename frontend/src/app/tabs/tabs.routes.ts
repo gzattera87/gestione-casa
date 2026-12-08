@@ -53,6 +53,10 @@ export const routes: Routes = [
         loadComponent: () => import('../anagrafiche/modalita-pagamento.page').then((m) => m.ModalitaPagamentoPage),
       },
       {
+        path: 'impostazioni/fornitori',
+        loadComponent: () => import('../anagrafiche/fornitori.page').then((m) => m.FornitoriPage),
+      },
+      {
         path: 'impostazioni/utenze',
         loadComponent: () => import('../anagrafiche/utenze.page').then((m) => m.UtenzePage),
       },

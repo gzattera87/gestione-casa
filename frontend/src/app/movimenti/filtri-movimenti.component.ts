@@ -15,7 +15,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 
-import type { Categoria, FiltriMovimenti, ModalitaPagamento, TipoMovimento } from '../core/modelli';
+import type { Categoria, FiltriMovimenti, Fornitore, ModalitaPagamento, TipoMovimento } from '../core/modelli';
 
 export interface Autore {
   id: number;
@@ -66,6 +66,14 @@ export interface Autore {
           </ion-select>
         </ion-item>
         <ion-item>
+          <ion-select formControlName="fornitoreId" label="Fornitore" interface="action-sheet" class="fornitore">
+            <ion-select-option [value]="null">Tutti</ion-select-option>
+            @for (f of fornitori(); track f.id) {
+              <ion-select-option [value]="f.id">{{ f.nome }}{{ f.attiva ? '' : ' (disattivato)' }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        <ion-item>
           <ion-select formControlName="creatoDa" label="Registrati da" interface="popover">
             <ion-select-option [value]="null">Chiunque</ion-select-option>
             @for (a of autori(); track a.id) {
@@ -96,12 +104,15 @@ export class FiltriMovimentiComponent implements OnInit {
   readonly filtri = input<FiltriMovimenti>({});
   readonly categorie = input<Categoria[]>([]);
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Anche i disattivati: si filtrano i movimenti passati che li riportano. */
+  readonly fornitori = input<Fornitore[]>([]);
   readonly autori = input<Autore[]>([]);
 
   readonly form = inject(FormBuilder).group({
     tipo: [null as TipoMovimento | null],
     categoriaId: [null as number | null],
     modalitaId: [null as number | null],
+    fornitoreId: [null as number | null],
     creatoDa: [null as number | null],
   });
 
@@ -111,12 +122,13 @@ export class FiltriMovimentiComponent implements OnInit {
       tipo: f.tipo ?? null,
       categoriaId: f.categoriaId ?? null,
       modalitaId: f.modalitaId ?? null,
+      fornitoreId: f.fornitoreId ?? null,
       creatoDa: f.creatoDa ?? null,
     });
   }
 
   azzera(): void {
-    this.form.reset({ tipo: null, categoriaId: null, modalitaId: null, creatoDa: null });
+    this.form.reset({ tipo: null, categoriaId: null, modalitaId: null, fornitoreId: null, creatoDa: null });
   }
 
   applica(): Promise<boolean> {

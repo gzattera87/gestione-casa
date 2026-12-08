@@ -80,11 +80,15 @@
       >
         <ion-icon slot="start" name="cloud-upload-outline" class="nuvola" aria-label="Da sincronizzare"></ion-icon>
         <ion-label>
-          <h2>{{ op.richiesta.descrizione || op.anteprima.categoriaNome || 'Giroconto' }}</h2>
+          <h2>
+            {{ op.richiesta.descrizione || categoriaEFornitore(op.anteprima.categoriaNome, op.anteprima.fornitoreNome) ||
+            'Giroconto' }}
+          </h2>
           <p>
             {{ op.richiesta.data | date: 'EEEE d MMMM' }} · @if (op.richiesta.tipo === 'Giroconto') { {{
-            op.anteprima.modalitaNome }} → {{ op.anteprima.modalitaDestinazioneNome }} } @else { {{
-            op.anteprima.modalitaNome }} }
+            op.anteprima.modalitaNome }} → {{ op.anteprima.modalitaDestinazioneNome }} } @else { @if
+            (op.richiesta.descrizione && categoriaEFornitore(op.anteprima.categoriaNome, op.anteprima.fornitoreNome); as
+            etichetta) { {{ etichetta }} · }{{ op.anteprima.modalitaNome }} }
           </p>
           @if (op.stato === 'DaCorreggere') {
           <p class="motivo"><ion-text color="danger">Da correggere: {{ op.errore?.messaggio }}</ion-text></p>
@@ -137,13 +141,14 @@
       </ion-item-divider>
       @for (m of g.movimenti; track m.id) {
       <ion-item-sliding #sliding>
-        <ion-item [button]="true" [detail]="false" (click)="apri(m)">
+        <ion-item class="movimento" [button]="true" [detail]="false" (click)="apri(m)">
           <span class="bollino" slot="start" [style.background]="colore(m)">
             <ion-icon aria-hidden="true" [name]="icona(m)"></ion-icon>
           </span>
           <ion-label>
             <h2>
-              {{ m.descrizione || m.categoriaNome || 'Giroconto' }} @if (m.movimentoRicorrenteId) {
+              {{ m.descrizione || categoriaEFornitore(m.categoriaNome, m.fornitoreNome) || 'Giroconto' }} @if
+              (m.movimentoRicorrenteId) {
               <ion-icon
                 name="repeat-outline"
                 class="ricorrente"
@@ -152,9 +157,10 @@
               ></ion-icon>
               }
             </h2>
-            <p>
+            <p class="dettaglio">
               @if (m.tipo === 'Giroconto') { {{ m.modalitaNome }} → {{ m.modalitaDestinazioneNome }} } @else { @if
-              (m.descrizione) { {{ m.categoriaNome }} · }{{ m.modalitaNome }} } · {{ m.creatoDaNome }}
+              (m.descrizione) { {{ categoriaEFornitore(m.categoriaNome, m.fornitoreNome) }} · }{{ m.modalitaNome }} } ·
+              {{ m.creatoDaNome }}
             </p>
             @if (ripartita(m); as riga) {
             <p class="ripartita">{{ riga }}</p>

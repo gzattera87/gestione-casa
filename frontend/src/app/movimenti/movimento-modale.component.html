@@ -64,6 +64,23 @@
           }
         </ion-select>
       </ion-item>
+      @if (!giroconto()) {
+        <ion-item>
+          <ion-select
+            formControlName="fornitoreId"
+            class="fornitore"
+            label="Fornitore"
+            interface="action-sheet"
+            placeholder="Nessuno"
+            (ionChange)="fornitoreScelto()"
+          >
+            <ion-select-option [value]="null">Nessuno</ion-select-option>
+            @for (f of fornitoriProposti(); track f.id) {
+              <ion-select-option [value]="f.id">{{ f.nome }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
       @if (giroconto()) {
         <ion-item>
           <ion-select formControlName="modalitaDestinazioneId" label="A" interface="action-sheet" placeholder="Scegli">

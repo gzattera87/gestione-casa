@@ -33,7 +33,11 @@ public sealed record RicorrenzaDto(
     DateOnly? ProssimaData,
     List<DateOnly> ProssimeDate,
     int OccorrenzeGenerate,
-    int Arretrati);
+    int Arretrati,
+    int? FornitoreId,
+    string? FornitoreNome,
+    int? UtenzaId,
+    string? UtenzaNome);
 
 /// <summary>
 /// Body di creazione e modifica. Per il giroconto <c>ModalitaPagamentoId</c> è l'origine.
@@ -51,7 +55,9 @@ public sealed record RicorrenzaRichiesta(
     int? ModalitaDestinazioneId = null,
     string? Descrizione = null,
     DateOnly? DataFine = null,
-    int? NumeroOccorrenze = null) : IDatiMovimento;
+    int? NumeroOccorrenze = null,
+    int? FornitoreId = null,
+    int? UtenzaId = null) : IDatiMovimento;
 
 public sealed class RicorrenzaRichiestaValidator : AbstractValidator<RicorrenzaRichiesta>
 {
@@ -77,6 +83,22 @@ public sealed class RicorrenzaRichiestaValidator : AbstractValidator<RicorrenzaR
         RuleFor(r => r.NumeroOccorrenze)
             .Null().WithMessage("Indica la data di fine oppure il numero di occorrenze, non entrambi.")
             .When(r => r.DataFine is not null);
+
+        // Collegata a un'utenza: solo uscite; categoria e fornitore li dà l'utenza e non si indicano.
+        When(r => r.UtenzaId is not null, () =>
+        {
+            RuleFor(r => r.UtenzaId)
+                .Must((r, _) => r.Tipo == TipoMovimento.Uscita)
+                .WithMessage("Solo una ricorrenza di uscita può essere collegata a un'utenza.");
+            RuleFor(r => r.CategoriaId)
+                .Null()
+                .When(r => r.Tipo == TipoMovimento.Uscita)
+                .WithMessage("Una ricorrenza collegata a un'utenza non ha categoria: le bollette usano la categoria \"Utenze\".");
+            RuleFor(r => r.FornitoreId)
+                .Null()
+                .When(r => r.Tipo == TipoMovimento.Uscita)
+                .WithMessage("Una ricorrenza collegata a un'utenza non ha fornitore: le bollette usano quello dell'utenza.");
+        });
     }
 }
 
@@ -95,10 +117,11 @@ public sealed class RiattivazioneRichiestaValidator : AbstractValidator<Riattiva
         RuleFor(r => r.Arretrati).IsInEnum().WithMessage("Indica se registrare gli arretrati (Registra) o saltarli (Salta).");
 }
 
-public sealed record EsecuzioneRicorrenzaDto(int Id, string Nome, int Creati, List<string> Avvisi);
+/// <summary><c>Creati</c> = movimenti semplici, <c>BolletteCreate</c> = bollette (anche se pagate in automatico).</summary>
+public sealed record EsecuzioneRicorrenzaDto(int Id, string Nome, int Creati, List<string> Avvisi, int BolletteCreate);
 
-/// <summary>Esito della generazione: movimenti registrati e avvisi per ricorrenza.</summary>
-public sealed record EsecuzioneDto(int MovimentiCreati, List<EsecuzioneRicorrenzaDto> Ricorrenze);
+/// <summary>Esito della generazione: movimenti e bollette registrati e avvisi per ricorrenza.</summary>
+public sealed record EsecuzioneDto(int MovimentiCreati, int BolletteCreate, List<EsecuzioneRicorrenzaDto> Ricorrenze);
 
 public sealed class RicorrenzeEndpoints : IModuloAbitazione
 {
@@ -155,6 +178,7 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
         CancellationToken ct)
     {
         var errori = await db.VerificaRiferimentiAsync(richiesta, AnagraficheAssociate.Nessuna, ct);
+        await VerificaUtenzaAsync(db, richiesta.UtenzaId, giaCollegata: null, errori, ct);
         if (errori.Count > 0)
         {
             return TypedResults.ValidationProblem(errori);
@@ -194,8 +218,9 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
         }
 
         var associate = new AnagraficheAssociate(
-            ricorrenza.CategoriaId, ricorrenza.ModalitaPagamentoId, ricorrenza.ModalitaDestinazioneId);
+            ricorrenza.CategoriaId, ricorrenza.ModalitaPagamentoId, ricorrenza.ModalitaDestinazioneId, ricorrenza.FornitoreId);
         var errori = await db.VerificaRiferimentiAsync(richiesta, associate, ct);
+        await VerificaUtenzaAsync(db, richiesta.UtenzaId, ricorrenza.UtenzaId, errori, ct);
         if (errori.Count > 0)
         {
             return TypedResults.ValidationProblem(errori);
@@ -212,9 +237,13 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
             || ricorrenza.Intervallo != richiesta.Intervallo;
         if (regolaCambiata)
         {
-            var ultima = await db.Movimenti
+            var ultimoMovimento = await db.Movimenti
                 .Where(m => m.MovimentoRicorrenteId == id)
                 .MaxAsync(m => m.DataOccorrenza, ct);
+            var ultimaBolletta = await db.Bollette
+                .Where(b => b.MovimentoRicorrenteId == id)
+                .MaxAsync(b => b.DataOccorrenza, ct);
+            var ultima = new[] { ultimoMovimento, ultimaBolletta }.Max();
             if (ultima is { } u && richiesta.DataInizio <= u)
             {
                 return Problemi.NonValido(
@@ -242,7 +271,10 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
         return TypedResults.Ok((await CaricaDtoAsync(db, timeProvider, id, ct))!);
     }
 
-    /// <summary>Cancella la ricorrenza se non ha movimenti, altrimenti la disattiva: i movimenti generati restano.</summary>
+    /// <summary>
+    /// Cancella la ricorrenza se non ha generato movimenti né bollette, altrimenti la disattiva:
+    /// quanto generato resta.
+    /// </summary>
     private static async Task<Results<NoContent, Ok<RicorrenzaDto>, ProblemHttpResult>> Elimina(
         CasaDbContext db, TimeProvider timeProvider, int id, CancellationToken ct)
     {
@@ -252,7 +284,8 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
             return NonTrovata();
         }
 
-        if (await db.Movimenti.AnyAsync(m => m.MovimentoRicorrenteId == id, ct))
+        if (await db.Movimenti.AnyAsync(m => m.MovimentoRicorrenteId == id, ct)
+            || await db.Bollette.AnyAsync(b => b.MovimentoRicorrenteId == id, ct))
         {
             ricorrenza.Attiva = false;
             await db.SaveChangesAsync(ct);
@@ -340,7 +373,8 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
         var esito = await generatore.GeneraAsync(abitazioneId, Calendario.OggiItalia(timeProvider), ricorrenzaId: null, ct);
         return TypedResults.Ok(new EsecuzioneDto(
             esito.MovimentiCreati,
-            esito.Ricorrenze.Select(r => new EsecuzioneRicorrenzaDto(r.Id, r.Nome, r.Creati, r.Avvisi)).ToList()));
+            esito.BolletteCreate,
+            esito.Ricorrenze.Select(r => new EsecuzioneRicorrenzaDto(r.Id, r.Nome, r.Creati, r.Avvisi, r.BolletteCreate)).ToList()));
     }
 
     private static void Applica(MovimentoRicorrente ricorrenza, RicorrenzaRichiesta richiesta)
@@ -350,12 +384,40 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
         ricorrenza.CategoriaId = richiesta.CategoriaId;
         ricorrenza.ModalitaPagamentoId = richiesta.ModalitaPagamentoId;
         ricorrenza.ModalitaDestinazioneId = richiesta.ModalitaDestinazioneId;
+        ricorrenza.FornitoreId = richiesta.FornitoreId;
+        ricorrenza.UtenzaId = richiesta.UtenzaId;
         ricorrenza.Descrizione = VerificheMovimento.PulisciDescrizione(richiesta.Descrizione);
         ricorrenza.Frequenza = richiesta.Frequenza;
         ricorrenza.Intervallo = (short)richiesta.Intervallo;
         ricorrenza.DataInizio = richiesta.DataInizio;
         ricorrenza.DataFine = richiesta.DataFine;
         ricorrenza.NumeroOccorrenze = (short?)richiesta.NumeroOccorrenze;
+    }
+
+    /// <summary>
+    /// L'utenza collegata deve esistere nell'abitazione corrente (il filtro globale esclude le altre) ed essere
+    /// attiva, salvo che sia quella già collegata.
+    /// </summary>
+    private static async Task VerificaUtenzaAsync(
+        CasaDbContext db, int? utenzaId, int? giaCollegata, Dictionary<string, string[]> errori, CancellationToken ct)
+    {
+        if (utenzaId is null)
+        {
+            return;
+        }
+
+        var attiva = await db.Utenze.AsNoTracking()
+            .Where(u => u.Id == utenzaId)
+            .Select(u => (bool?)u.Attiva)
+            .SingleOrDefaultAsync(ct);
+        if (attiva is null)
+        {
+            errori["utenzaId"] = ["L'utenza non esiste in questa abitazione."];
+        }
+        else if (attiva == false && utenzaId != giaCollegata)
+        {
+            errori["utenzaId"] = ["L'utenza è disattivata."];
+        }
     }
 
     private static Task<bool> NomeEsistenteAsync(CasaDbContext db, string nome, int? escludiId, CancellationToken ct)
@@ -382,7 +444,9 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
         query
             .Include(r => r.Categoria)
             .Include(r => r.ModalitaPagamento)
-            .Include(r => r.ModalitaDestinazione);
+            .Include(r => r.ModalitaDestinazione)
+            .Include(r => r.Fornitore)
+            .Include(r => r.Utenza);
 
     private static async Task<RicorrenzaDto?> CaricaDtoAsync(
         CasaDbContext db, TimeProvider timeProvider, int id, CancellationToken ct)
@@ -415,7 +479,11 @@ public sealed class RicorrenzeEndpoints : IModuloAbitazione
         r.ProssimaData,
         r.ProssimeDate(DatePreviste),
         r.OccorrenzeGenerate,
-        r.Arretrati(oggi, GeneratoreRicorrenze.MassimoPerChiamata));
+        r.Arretrati(oggi, GeneratoreRicorrenze.MassimoPerChiamata),
+        r.FornitoreId,
+        r.Fornitore?.Nome,
+        r.UtenzaId,
+        r.Utenza?.Nome);
 
     private static ProblemHttpResult NonTrovata() => Problemi.NonTrovato("Ricorrenza non trovata");
 

@@ -31,11 +31,12 @@ import { add, pricetag, speedometerOutline, trash } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { Categoria, ModalitaPagamento, TipoCategoria } from '../core/modelli';
+import type { Categoria, Fornitore, ModalitaPagamento, TipoCategoria } from '../core/modelli';
 import { serveConnessione } from '../shared/serve-connessione';
 
 import { CategoriaModaleComponent } from './categoria-modale.component';
 import { CategorieService } from './categorie.service';
+import { FornitoriService } from './fornitori.service';
 import { registraIconeAnagrafiche } from './icone';
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
 
@@ -72,6 +73,7 @@ import { ModalitaPagamentoService } from './modalita-pagamento.service';
 export class CategoriePage {
   private readonly servizio = inject(CategorieService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
+  private readonly fornitoriService = inject(FornitoriService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
   private readonly toast = inject(ToastController);
@@ -111,16 +113,19 @@ export class CategoriePage {
     if (await serveConnessione(this.toast)) {
       return;
     }
-    // Anche le disattivate: il modale mostra quella già associata alla categoria.
-    let modalita: ModalitaPagamento[] = [];
-    try {
-      modalita = await this.modalitaService.elenco({ includiInattive: true });
-    } catch (errore) {
-      await this.mostraErrore(errore);
-    }
+    // Anche le disattivate: il modale mostra quelle già associate alla categoria.
+    // Caricate a parte: se una delle due fallisce il modale ha comunque l'altra.
+    const [modalita, fornitori] = await Promise.all([
+      this.modalitaService
+        .elenco({ includiInattive: true })
+        .catch((errore: unknown) => this.elencoVuoto<ModalitaPagamento>(errore)),
+      this.fornitoriService
+        .elenco({ includiInattive: true })
+        .catch((errore: unknown) => this.elencoVuoto<Fornitore>(errore)),
+    ]);
     const modale = await this.modali.create({
       component: CategoriaModaleComponent,
-      componentProps: { ...(categoria ? { categoria } : { tipo: this.tipo() }), modalita },
+      componentProps: { ...(categoria ? { categoria } : { tipo: this.tipo() }), modalita, fornitori },
     });
     await modale.present();
     const { role } = await modale.onWillDismiss();
@@ -170,6 +175,11 @@ export class CategoriePage {
       await this.mostraErrore(errore);
       await this.carica();
     }
+  }
+
+  private async elencoVuoto<T>(errore: unknown): Promise<T[]> {
+    await this.mostraErrore(errore);
+    return [];
   }
 
   private async mostraErrore(errore: unknown): Promise<void> {

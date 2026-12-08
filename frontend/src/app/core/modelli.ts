@@ -34,6 +34,9 @@ export interface Categoria {
   /** Modalità abituale, proposta nel nuovo movimento quando si sceglie la categoria. */
   modalitaPagamentoId: number | null;
   modalitaPagamentoNome: string | null;
+  /** Fornitore abituale, proposto nel nuovo movimento quando si sceglie la categoria. */
+  fornitoreId: number | null;
+  fornitoreNome: string | null;
   /** Soglie di spesa: solo per le categorie di uscita, al massimo quattro. */
   soglie: SogliaSpesa[];
 }
@@ -48,6 +51,8 @@ export interface CategoriaRichiesta {
   attiva?: boolean | null;
   /** Nulla = nessuna modalità abituale. */
   modalitaPagamentoId?: number | null;
+  /** Nullo = nessun fornitore abituale. */
+  fornitoreId?: number | null;
   /** Sostituisce l'elenco delle soglie; assente o null in modifica = invariate. */
   soglie?: SogliaSpesaRichiesta[] | null;
 }
@@ -117,6 +122,21 @@ export interface ModalitaPagamentoRichiesta {
   attiva?: boolean | null;
 }
 
+/** Fornitore o esercente dell'abitazione (supermercato, negozio, gestore di luce/gas/internet...). */
+export interface Fornitore {
+  id: number;
+  nome: string;
+  note: string | null;
+  attiva: boolean;
+}
+
+/** Body di creazione e modifica di un fornitore; `attiva: true` in modifica lo riattiva. */
+export interface FornitoreRichiesta {
+  nome: string;
+  note: string | null;
+  attiva?: boolean | null;
+}
+
 /** Elemento del body di riordino. */
 export interface VoceOrdine {
   id: number;
@@ -136,6 +156,9 @@ export interface Movimento {
   modalitaNome: string;
   modalitaDestinazioneId: number | null;
   modalitaDestinazioneNome: string | null;
+  /** Fornitore di entrate e uscite; mai per i giroconti. */
+  fornitoreId?: number | null;
+  fornitoreNome?: string | null;
   creatoDaUtenteId: number;
   creatoDaNome: string;
   descrizione: string | null;
@@ -164,6 +187,8 @@ export interface MovimentoRichiesta {
   categoriaId: number | null;
   modalitaPagamentoId: number;
   modalitaDestinazioneId: number | null;
+  /** Fornitore opzionale di entrate e uscite; null per i giroconti. */
+  fornitoreId?: number | null;
   descrizione: string | null;
   /** Assente = il server propone il titolare della modalità; `{ utenteId: null }` = soldi comuni. */
   pagatoDa?: PagatoDa;
@@ -188,6 +213,7 @@ export interface FiltriMovimenti {
   tipo?: TipoMovimento | null;
   categoriaId?: number | null;
   modalitaId?: number | null;
+  fornitoreId?: number | null;
   creatoDa?: number | null;
   testo?: string | null;
 }
@@ -225,6 +251,11 @@ export interface Ricorrenza {
   occorrenzeGenerate: number;
   /** Occorrenze dovute non registrate (es. di una ricorrenza sospesa). */
   arretrati: number;
+  fornitoreId: number | null;
+  fornitoreNome: string | null;
+  /** Utenza collegata (solo uscite): ogni occorrenza registra una bolletta invece di un movimento. */
+  utenzaId: number | null;
+  utenzaNome: string | null;
 }
 
 /** Body di creazione e modifica di una ricorrenza. */
@@ -241,6 +272,10 @@ export interface RicorrenzaRichiesta {
   dataInizio: string;
   dataFine: string | null;
   numeroOccorrenze: number | null;
+  /** Mai insieme a `utenzaId`, mai per i giroconti. */
+  fornitoreId?: number | null;
+  /** Solo per le uscite; con l'utenza categoria e fornitore restano nulli. */
+  utenzaId?: number | null;
 }
 
 /** Alla riattivazione: registrare gli arretrati o ripartire da oggi saltandoli. */
@@ -249,7 +284,9 @@ export type ArretratiRiattivazione = 'Registra' | 'Salta';
 /** Risposta di POST /ricorrenze/esegui. */
 export interface Esecuzione {
   movimentiCreati: number;
-  ricorrenze: { id: number; nome: string; creati: number; avvisi: string[] }[];
+  /** Bollette registrate dalle ricorrenze collegate a un'utenza (anche se pagate in automatico). */
+  bolletteCreate: number;
+  ricorrenze: { id: number; nome: string; creati: number; avvisi: string[]; bolletteCreate: number }[];
 }
 
 export interface SaldoModalita {
@@ -273,7 +310,8 @@ export interface Utenza {
   id: number;
   nome: string;
   tipo: TipoUtenza;
-  fornitore: string | null;
+  fornitoreId: number | null;
+  fornitoreNome: string | null;
   /** POD, PDR, matricola. */
   codiceFornitura: string | null;
   unitaMisura: UnitaMisura;
@@ -281,17 +319,20 @@ export interface Utenza {
   modalitaPagamentoId: number | null;
   modalitaPagamentoNome: string | null;
   attiva: boolean;
+  /** Addebito automatico (RID/SDD): le bollette generate dalle ricorrenze sono registrate già pagate. */
+  pagamentoAutomatico: boolean;
 }
 
 /** Body di creazione e modifica di un'utenza. Unità nulla = quella proposta dal server per il tipo. */
 export interface UtenzaRichiesta {
   nome: string;
   tipo: TipoUtenza;
-  fornitore: string | null;
+  fornitoreId: number | null;
   codiceFornitura: string | null;
   unitaMisura: UnitaMisura | null;
   modalitaPagamentoId: number | null;
   attiva?: boolean | null;
+  pagamentoAutomatico: boolean;
 }
 
 /** Calcolato dal server da scadenza e pagamento. "In scadenza" = entro 7 giorni. */
@@ -327,6 +368,9 @@ export interface Bolletta {
   avvisiSoglia?: AvvisoSoglia[];
   creatoIl: string;
   modificatoIl: string;
+  /** Ricorrenza che ha generato la bolletta (null se inserita a mano). */
+  movimentoRicorrenteId?: number | null;
+  movimentoRicorrenteNome?: string | null;
 }
 
 /** Body di creazione e modifica di una bolletta. */

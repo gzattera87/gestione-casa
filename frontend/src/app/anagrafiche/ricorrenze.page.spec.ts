@@ -8,9 +8,11 @@ import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Ricorrenza } from '../core/modelli';
 
 import { CategorieService } from './categorie.service';
+import { FornitoriService } from './fornitori.service';
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
 import { RicorrenzePage } from './ricorrenze.page';
 import { RicorrenzeService } from './ricorrenze.service';
+import { UtenzeService } from './utenze.service';
 
 const ricorrenza = (dati: Partial<Ricorrenza>): Ricorrenza => ({
   id: 1,
@@ -35,6 +37,10 @@ const ricorrenza = (dati: Partial<Ricorrenza>): Ricorrenza => ({
   prossimeDate: ['2027-03-05', '2027-04-05', '2027-05-05'],
   occorrenzeGenerate: 2,
   arretrati: 0,
+  fornitoreId: null,
+  fornitoreNome: null,
+  utenzaId: null,
+  utenzaNome: null,
   ...dati,
 });
 
@@ -42,6 +48,8 @@ describe('RicorrenzePage', () => {
   const servizio = { elenco: vi.fn(), riattiva: vi.fn(), salta: vi.fn() };
   const categorie = { elenco: vi.fn() };
   const modalita = { elenco: vi.fn() };
+  const fornitori = { elenco: vi.fn() };
+  const utenze = { elenco: vi.fn() };
   const toast = { create: vi.fn().mockResolvedValue({ present: vi.fn() }) };
   const alert = { create: vi.fn() };
 
@@ -63,6 +71,8 @@ describe('RicorrenzePage', () => {
     ]);
     categorie.elenco.mockResolvedValue([]);
     modalita.elenco.mockResolvedValue([]);
+    fornitori.elenco.mockResolvedValue([]);
+    utenze.elenco.mockResolvedValue([]);
 
     await TestBed.configureTestingModule({
       imports: [RicorrenzePage],
@@ -71,6 +81,8 @@ describe('RicorrenzePage', () => {
         { provide: RicorrenzeService, useValue: servizio },
         { provide: CategorieService, useValue: categorie },
         { provide: ModalitaPagamentoService, useValue: modalita },
+        { provide: FornitoriService, useValue: fornitori },
+        { provide: UtenzeService, useValue: utenze },
         { provide: AbitazioneCorrenteService, useValue: { abitazioneId: signal<number | null>(7) } },
         { provide: ModalController, useValue: { create: vi.fn() } },
         { provide: AlertController, useValue: alert },
@@ -106,6 +118,21 @@ describe('RicorrenzePage', () => {
       'Sospesa · 2 da registrare',
       'Conclusa',
     ]);
+  });
+
+  it("Elenco: la ricorrenza collegata a un'utenza mostra l'icona delle bollette e il nome dell'utenza", async () => {
+    servizio.elenco.mockResolvedValue([
+      ricorrenza({ id: 5, nome: 'Internet', categoriaId: null, categoriaNome: null, utenzaId: 30, utenzaNome: 'Fibra casa' }),
+      ricorrenza({ id: 6, nome: 'Affitto' }),
+    ]);
+    const fixture = TestBed.createComponent(RicorrenzePage);
+    await stabilizza(fixture);
+
+    const righe = Array.from(fixture.nativeElement.querySelectorAll('.ricorrenza')) as HTMLElement[];
+    expect(righe[0].querySelector('h2')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Internet · Fibra casa');
+    expect(righe[0].querySelector('ion-icon.bollette')?.getAttribute('aria-label')).toBe('Registra bollette');
+    expect(righe[1].querySelector('ion-icon.bollette')).toBeNull();
+    expect(righe[1].querySelector('.utenza')).toBeNull();
   });
 
   it('riattivando una ricorrenza con arretrati chiede se registrarli o ripartire da oggi', async () => {

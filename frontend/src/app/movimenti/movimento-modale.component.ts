@@ -29,6 +29,7 @@ import { messaggioErrore } from '../core/errori';
 import type {
   Categoria,
   DivisioneSpesa,
+  Fornitore,
   ImpostazioniRipartizione,
   ModalitaPagamento,
   Movimento,
@@ -107,6 +108,8 @@ export class MovimentoModaleComponent implements OnInit {
   private chiaveClient = '';
   readonly categorie = input<Categoria[]>([]);
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Fornitori dell'abitazione, anche disattivati (per mostrare quello già indicato). */
+  readonly fornitori = input<Fornitore[]>([]);
   /** Impostazioni della ripartizione dell'abitazione; null o disattivata = niente "Pagato da" e "Dividi". */
   readonly ripartizione = input<ImpostazioniRipartizione | null>(null);
 
@@ -122,6 +125,7 @@ export class MovimentoModaleComponent implements OnInit {
     categoriaId: [null as number | null],
     modalitaPagamentoId: [null as number | null, Validators.required],
     modalitaDestinazioneId: [null as number | null],
+    fornitoreId: [null as number | null],
     descrizione: ['', Validators.maxLength(200)],
     /** Utente che ha pagato, o {@link SOLDI_COMUNI}. */
     pagatoDa: [SOLDI_COMUNI],
@@ -194,8 +198,16 @@ export class MovimentoModaleComponent implements OnInit {
     );
   });
 
+  /** Fornitori attivi, più quello già indicato nel movimento (anche se disattivato). */
+  readonly fornitoriProposti = computed(() => {
+    const giaIndicato = this.movimento()?.fornitoreId ?? this.inCoda()?.richiesta.fornitoreId;
+    return this.fornitori().filter((f) => f.attiva || f.id === giaIndicato);
+  });
+
   /** L'utente ha scelto la modalità a mano: la categoria non la cambia più. */
   private modalitaToccata = false;
+  /** L'utente ha scelto il fornitore a mano: la categoria non lo cambia più. */
+  private fornitoreToccato = false;
   /** L'utente ha scelto il pagatore a mano: la modalità non lo cambia più. */
   private pagatoreToccato = false;
 
@@ -206,10 +218,17 @@ export class MovimentoModaleComponent implements OnInit {
         this.form.controls.pagatoDa.setValue(this.pagatoreProposto(modalitaId));
       }
     });
-    // Nel nuovo movimento la categoria propone la sua modalità abituale (o la predefinita).
+    // Nel nuovo movimento la categoria propone la sua modalità abituale (o la predefinita)
+    // e il suo fornitore abituale (o nessuno), salvo scelte fatte a mano.
     this.form.controls.categoriaId.valueChanges.subscribe((categoriaId) => {
-      if (!this.movimento() && !this.modalitaToccata) {
+      if (this.movimento()) {
+        return;
+      }
+      if (!this.modalitaToccata) {
         this.form.controls.modalitaPagamentoId.setValue(this.modalitaProposta(categoriaId));
+      }
+      if (!this.fornitoreToccato) {
+        this.form.controls.fornitoreId.setValue(this.fornitoreProposto(categoriaId));
       }
     });
     this.form.controls.tipo.valueChanges.subscribe((tipo) => {
@@ -217,7 +236,10 @@ export class MovimentoModaleComponent implements OnInit {
       if (tipo === 'Giroconto' || (categoria && categoria.tipo !== tipo)) {
         this.form.controls.categoriaId.setValue(null);
       }
-      if (tipo !== 'Giroconto') {
+      if (tipo === 'Giroconto') {
+        // Un giroconto non ha fornitore: il campo è nascosto e si svuota.
+        this.form.controls.fornitoreId.setValue(null);
+      } else {
         this.form.controls.modalitaDestinazioneId.setValue(null);
       }
     });
@@ -231,6 +253,7 @@ export class MovimentoModaleComponent implements OnInit {
       // Le scelte fatte all'inserimento restano: nessuna nuova proposta da categoria o modalità.
       const r = q.richiesta;
       this.modalitaToccata = true;
+      this.fornitoreToccato = true;
       this.pagatoreToccato = !!r.pagatoDa;
       this.form.setValue({
         tipo: r.tipo,
@@ -239,6 +262,7 @@ export class MovimentoModaleComponent implements OnInit {
         categoriaId: r.categoriaId,
         modalitaPagamentoId: r.modalitaPagamentoId,
         modalitaDestinazioneId: r.modalitaDestinazioneId,
+        fornitoreId: r.fornitoreId ?? null,
         descrizione: r.descrizione ?? '',
         pagatoDa: r.pagatoDa ? (r.pagatoDa.utenteId ?? SOLDI_COMUNI) : this.pagatoreProposto(r.modalitaPagamentoId),
         divisione: r.divisione ?? 'Quote',
@@ -251,6 +275,7 @@ export class MovimentoModaleComponent implements OnInit {
         categoriaId: m.categoriaId,
         modalitaPagamentoId: m.modalitaPagamentoId,
         modalitaDestinazioneId: m.modalitaDestinazioneId,
+        fornitoreId: m.fornitoreId ?? null,
         descrizione: m.descrizione ?? '',
         // Un'uscita salvata senza divisione è fuori dai conti: pagatore conservato (se c'è) o soldi comuni.
         pagatoDa: m.pagatoDaUtenteId ?? (m.divisione ? SOLDI_COMUNI : this.pagatoreProposto(m.modalitaPagamentoId)),
@@ -274,6 +299,11 @@ export class MovimentoModaleComponent implements OnInit {
   /** Scelta della modalità dall'utente (ionChange non scatta per i valori impostati dal codice). */
   modalitaScelta(): void {
     this.modalitaToccata = true;
+  }
+
+  /** Scelta del fornitore dall'utente: prevale sulla proposta della categoria. */
+  fornitoreScelto(): void {
+    this.fornitoreToccato = true;
   }
 
   /** Scelta del pagatore dall'utente: prevale sulla proposta della modalità. */
@@ -311,6 +341,12 @@ export class MovimentoModaleComponent implements OnInit {
     const abituale = this.categorie().find((c) => c.id === categoriaId)?.modalitaPagamentoId;
     const attive = this.modalita().filter((x) => x.attiva);
     return (attive.find((x) => x.id === abituale) ?? attive.find((x) => x.predefinita))?.id ?? null;
+  }
+
+  /** Fornitore abituale della categoria se attivo, altrimenti nessuno. */
+  private fornitoreProposto(categoriaId: number | null): number | null {
+    const abituale = this.categorie().find((c) => c.id === categoriaId)?.fornitoreId;
+    return this.fornitori().find((f) => f.id === abituale && f.attiva)?.id ?? null;
   }
 
   /** Lifecycle Ionic: la modale è visibile, il focus va sull'importo. */
@@ -352,6 +388,7 @@ export class MovimentoModaleComponent implements OnInit {
       categoriaId: giroconto ? null : v.categoriaId,
       modalitaPagamentoId: v.modalitaPagamentoId!,
       modalitaDestinazioneId: giroconto ? v.modalitaDestinazioneId : null,
+      fornitoreId: giroconto ? null : v.fornitoreId,
       descrizione: v.descrizione?.trim() || null,
       ...this.datiRipartizione(),
     };
@@ -416,6 +453,7 @@ export class MovimentoModaleComponent implements OnInit {
       categoriaNome: this.categorie().find((c) => c.id === richiesta.categoriaId)?.nome ?? null,
       modalitaNome: nome(richiesta.modalitaPagamentoId) ?? '',
       modalitaDestinazioneNome: nome(richiesta.modalitaDestinazioneId),
+      fornitoreNome: this.fornitori().find((f) => f.id === richiesta.fornitoreId)?.nome ?? null,
       abitazioneNome: inCoda?.anteprima.abitazioneNome ?? this.abitazioneCorrente.abitazione()?.nome ?? '',
     };
   }

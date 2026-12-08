@@ -288,4 +288,97 @@ public sealed class MovimentiTests(DatabaseFixture database) : MovimentiTestBase
         Assert.Empty(entrata.AvvisiSoglia);
         Assert.Empty(giroconto.AvvisiSoglia);
     }
+
+    // movimenti — Fornitore del movimento, elenco e filtro per fornitore.
+    private static MovimentoRichiesta Spesa(CasaDiProva casa, decimal importo, int? fornitore, DateOnly? data = null) =>
+        new(TipoMovimento.Uscita, data ?? Gennaio10, importo, casa.Categoria("Spesa alimentare"), casa.Conto, FornitoreId: fornitore);
+
+    [Fact]
+    public async Task Uscita_con_fornitore_lo_riporta_nel_movimento_e_nell_elenco()
+    {
+        var casa = await NuovaCasaAsync();
+        var esselunga = await casa.Client.CreaFornitoreAsync("Esselunga");
+
+        var risposta = await casa.PostAsync(Spesa(casa, 45.30m, esselunga.Id));
+
+        Assert.Equal(HttpStatusCode.Created, risposta.StatusCode);
+        var movimento = (await risposta.Content.ReadFromJsonAsync<MovimentoDto>(ClientAnagrafiche.Json))!;
+        Assert.Equal((esselunga.Id, "Esselunga"), (movimento.FornitoreId, movimento.FornitoreNome));
+        var nelMese = Assert.Single((await casa.MeseAsync(2027, 1)).Movimenti);
+        Assert.Equal(("Spesa alimentare", "Esselunga"), (nelMese.CategoriaNome, nelMese.FornitoreNome));
+    }
+
+    [Fact]
+    public async Task Uscita_senza_fornitore_e_accettata_come_prima()
+    {
+        var casa = await NuovaCasaAsync();
+
+        var movimento = await casa.CreaAsync(Spesa(casa, 10m, fornitore: null));
+
+        Assert.Null(movimento.FornitoreId);
+        Assert.Null(movimento.FornitoreNome);
+    }
+
+    [Fact]
+    public async Task Giroconto_con_fornitore_risponde_400_sul_campo_fornitoreId()
+    {
+        var casa = await NuovaCasaAsync();
+        var esselunga = await casa.Client.CreaFornitoreAsync("Esselunga");
+
+        var risposta = await casa.PostAsync(new MovimentoRichiesta(
+            TipoMovimento.Giroconto, Gennaio10, 100m, null, casa.Conto, casa.Contanti, FornitoreId: esselunga.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        var problema = await risposta.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.Contains("fornitoreId", problema!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Nuovo_movimento_con_fornitore_disattivato_risponde_400()
+    {
+        var casa = await NuovaCasaAsync();
+        var esselunga = await casa.Client.CreaFornitoreAsync("Esselunga");
+        await casa.CreaAsync(Spesa(casa, 10m, esselunga.Id));
+        await casa.Client.EliminaFornitoreAsync(esselunga.Id);
+
+        var risposta = await casa.PostAsync(Spesa(casa, 20m, esselunga.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        var problema = await risposta.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.Contains("fornitoreId", problema!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Modifica_con_fornitore_disattivato_gia_indicato_e_accettata()
+    {
+        var casa = await NuovaCasaAsync();
+        var esselunga = await casa.Client.CreaFornitoreAsync("Esselunga");
+        var spesa = await casa.CreaAsync(Spesa(casa, 45.30m, esselunga.Id));
+        await casa.Client.EliminaFornitoreAsync(esselunga.Id);
+
+        var risposta = await casa.Client.PutAsync($"{casa.Movimenti}/{spesa.Id}", Spesa(casa, 47m, esselunga.Id));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var modificato = (await risposta.Content.ReadFromJsonAsync<MovimentoDto>(ClientAnagrafiche.Json))!;
+        Assert.Equal((47m, esselunga.Id), (modificato.Importo, modificato.FornitoreId));
+    }
+
+    [Fact]
+    public async Task Filtro_per_fornitore_con_totali_dei_soli_movimenti_filtrati()
+    {
+        var casa = await NuovaCasaAsync();
+        var esselunga = await casa.Client.CreaFornitoreAsync("Esselunga");
+        var lidl = await casa.Client.CreaFornitoreAsync("Lidl");
+        await casa.CreaAsync(Spesa(casa, 45.30m, esselunga.Id));
+        await casa.CreaAsync(Spesa(casa, 20m, esselunga.Id, new DateOnly(2027, 1, 20)));
+        await casa.CreaAsync(Spesa(casa, 30m, lidl.Id));
+        await casa.CreaAsync(Spesa(casa, 5m, fornitore: null));
+        await casa.CreaAsync(Spesa(casa, 99m, esselunga.Id, new DateOnly(2027, 2, 1)));
+
+        var mese = await casa.MeseAsync(2027, 1, $"&fornitoreId={esselunga.Id}");
+
+        Assert.Equal([20m, 45.30m], mese.Movimenti.Select(m => m.Importo));
+        Assert.All(mese.Movimenti, m => Assert.Equal(esselunga.Id, m.FornitoreId));
+        Assert.Equal((0m, 65.30m, -65.30m), (mese.TotaleEntrate, mese.TotaleUscite, mese.Saldo));
+    }
 }

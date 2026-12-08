@@ -295,7 +295,7 @@ public sealed class MovimentiRipartitiTests(DatabaseFixture database) : Ripartiz
     public async Task Bolletta_pagata()
     {
         var s = await ScenarioAsync();
-        var gas = await s.Anna.CreaUtenzaAsync(new UtenzaRichiesta("Gas casa", TipoUtenza.Gas, "GasX", "PDR123"));
+        var gas = await s.Anna.CreaUtenzaAsync(new UtenzaRichiesta("Gas casa", TipoUtenza.Gas, CodiceFornitura: "PDR123"));
         var bolletta = await s.Anna.CreaBollettaAsync(new BollettaRichiesta(
             gas.Id, new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 31), 90.01m, new DateOnly(2027, 1, 20)));
 

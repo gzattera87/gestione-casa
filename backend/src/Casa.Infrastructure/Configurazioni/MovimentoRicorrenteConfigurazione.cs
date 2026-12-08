@@ -33,10 +33,18 @@ internal sealed class MovimentoRicorrenteConfigurazione : IEntityTypeConfigurati
             t.HasCheckConstraint(
                 "CK_MovimentoRicorrente_Coerenza",
                 """
-                ("Tipo" IN (1, 2) AND "CategoriaId" IS NOT NULL AND "ModalitaDestinazioneId" IS NULL)
+                ("Tipo" IN (1, 2)
+                    AND ("CategoriaId" IS NOT NULL OR ("Tipo" = 2 AND "UtenzaId" IS NOT NULL))
+                    AND "ModalitaDestinazioneId" IS NULL)
                 OR ("Tipo" = 3 AND "CategoriaId" IS NULL AND "ModalitaDestinazioneId" IS NOT NULL
                     AND "ModalitaDestinazioneId" <> "ModalitaPagamentoId")
                 """);
+            // Un giroconto non ha fornitore.
+            t.HasCheckConstraint("CK_MovimentoRicorrente_Fornitore", "\"Tipo\" <> 3 OR \"FornitoreId\" IS NULL");
+            // Collegata a un'utenza: solo uscite, senza categoria né fornitore (li dà l'utenza).
+            t.HasCheckConstraint(
+                "CK_MovimentoRicorrente_Utenza",
+                "\"UtenzaId\" IS NULL OR (\"Tipo\" = 2 AND \"CategoriaId\" IS NULL AND \"FornitoreId\" IS NULL)");
             t.HasCheckConstraint("CK_MovimentoRicorrente_Frequenza", "\"Frequenza\" IN (1, 2, 3)");
             t.HasCheckConstraint(
                 "CK_MovimentoRicorrente_Intervallo",
@@ -74,6 +82,19 @@ internal sealed class MovimentoRicorrenteConfigurazione : IEntityTypeConfigurati
             .HasPrincipalKey(p => new { p.AbitazioneId, p.Id })
             .OnDelete(DeleteBehavior.NoAction);
 
+        builder.HasOne(r => r.Fornitore)
+            .WithMany()
+            .HasForeignKey(r => new { r.AbitazioneId, r.FornitoreId })
+            .HasPrincipalKey(f => new { f.AbitazioneId, f.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Utenza collegata della stessa abitazione; un'utenza collegata non si cancella (NO ACTION).
+        builder.HasOne(r => r.Utenza)
+            .WithMany()
+            .HasForeignKey(r => new { r.AbitazioneId, r.UtenzaId })
+            .HasPrincipalKey(u => new { u.AbitazioneId, u.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
         builder.HasOne(r => r.CreatoDa)
             .WithMany()
             .HasForeignKey(r => r.CreatoDaUtenteId)
@@ -82,7 +103,7 @@ internal sealed class MovimentoRicorrenteConfigurazione : IEntityTypeConfigurati
         // Ricorrenze dovute di un'abitazione (generazione).
         builder.HasIndex(r => new { r.AbitazioneId, r.Attiva, r.ProssimaData });
 
-        // Destinazione della FK composita (AbitazioneId, MovimentoRicorrenteId) di Movimento.
+        // Destinazione della FK composita (AbitazioneId, MovimentoRicorrenteId) di Movimento e Bolletta.
         builder.HasAlternateKey(r => new { r.AbitazioneId, r.Id });
     }
 }
