@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
-import type { Categoria, ModalitaPagamento } from '../core/modelli';
+import type { Categoria, Fornitore, ModalitaPagamento } from '../core/modelli';
 
 import { CategoriaModaleComponent } from './categoria-modale.component';
 import { CategorieService } from './categorie.service';
@@ -18,6 +18,8 @@ const UTENZE: Categoria = {
   attiva: true,
   modalitaPagamentoId: null,
   modalitaPagamentoNome: null,
+  fornitoreId: null,
+  fornitoreNome: null,
   soglie: [],
 };
 
@@ -36,13 +38,25 @@ describe('CategoriaModaleComponent', () => {
     });
   });
 
-  function crea(input: { categoria?: Categoria; tipo?: 'Entrata' | 'Uscita'; modalita?: ModalitaPagamento[] } = {}) {
+  function creaFixture(
+    input: {
+      categoria?: Categoria;
+      tipo?: 'Entrata' | 'Uscita';
+      modalita?: ModalitaPagamento[];
+      fornitori?: Fornitore[];
+    } = {},
+  ) {
     const fixture = TestBed.createComponent(CategoriaModaleComponent);
     if (input.categoria) fixture.componentRef.setInput('categoria', input.categoria);
     if (input.tipo) fixture.componentRef.setInput('tipo', input.tipo);
     if (input.modalita) fixture.componentRef.setInput('modalita', input.modalita);
+    if (input.fornitori) fixture.componentRef.setInput('fornitori', input.fornitori);
     fixture.detectChanges();
-    return fixture.componentInstance;
+    return fixture;
+  }
+
+  function crea(input: Parameters<typeof creaFixture>[0] = {}) {
+    return creaFixture(input).componentInstance;
   }
 
   it('non salva senza nome', async () => {
@@ -143,6 +157,61 @@ describe('CategoriaModaleComponent', () => {
       componente.form.controls.modalitaPagamentoId.setValue(null);
       await componente.salva();
       expect(servizio.modifica).toHaveBeenLastCalledWith(6, expect.objectContaining({ modalitaPagamentoId: null }));
+    });
+  });
+
+  describe('fornitore abituale', () => {
+    const fornitore = (id: number, nome: string, attiva = true): Fornitore => ({ id, nome, note: null, attiva });
+    const FORNITORI = [fornitore(1, 'Esselunga', false), fornitore(2, 'Lidl'), fornitore(3, 'Vecchio negozio', false)];
+    const SPESA: Categoria = {
+      ...UTENZE,
+      id: 6,
+      nome: 'Spesa alimentare',
+      diSistema: false,
+      fornitoreId: 1,
+      fornitoreNome: 'Esselunga',
+    };
+
+    it('Modulo della categoria: sotto la modalità abituale c\'è "Fornitore abituale" con gli attivi e "Nessuno"', () => {
+      const fixture = creaFixture({ fornitori: FORNITORI });
+      const el = fixture.nativeElement as HTMLElement;
+
+      const selettori = Array.from(el.querySelectorAll('ion-select'));
+      const modalita = selettori.findIndex((s) => s.classList.contains('modalita-abituale'));
+      expect(selettori[modalita + 1].classList).toContain('fornitore-abituale');
+      expect(selettori[modalita + 1].getAttribute('label')).toBe('Fornitore abituale');
+      const opzioni = Array.from(el.querySelectorAll('ion-select.fornitore-abituale ion-select-option')).map((o) =>
+        o.textContent?.trim(),
+      );
+      expect(opzioni).toEqual(['Nessuno', 'Lidl']);
+      expect(fixture.componentInstance.form.controls.fornitoreId.value).toBeNull();
+    });
+
+    it('in modifica propone anche il fornitore già associato, se disattivato', () => {
+      const componente = crea({ categoria: SPESA, fornitori: FORNITORI });
+
+      expect(componente.fornitoriProposti().map((f) => f.nome)).toEqual(['Esselunga', 'Lidl']);
+      expect(componente.form.controls.fornitoreId.value).toBe(1);
+    });
+
+    it('salva il fornitore scelto, o null per "Nessuno"', async () => {
+      servizio.modifica.mockResolvedValue({ id: 6 });
+      servizio.crea.mockResolvedValue({ id: 9 });
+      const componente = crea({ categoria: SPESA, fornitori: FORNITORI });
+
+      componente.form.controls.fornitoreId.setValue(2);
+      await componente.salva();
+      expect(servizio.modifica).toHaveBeenLastCalledWith(6, expect.objectContaining({ fornitoreId: 2 }));
+
+      componente.form.controls.fornitoreId.setValue(null);
+      await componente.salva();
+      expect(servizio.modifica).toHaveBeenLastCalledWith(6, expect.objectContaining({ fornitoreId: null }));
+
+      const nuova = crea({ fornitori: FORNITORI });
+      nuova.form.controls.nome.setValue('Animali');
+      nuova.form.controls.fornitoreId.setValue(2);
+      await nuova.salva();
+      expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ nome: 'Animali', fornitoreId: 2 }));
     });
   });
 

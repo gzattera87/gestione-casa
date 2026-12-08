@@ -41,11 +41,53 @@
           class="importo"
         ></ion-input>
       </ion-item>
-      @if (!giroconto()) {
+      @if (tipo() === 'Uscita') {
+        <ion-item>
+          <ion-select
+            formControlName="utenzaId"
+            class="utenza"
+            label="Collega a utenza"
+            interface="action-sheet"
+            placeholder="Nessuna"
+          >
+            <ion-select-option [value]="null">Nessuna</ion-select-option>
+            @for (u of utenzeProposte(); track u.id) {
+              <ion-select-option [value]="u.id">{{ u.nome }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
+      @if (collegata()) {
+        <ion-item lines="none" class="nota-bollette">
+          <ion-note>
+            @if (utenzaCollegata()?.pagamentoAutomatico) {
+              Ogni occorrenza registra una bolletta di {{ utenzaCollegata()?.nome }} già pagata (addebito automatico),
+              con il movimento nella categoria "Utenze".
+            } @else {
+              Ogni occorrenza registra una bolletta di {{ utenzaCollegata()?.nome ?? "quest'utenza" }} da pagare: il
+              movimento si registra quando la segni come pagata.
+            }
+          </ion-note>
+        </ion-item>
+      } @else if (!giroconto()) {
         <ion-item>
           <ion-select formControlName="categoriaId" label="Categoria" interface="action-sheet" placeholder="Scegli">
             @for (c of categorieProposte(); track c.id) {
               <ion-select-option [value]="c.id">{{ c.nome }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-select
+            formControlName="fornitoreId"
+            class="fornitore"
+            label="Fornitore"
+            interface="action-sheet"
+            placeholder="Nessuno"
+          >
+            <ion-select-option [value]="null">Nessuno</ion-select-option>
+            @for (f of fornitoriProposti(); track f.id) {
+              <ion-select-option [value]="f.id">{{ f.nome }}</ion-select-option>
             }
           </ion-select>
         </ion-item>

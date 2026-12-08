@@ -20,6 +20,8 @@ internal sealed class BollettaConfigurazione : IEntityTypeConfiguration<Bolletta
         builder.Property(b => b.Note).HasMaxLength(Bolletta.LunghezzaNote);
         builder.Ignore(b => b.ACredito);
         builder.Ignore(b => b.CostoUnitario);
+        builder.Ignore(b => b.TipoMovimentoPagamento);
+        builder.Property(b => b.DataOccorrenza).HasColumnType("date");
 
         builder.ToTable(t =>
         {
@@ -29,7 +31,22 @@ internal sealed class BollettaConfigurazione : IEntityTypeConfiguration<Bolletta
             t.HasCheckConstraint("CK_Bolletta_Importo", "\"Importo\" <> 0");
             // Pagata ⇔ ha data di pagamento e movimento collegato.
             t.HasCheckConstraint("CK_Bolletta_Pagamento", "(\"DataPagamento\" IS NULL) = (\"MovimentoId\" IS NULL)");
+            t.HasCheckConstraint(
+                "CK_Bolletta_Ricorrenza",
+                "(\"MovimentoRicorrenteId\" IS NULL) = (\"DataOccorrenza\" IS NULL)");
         });
+
+        // Ricorrenza che l'ha generata: stessa abitazione; una ricorrenza con bollette non si cancella.
+        builder.HasOne(b => b.MovimentoRicorrente)
+            .WithMany()
+            .HasForeignKey(b => new { b.AbitazioneId, b.MovimentoRicorrenteId })
+            .HasPrincipalKey(r => new { r.AbitazioneId, r.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Idempotenza della generazione, come per Movimento: ogni occorrenza al più una bolletta.
+        builder.HasIndex(b => new { b.MovimentoRicorrenteId, b.DataOccorrenza })
+            .IsUnique()
+            .HasFilter("\"MovimentoRicorrenteId\" IS NOT NULL");
 
         builder.HasOne<Abitazione>()
             .WithMany()

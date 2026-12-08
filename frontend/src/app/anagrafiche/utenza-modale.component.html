@@ -42,13 +42,18 @@
 
     <ion-list [inset]="true">
       <ion-item>
-        <ion-input
-          formControlName="fornitore"
+        <ion-select
+          formControlName="fornitoreId"
           label="Fornitore"
-          labelPlacement="stacked"
-          placeholder="Facoltativo"
-          [maxlength]="80"
-        ></ion-input>
+          interface="popover"
+          placeholder="Nessuno"
+          class="fornitore"
+        >
+          <ion-select-option [value]="null">Nessuno</ion-select-option>
+          @for (f of fornitoriProposti(); track f.id) {
+            <ion-select-option [value]="f.id">{{ f.nome }}</ion-select-option>
+          }
+        </ion-select>
       </ion-item>
       <ion-item>
         <ion-input
@@ -72,6 +77,14 @@
           }
         </ion-select>
       </ion-item>
+      <ion-item>
+        <ion-toggle formControlName="pagamentoAutomatico" class="pagamento-automatico">
+          <ion-label>
+            Pagamento automatico
+            <p>Addebito diretto (RID/SDD) sul conto</p>
+          </ion-label>
+        </ion-toggle>
+      </ion-item>
       @if (utenza()) {
         <ion-item>
           <ion-toggle formControlName="attiva">Attiva</ion-toggle>
@@ -79,7 +92,11 @@
       }
     </ion-list>
 
-    <ion-note class="nota">La modalità abituale viene proposta quando segni come pagata una bolletta.</ion-note>
+    <ion-note class="nota">
+      La modalità abituale viene proposta quando segni come pagata una bolletta. Con il pagamento automatico, le
+      bollette registrate da un movimento ricorrente collegato all'utenza risultano già pagate. Il fornitore si sceglie
+      tra quelli in Impostazioni → Fornitori.
+    </ion-note>
     @if (errore(); as messaggio) {
       <ion-note color="danger" class="nota" role="alert">{{ messaggio }}</ion-note>
     }

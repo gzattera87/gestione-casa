@@ -19,6 +19,7 @@ public class CasaDbContext(
     public DbSet<Categoria> Categorie => Set<Categoria>();
     public DbSet<SogliaSpesa> SoglieSpesa => Set<SogliaSpesa>();
     public DbSet<ModalitaPagamento> ModalitaPagamento => Set<ModalitaPagamento>();
+    public DbSet<Fornitore> Fornitori => Set<Fornitore>();
     public DbSet<Movimento> Movimenti => Set<Movimento>();
     public DbSet<MovimentoRicorrente> MovimentiRicorrenti => Set<MovimentoRicorrente>();
     public DbSet<Utenza> Utenze => Set<Utenza>();

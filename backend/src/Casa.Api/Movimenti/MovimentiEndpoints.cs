@@ -32,7 +32,9 @@ public sealed record MovimentoDto(
     string? RicorrenzaNome = null,
     int? PagatoDaUtenteId = null,
     string? PagatoDaNome = null,
-    DivisioneSpesa? Divisione = null)
+    DivisioneSpesa? Divisione = null,
+    int? FornitoreId = null,
+    string? FornitoreNome = null)
 {
     /// <summary>Quote dei membri se l'uscita è ripartita, in ordine di <c>UtenteId</c>.</summary>
     public List<QuotaMovimentoDto> Quote { get; init; } = [];
@@ -70,7 +72,8 @@ public sealed record MovimentoRichiesta(
     PagatoDaRichiesta? PagatoDa = null,
     DivisioneSpesa? Divisione = null,
     List<QuotaRichiesta>? Quote = null,
-    Guid? ChiaveClient = null) : IDatiMovimento
+    Guid? ChiaveClient = null,
+    int? FornitoreId = null) : IDatiMovimento
 {
     public DatiRipartizione Ripartizione() => new(PagatoDa, Divisione, Quote);
 }
@@ -116,6 +119,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         int? categoriaId,
         int? modalitaId,
         int? creatoDa,
+        int? fornitoreId,
         string? testo,
         CancellationToken ct)
     {
@@ -142,6 +146,10 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         if (modalitaId is not null)
         {
             query = query.Where(x => x.ModalitaPagamentoId == modalitaId || x.ModalitaDestinazioneId == modalitaId);
+        }
+        if (fornitoreId is not null)
+        {
+            query = query.Where(x => x.FornitoreId == fornitoreId);
         }
         if (creatoDa is not null)
         {
@@ -299,7 +307,8 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             richiesta,
             esistente is null
                 ? AnagraficheAssociate.Nessuna
-                : new AnagraficheAssociate(esistente.CategoriaId, esistente.ModalitaPagamentoId, esistente.ModalitaDestinazioneId),
+                : new AnagraficheAssociate(
+                    esistente.CategoriaId, esistente.ModalitaPagamentoId, esistente.ModalitaDestinazioneId, esistente.FornitoreId),
             ct);
 
     /// <summary>Il collegamento a una ricorrenza (se generato) non cambia: si modificano solo i dati.</summary>
@@ -311,6 +320,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         movimento.CategoriaId = richiesta.CategoriaId;
         movimento.ModalitaPagamentoId = richiesta.ModalitaPagamentoId;
         movimento.ModalitaDestinazioneId = richiesta.ModalitaDestinazioneId;
+        movimento.FornitoreId = richiesta.FornitoreId;
         movimento.Descrizione = VerificheMovimento.PulisciDescrizione(richiesta.Descrizione);
     }
 
@@ -349,7 +359,9 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             x.MovimentoRicorrente == null ? null : x.MovimentoRicorrente.Nome,
             x.PagatoDaUtenteId,
             x.PagatoDa == null ? null : x.PagatoDa.NomeVisualizzato ?? x.PagatoDa.Email,
-            x.Divisione)
+            x.Divisione,
+            x.FornitoreId,
+            x.Fornitore == null ? null : x.Fornitore.Nome)
         {
             Quote = x.Quote
                 .OrderBy(q => q.UtenteId)

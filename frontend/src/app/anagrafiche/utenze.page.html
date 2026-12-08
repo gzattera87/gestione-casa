@@ -16,16 +16,19 @@
   <ion-list [inset]="true">
     @for (u of elenco; track u.id) {
     <ion-item-sliding #sliding>
-      <ion-item [button]="true" [detail]="false" [class.inattiva]="!u.attiva" (click)="apri(u)">
+      <ion-item class="utenza" [button]="true" [detail]="false" [class.inattiva]="!u.attiva" (click)="apri(u)">
         <span class="bollino" slot="start" [style.background]="colori[u.tipo]">
           <ion-icon aria-hidden="true" [name]="icone[u.tipo]"></ion-icon>
         </span>
         <ion-label>
           <h2>{{ u.nome }}</h2>
-          <p>
-            {{ etichette[u.tipo] }} @if (u.fornitore) { · {{ u.fornitore }} } @if (u.codiceFornitura) { · {{
+          <p class="dettaglio">
+            {{ etichette[u.tipo] }} @if (u.fornitoreNome) { · {{ u.fornitoreNome }} } @if (u.codiceFornitura) { · {{
             u.codiceFornitura }} } @if (!u.attiva) { · Disattivata }
           </p>
+          @if (u.pagamentoAutomatico) {
+          <p class="addebito-automatico"><ion-text color="success">Addebito automatico</ion-text></p>
+          }
         </ion-label>
         @if (u.modalitaPagamentoNome) {
         <ion-note slot="end">{{ u.modalitaPagamentoNome }}</ion-note>

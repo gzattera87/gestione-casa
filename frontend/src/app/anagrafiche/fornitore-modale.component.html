@@ -1,0 +1,49 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ fornitore() ? 'Modifica fornitore' : 'Nuovo fornitore' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="nome"
+          label="Nome"
+          labelPlacement="stacked"
+          placeholder="Es. Esselunga"
+          [maxlength]="lunghezzaNome"
+          [counter]="true"
+          errorText="Il nome è obbligatorio (massimo {{ lunghezzaNome }} caratteri)."
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-textarea
+          formControlName="note"
+          label="Note"
+          labelPlacement="stacked"
+          placeholder="Facoltative"
+          [autoGrow]="true"
+          [maxlength]="lunghezzaNote"
+          [counter]="true"
+        ></ion-textarea>
+      </ion-item>
+      @if (fornitore()) {
+        <ion-item>
+          <ion-toggle formControlName="attiva">Attivo</ion-toggle>
+        </ion-item>
+      }
+    </ion-list>
+
+    @if (errore(); as messaggio) {
+      <ion-note color="danger" class="nota" role="alert">{{ messaggio }}</ion-note>
+    }
+  </form>
+</ion-content>

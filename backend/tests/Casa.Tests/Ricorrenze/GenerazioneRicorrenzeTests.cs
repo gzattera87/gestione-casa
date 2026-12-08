@@ -181,15 +181,4 @@ public sealed class GenerazioneRicorrenzeTests(DatabaseFixture database) : Ricor
     }
 
     /// <summary>Un secondo membro ("Anna") entra nell'abitazione di <paramref name="casa"/> con un invito.</summary>
-    private async Task<HttpClient> MembroAsync(Movimenti.CasaDiProva casa)
-    {
-        var anna = Factory.ClientPer(TokenDiProva.NuovoUid(), nome: "Anna");
-        await ClientAnagrafiche.CreaAsync(anna);
-        var invito = await casa.Client.PostAsync(
-            $"/api/v1/abitazioni/{casa.Client.AbitazioneId}/inviti", new InvitoRichiesta(RuoloAbitazione.Membro));
-        invito.EnsureSuccessStatusCode();
-        var link = (await invito.Content.ReadFromJsonAsync<InvitoDto>(ClientAnagrafiche.Json))!.Link;
-        (await anna.PostAsync($"/api/v1/inviti/{link[(link.LastIndexOf('/') + 1)..]}/accetta", null)).EnsureSuccessStatusCode();
-        return anna;
-    }
 }

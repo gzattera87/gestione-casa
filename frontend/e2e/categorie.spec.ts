@@ -101,6 +101,8 @@ async function prepara(page: Page): Promise<{ metodo: string; percorso: string; 
         return route.fulfill({ json: CATEGORIE });
       case '/api/v1/abitazioni/1/modalita-pagamento':
         return route.fulfill({ json: MODALITA });
+      case '/api/v1/abitazioni/1/fornitori':
+        return route.fulfill({ json: [] });
       default:
         return route.fulfill({ status: 404, json: { title: 'Non trovato' } });
     }

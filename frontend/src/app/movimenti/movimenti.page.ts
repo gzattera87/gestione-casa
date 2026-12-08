@@ -46,14 +46,16 @@ import {
 } from 'ionicons/icons';
 
 import { CategorieService } from '../anagrafiche/categorie.service';
+import { FornitoriService } from '../anagrafiche/fornitori.service';
+import { GenerazioneRicorrenzeService } from '../anagrafiche/generazione-ricorrenze.service';
 import { registraIconeAnagrafiche } from '../anagrafiche/icone';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
-import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { ServeConnessione, messaggioErrore } from '../core/errori';
 import type {
   Categoria,
   FiltriMovimenti,
+  Fornitore,
   ImpostazioniRipartizione,
   ModalitaPagamento,
   MovimentiMese,
@@ -61,7 +63,7 @@ import type {
 } from '../core/modelli';
 import { DatiNonDisponibiliOffline } from '../core/offline/cache-dati.service';
 import { CodaMovimentiService, type OperazioneInCoda } from '../core/offline/coda-movimenti.service';
-import { ConnettivitaService, erroreDiRete } from '../core/offline/connettivita.service';
+import { ConnettivitaService } from '../core/offline/connettivita.service';
 import { StatoSincronizzazioneService } from '../core/offline/stato-sincronizzazione.service';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
@@ -126,7 +128,8 @@ export class MovimentiPage implements ViewWillEnter {
   private readonly servizio = inject(MovimentiService);
   private readonly categorieService = inject(CategorieService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
-  private readonly ricorrenzeService = inject(RicorrenzeService);
+  private readonly fornitoriService = inject(FornitoriService);
+  private readonly generazione = inject(GenerazioneRicorrenzeService);
   private readonly ripartizioneService = inject(RipartizioneService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
@@ -161,6 +164,8 @@ export class MovimentiPage implements ViewWillEnter {
   readonly dati = signal<MovimentiMese | null>(null);
   readonly categorie = signal<Categoria[]>([]);
   readonly modalita = signal<ModalitaPagamento[]>([]);
+  /** Anche i disattivati: il modale mostra quello già indicato nel movimento. */
+  readonly fornitori = signal<Fornitore[]>([]);
   /** Il modale si apre con le anagrafiche già lette (server o dispositivo). */
   private primaLetturaAnagrafiche: Promise<void> = Promise.resolve();
   /** Impostazioni della ripartizione: il modale mostra "Pagato da" e "Dividi" solo se attiva. */
@@ -298,6 +303,11 @@ export class MovimentiPage implements ViewWillEnter {
     return this.categoriePerId().get(m.categoriaId ?? -1)?.icona ?? 'pricetag';
   }
 
+  /** "Spesa alimentare · Esselunga": categoria e, se indicato, fornitore. Vuoto per un giroconto. */
+  categoriaEFornitore(categoria: string | null, fornitore: string | null | undefined): string {
+    return [categoria, fornitore].filter((v) => !!v).join(' · ');
+  }
+
   /** "Pagato da Mario · diviso in 2" per le uscite che entrano nei conti tra i membri. */
   ripartita(m: Movimento): string | null {
     if (!m.divisione || !m.pagatoDaNome) {
@@ -337,6 +347,7 @@ export class MovimentiPage implements ViewWillEnter {
         movimento: movimento ?? null,
         categorie: this.categorie(),
         modalita: this.modalita(),
+        fornitori: this.fornitori(),
         ripartizione: this.ripartizione(),
       },
     });
@@ -355,6 +366,7 @@ export class MovimentiPage implements ViewWillEnter {
         filtri: this.filtri(),
         categorie: this.categorie(),
         modalita: this.modalita(),
+        fornitori: this.fornitori(),
         autori: this.autori(),
       },
       breakpoints: [0, 0.6, 1],
@@ -379,6 +391,7 @@ export class MovimentiPage implements ViewWillEnter {
         inCoda: operazione,
         categorie: this.categorie(),
         modalita: this.modalita(),
+        fornitori: this.fornitori(),
         ripartizione: this.ripartizione(),
       },
     });
@@ -485,6 +498,11 @@ export class MovimentiPage implements ViewWillEnter {
       await this.mostraErrore(errore);
     }
     try {
+      this.fornitori.set(await this.fornitoriService.elenco({ includiInattive: true }));
+    } catch {
+      // Senza fornitori (es. offline mai scaricati) il campo propone solo "Nessuno".
+    }
+    try {
       this.ripartizione.set(await this.ripartizioneService.impostazioni());
     } catch {
       // Senza impostazioni il modale funziona come con la ripartizione disattivata.
@@ -492,45 +510,9 @@ export class MovimentiPage implements ViewWillEnter {
     }
   }
 
-  /**
-   * Registra i movimenti ricorrenti dovuti (una volta per abitazione nella sessione): se ne ha
-   * registrati ricarica il mese e lo segnala; gli avvisi (anagrafiche disattivate) in un toast warning.
-   */
-  private async generaRicorrenze(abitazioneId: number): Promise<void> {
-    if (!navigator.onLine) {
-      return; // Si genera alla prima apertura online.
-    }
-    try {
-      const esito = await this.ricorrenzeService.eseguiUnaVolta(abitazioneId);
-      if (!esito || esito.movimentiCreati === 0 || this.abitazioneCorrente.abitazioneId() !== abitazioneId) {
-        return;
-      }
-      await this.ricarica();
-      const n = esito.movimentiCreati;
-      const conferma = await this.toast.create({
-        message: n === 1 ? 'Registrato 1 movimento ricorrente' : `Registrati ${n} movimenti ricorrenti`,
-        duration: 3000,
-        color: 'success',
-      });
-      await conferma.present();
-
-      const avvisi = esito.ricorrenze.flatMap((r) => r.avvisi);
-      if (avvisi.length > 0) {
-        const avviso = await this.toast.create({
-          message: avvisi.join('\n'),
-          duration: 6000,
-          color: 'warning',
-          buttons: [
-            { text: 'Ricorrenze', handler: () => void this.router.navigateByUrl('/tabs/impostazioni/ricorrenze') },
-          ],
-        });
-        await avviso.present();
-      }
-    } catch (errore) {
-      if (!erroreDiRete(errore)) {
-        await this.mostraErrore(errore);
-      }
-    }
+  /** Movimenti e bollette ricorrenti dovuti, una volta per abitazione nella sessione. */
+  private generaRicorrenze(abitazioneId: number): Promise<void> {
+    return this.generazione.generaSeNecessario(abitazioneId, () => this.ricarica());
   }
 
   private async mostraErrore(errore: unknown): Promise<void> {

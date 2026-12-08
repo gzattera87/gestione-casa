@@ -20,6 +20,8 @@ public sealed record CategoriaDto(
     bool Attiva,
     int? ModalitaPagamentoId,
     string? ModalitaPagamentoNome,
+    int? FornitoreId,
+    string? FornitoreNome,
     List<SogliaSpesaDto> Soglie);
 
 public sealed record SogliaSpesaDto(int Id, PeriodoSoglia Periodo, decimal Importo, short PercentualeAvviso);
@@ -29,7 +31,7 @@ public sealed record SogliaSpesaRichiesta(PeriodoSoglia Periodo, decimal Importo
 
 /// <summary>
 /// Body di creazione e modifica. <c>Ordine</c> nullo in creazione = in fondo; <c>Attiva</c> si usa solo in modifica.
-/// <c>ModalitaPagamentoId</c> nullo = nessuna modalità abituale. <c>Soglie</c> sostituisce l'elenco delle soglie:
+/// <c>ModalitaPagamentoId</c> e <c>FornitoreId</c> nulli = nessuna modalità o fornitore abituale. <c>Soglie</c> sostituisce l'elenco delle soglie:
 /// nullo in creazione = nessuna, in modifica = invariate; vuoto = nessuna soglia.
 /// </summary>
 public sealed record CategoriaRichiesta(
@@ -40,7 +42,8 @@ public sealed record CategoriaRichiesta(
     short? Ordine = null,
     bool? Attiva = null,
     int? ModalitaPagamentoId = null,
-    List<SogliaSpesaRichiesta>? Soglie = null);
+    List<SogliaSpesaRichiesta>? Soglie = null,
+    int? FornitoreId = null);
 
 public sealed class SogliaSpesaRichiestaValidator : AbstractValidator<SogliaSpesaRichiesta>
 {
@@ -137,6 +140,10 @@ public sealed class CategorieEndpoints : IModuloAbitazione
         {
             return errore;
         }
+        if (await db.VerificaFornitoreAsync(richiesta.FornitoreId, giaAssociato: null, ct) is { } erroreFornitore)
+        {
+            return erroreFornitore;
+        }
 
         var nome = richiesta.Nome.Trim();
         if (await NomeEsistenteAsync(db, nome, richiesta.Tipo, escludiId: null, ct))
@@ -153,6 +160,7 @@ public sealed class CategorieEndpoints : IModuloAbitazione
             Colore = richiesta.Colore?.ToUpperInvariant(),
             Ordine = ordine,
             ModalitaPagamentoId = richiesta.ModalitaPagamentoId,
+            FornitoreId = richiesta.FornitoreId,
         };
         if (SostituisciSoglie(categoria, richiesta.Soglie ?? []) is { } sogliaEstranea)
         {
@@ -205,6 +213,10 @@ public sealed class CategorieEndpoints : IModuloAbitazione
         {
             return errore;
         }
+        if (await db.VerificaFornitoreAsync(richiesta.FornitoreId, categoria.FornitoreId, ct) is { } erroreFornitore)
+        {
+            return erroreFornitore;
+        }
 
         var nome = richiesta.Nome.Trim();
         if (await NomeEsistenteAsync(db, nome, richiesta.Tipo, escludiId: id, ct))
@@ -224,6 +236,7 @@ public sealed class CategorieEndpoints : IModuloAbitazione
         categoria.Ordine = richiesta.Ordine ?? categoria.Ordine;
         categoria.Attiva = richiesta.Attiva ?? categoria.Attiva;
         categoria.ModalitaPagamentoId = richiesta.ModalitaPagamentoId;
+        categoria.FornitoreId = richiesta.FornitoreId;
 
         if (!await SalvaAsync(db, ct))
         {
@@ -357,6 +370,8 @@ public sealed class CategorieEndpoints : IModuloAbitazione
             c.Attiva,
             c.ModalitaPagamentoId,
             c.ModalitaPagamento == null ? null : c.ModalitaPagamento.Nome,
+            c.FornitoreId,
+            c.Fornitore == null ? null : c.Fornitore.Nome,
             c.Soglie
                 .OrderBy(s => s.Id)
                 .Select(s => new SogliaSpesaDto(s.Id, s.Periodo, s.Importo, s.PercentualeAvviso))

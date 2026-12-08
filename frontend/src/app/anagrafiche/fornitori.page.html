@@ -1,0 +1,92 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/impostazioni" text="Impostazioni"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Fornitori</ion-title>
+  </ion-toolbar>
+  <ion-toolbar>
+    <ion-searchbar
+      placeholder="Cerca per nome"
+      [debounce]="200"
+      (ionInput)="cerca($event.detail.value)"
+    ></ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <ion-list [inset]="true">
+    <ion-item lines="none">
+      <ion-toggle
+        class="mostra-disattivati"
+        [checked]="mostraDisattivati()"
+        (ionChange)="mostraDisattivati.set($event.detail.checked)"
+        >Mostra anche i disattivati</ion-toggle
+      >
+    </ion-item>
+  </ion-list>
+
+  @if (visibili(); as elenco) { @if (elenco.length === 0) {
+  <ion-text color="medium" class="vuoto">
+    @if (fornitori()?.length) {
+    <p>Nessun fornitore corrisponde alla ricerca.</p>
+    } @else {
+    <p>Nessun fornitore. Aggiungine uno con il pulsante +.</p>
+    }
+  </ion-text>
+  } @else {
+  <ion-list [inset]="true">
+    @for (f of elenco; track f.id) {
+    <ion-item-sliding #sliding [disabled]="!online()">
+      <ion-item
+        class="fornitore"
+        [button]="online()"
+        [detail]="false"
+        [class.inattiva]="!f.attiva"
+        (click)="online() && apri(f)"
+      >
+        <span class="bollino" slot="start" style="background: var(--ion-color-primary)">
+          <ion-icon aria-hidden="true" name="storefront"></ion-icon>
+        </span>
+        <ion-label>
+          <h2>{{ f.nome }}</h2>
+          @if (f.note || !f.attiva) {
+          <p>{{ f.note }}@if (f.note && !f.attiva) { · }@if (!f.attiva) {Disattivato}</p>
+          }
+        </ion-label>
+      </ion-item>
+      <ion-item-options side="end">
+        @if (f.attiva) {
+        <ion-item-option color="danger" (click)="elimina(f, sliding)">
+          <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+        </ion-item-option>
+        } @else {
+        <ion-item-option color="success" (click)="riattiva(f, sliding)">
+          <ion-icon slot="start" name="refresh" aria-hidden="true"></ion-icon>
+          Riattiva
+        </ion-item-option>
+        }
+      </ion-item-options>
+    </ion-item-sliding>
+    }
+  </ion-list>
+  }
+  <ion-note class="suggerimento">
+    @if (online()) { Scorri a sinistra per eliminare un fornitore: se è già indicato in movimenti, ricorrenze, categorie
+    o utenze viene disattivato e non è più proposto. Un fornitore disattivato si riattiva allo stesso modo. } @else {
+    Senza connessione vedi l'ultimo elenco scaricato: per creare o modificare fornitori serve la connessione. }
+  </ion-note>
+  } @else {
+  <ion-list [inset]="true">
+    @for (i of [1, 2, 3]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button [disabled]="!online()" (click)="apri()" aria-label="Nuovo fornitore">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

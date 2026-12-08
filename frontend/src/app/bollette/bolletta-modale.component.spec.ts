@@ -17,12 +17,14 @@ const utenza = (
   id,
   nome,
   tipo,
-  fornitore: null,
+  fornitoreId: null,
+  fornitoreNome: null,
   codiceFornitura: null,
   unitaMisura,
   modalitaPagamentoId: null,
   modalitaPagamentoNome: null,
   attiva,
+  pagamentoAutomatico: false,
 });
 
 const UTENZE = [
@@ -52,6 +54,30 @@ describe('BollettaModaleComponent', () => {
     fixture.detectChanges();
     return fixture.componentInstance;
   }
+
+  it('Indicazione nell\'elenco: nel dettaglio di una bolletta generata compare "Da ricorrenza: <nome>"', () => {
+    const fixture = TestBed.createComponent(BollettaModaleComponent);
+    fixture.componentRef.setInput('utenze', UTENZE);
+    fixture.componentRef.setInput('bolletta', {
+      id: 9,
+      utenzaId: UTENZE[1].id,
+      numeroDocumento: null,
+      dataEmissione: null,
+      periodoDal: '2027-02-01',
+      periodoAl: '2027-02-28',
+      consumo: null,
+      importo: 29.9,
+      dataScadenza: '2027-02-01',
+      dataPagamento: null,
+      note: null,
+      movimentoRicorrenteId: 4,
+      movimentoRicorrenteNome: 'Internet',
+    } as never);
+    fixture.detectChanges();
+
+    const nota = fixture.nativeElement.querySelector('.da-ricorrenza') as HTMLElement | null;
+    expect(nota?.textContent).toContain('Da ricorrenza: Internet');
+  });
 
   it('propone solo le utenze attive', () => {
     expect(

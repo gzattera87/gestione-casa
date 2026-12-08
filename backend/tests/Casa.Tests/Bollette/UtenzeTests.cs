@@ -4,6 +4,7 @@ using Casa.Api.Utenze;
 using Casa.Domain;
 using Casa.Tests.Anagrafiche;
 using Casa.Tests.Infrastruttura;
+using Casa.Tests.Movimenti;
 
 namespace Casa.Tests.Bollette;
 
@@ -13,15 +14,18 @@ public sealed class UtenzeTests(DatabaseFixture database) : BolletteTestBase(dat
     public async Task Creazione_utenza_luce_propone_kWh()
     {
         var casa = await NuovaCasaAsync();
+        var energiaX = await casa.Client.CreaFornitoreAsync("EnergiaX");
 
         var risposta = await casa.Client.PostAsync(casa.Utenze(), new UtenzaRichiesta(
-            "Luce casa", TipoUtenza.Luce, " EnergiaX ", "IT001E12345678", ModalitaPagamentoId: casa.Conto));
+            "Luce casa", TipoUtenza.Luce, energiaX.Id, "IT001E12345678", ModalitaPagamentoId: casa.Conto));
 
         Assert.Equal(HttpStatusCode.Created, risposta.StatusCode);
         var utenza = (await risposta.Content.ReadFromJsonAsync<UtenzaDto>(ClientAnagrafiche.Json))!;
         Assert.True(utenza.Id > 0);
         Assert.Equal(UnitaMisura.kWh, utenza.UnitaMisura);
-        Assert.Equal("EnergiaX", utenza.Fornitore);
+        Assert.Equal(energiaX.Id, utenza.FornitoreId);
+        Assert.Equal("EnergiaX", utenza.FornitoreNome);
+        Assert.False(utenza.PagamentoAutomatico);
         Assert.Equal("IT001E12345678", utenza.CodiceFornitura);
         Assert.Equal("Conto corrente", utenza.ModalitaPagamentoNome);
         Assert.True(utenza.Attiva);
@@ -119,5 +123,91 @@ public sealed class UtenzeTests(DatabaseFixture database) : BolletteTestBase(dat
         var risposta = await milano.Client.PostAsync(milano.Utenze(), new UtenzaRichiesta("Luce", TipoUtenza.Luce, ModalitaPagamentoId: mare.Conto));
 
         Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+    }
+
+    // utenze — Fornitore dall'anagrafica e pagamento automatico.
+    private async Task<(CasaDiProva Casa, UtenzaDto Luce, int EnergiaX)> LuceConFornitoreDisattivatoAsync()
+    {
+        var casa = await NuovaCasaAsync();
+        var energiaX = await casa.Client.CreaFornitoreAsync("EnergiaX");
+        var luce = await casa.LuceAsync(fornitoreId: energiaX.Id);
+        // Usato dall'utenza: l'eliminazione lo disattiva.
+        await casa.Client.EliminaFornitoreAsync(energiaX.Id);
+        return (casa, luce, energiaX.Id);
+    }
+
+    [Fact]
+    public async Task Fornitore_disattivato_non_si_indica_su_un_utenza_nuova()
+    {
+        var (casa, _, energiaX) = await LuceConFornitoreDisattivatoAsync();
+
+        var risposta = await casa.Client.PostAsync(casa.Utenze(), new UtenzaRichiesta("Gas casa", TipoUtenza.Gas, energiaX));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        var problema = await risposta.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>();
+        Assert.Contains("fornitoreId", problema!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Fornitore_disattivato_nuovo_su_un_utenza_esistente_risponde_400()
+    {
+        var (casa, _, energiaX) = await LuceConFornitoreDisattivatoAsync();
+        var gas = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Gas casa", TipoUtenza.Gas));
+
+        var risposta = await casa.Client.PutAsync($"{casa.Utenze()}/{gas.Id}", new UtenzaRichiesta("Gas casa", TipoUtenza.Gas, energiaX));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Fornitore_disattivato_gia_indicato_resta_in_modifica()
+    {
+        var (casa, luce, energiaX) = await LuceConFornitoreDisattivatoAsync();
+
+        var risposta = await casa.Client.PutAsync($"{casa.Utenze()}/{luce.Id}",
+            new UtenzaRichiesta("Luce casa", TipoUtenza.Luce, energiaX, "IT001E99999999"));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var dopo = (await risposta.Content.ReadFromJsonAsync<UtenzaDto>(ClientAnagrafiche.Json))!;
+        Assert.Equal(("IT001E99999999", energiaX, "EnergiaX"), (dopo.CodiceFornitura, dopo.FornitoreId, dopo.FornitoreNome));
+    }
+
+    [Fact]
+    public async Task Fornitore_di_un_altra_abitazione_risponde_400_e_non_salva_nulla()
+    {
+        var milano = await NuovaCasaAsync("Anna");
+        var mare = await NuovaCasaAsync("Mario");
+        var energiaMare = await mare.Client.CreaFornitoreAsync("EnergiaX");
+
+        var risposta = await milano.Client.PostAsync(milano.Utenze(), new UtenzaRichiesta("Luce casa", TipoUtenza.Luce, energiaMare.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        var utenze = await milano.Client.Http.GetFromJsonAsync<List<UtenzaDto>>($"{milano.Utenze()}?includiInattive=true", ClientAnagrafiche.Json);
+        Assert.Empty(utenze!);
+    }
+
+    [Fact]
+    public async Task Attivazione_del_pagamento_automatico()
+    {
+        var casa = await NuovaCasaAsync();
+        var fibra = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Fibra casa", TipoUtenza.Internet));
+
+        var risposta = await casa.Client.PutAsync($"{casa.Utenze()}/{fibra.Id}",
+            new UtenzaRichiesta("Fibra casa", TipoUtenza.Internet, PagamentoAutomatico: true));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.True((await risposta.Content.ReadFromJsonAsync<UtenzaDto>(ClientAnagrafiche.Json))!.PagamentoAutomatico);
+        var elenco = await casa.Client.Http.GetFromJsonAsync<List<UtenzaDto>>(casa.Utenze(), ClientAnagrafiche.Json);
+        Assert.True(Assert.Single(elenco!).PagamentoAutomatico);
+    }
+
+    [Fact]
+    public async Task Utenza_senza_indicazione_non_ha_il_pagamento_automatico()
+    {
+        var casa = await NuovaCasaAsync();
+
+        var fibra = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Fibra casa", TipoUtenza.Internet));
+
+        Assert.False(fibra.PagamentoAutomatico);
     }
 }

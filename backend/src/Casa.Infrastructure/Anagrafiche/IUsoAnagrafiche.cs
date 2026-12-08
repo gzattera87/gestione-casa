@@ -11,6 +11,10 @@ public interface IUsoAnagrafiche
     Task<bool> CategoriaUsataAsync(int categoriaId, CancellationToken cancellationToken);
 
     Task<bool> ModalitaPagamentoUsataAsync(int modalitaPagamentoId, CancellationToken cancellationToken);
+
+    Task<bool> FornitoreUsatoAsync(int fornitoreId, CancellationToken cancellationToken);
+
+    Task<bool> UtenzaUsataAsync(int utenzaId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -32,4 +36,16 @@ public sealed class UsoAnagraficheMovimenti(CasaDbContext db) : IUsoAnagrafiche
             cancellationToken)
         || await db.Utenze.AnyAsync(u => u.ModalitaPagamentoId == modalitaPagamentoId, cancellationToken)
         || await db.Categorie.AnyAsync(c => c.ModalitaPagamentoId == modalitaPagamentoId, cancellationToken);
+
+    /// <summary>Indicato da movimenti, movimenti ricorrenti, categorie (abituale) o utenze.</summary>
+    public async Task<bool> FornitoreUsatoAsync(int fornitoreId, CancellationToken cancellationToken) =>
+        await db.Movimenti.AnyAsync(m => m.FornitoreId == fornitoreId, cancellationToken)
+        || await db.MovimentiRicorrenti.AnyAsync(r => r.FornitoreId == fornitoreId, cancellationToken)
+        || await db.Categorie.AnyAsync(c => c.FornitoreId == fornitoreId, cancellationToken)
+        || await db.Utenze.AnyAsync(u => u.FornitoreId == fornitoreId, cancellationToken);
+
+    /// <summary>Con bollette registrate o collegata a movimenti ricorrenti.</summary>
+    public async Task<bool> UtenzaUsataAsync(int utenzaId, CancellationToken cancellationToken) =>
+        await db.Bollette.AnyAsync(b => b.UtenzaId == utenzaId, cancellationToken)
+        || await db.MovimentiRicorrenti.AnyAsync(r => r.UtenzaId == utenzaId, cancellationToken);
 }

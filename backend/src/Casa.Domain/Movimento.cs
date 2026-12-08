@@ -25,6 +25,10 @@ public class Movimento : Entita, IDiAbitazione
     public int? ModalitaDestinazioneId { get; set; }
     public ModalitaPagamento? ModalitaDestinazione { get; set; }
 
+    /// <summary>Dove si è speso o da chi si è incassato (opzionale); mai per i giroconti.</summary>
+    public int? FornitoreId { get; set; }
+    public Fornitore? Fornitore { get; set; }
+
     /// <summary>Membro che ha registrato il movimento; resta anche se lascia l'abitazione.</summary>
     public int CreatoDaUtenteId { get; set; }
     public Utente CreatoDa { get; set; } = null!;

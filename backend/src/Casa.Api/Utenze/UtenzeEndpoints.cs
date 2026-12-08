@@ -3,6 +3,7 @@ using Casa.Api.Anagrafiche;
 using Casa.Api.Comune;
 using Casa.Domain;
 using Casa.Infrastructure;
+using Casa.Infrastructure.Anagrafiche;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -13,12 +14,14 @@ public sealed record UtenzaDto(
     int Id,
     string Nome,
     TipoUtenza Tipo,
-    string? Fornitore,
+    int? FornitoreId,
+    string? FornitoreNome,
     string? CodiceFornitura,
     UnitaMisura UnitaMisura,
     int? ModalitaPagamentoId,
     string? ModalitaPagamentoNome,
-    bool Attiva);
+    bool Attiva,
+    bool PagamentoAutomatico);
 
 /// <summary>
 /// Body di creazione e modifica. <c>UnitaMisura</c> nulla = quella proposta per il tipo
@@ -27,11 +30,12 @@ public sealed record UtenzaDto(
 public sealed record UtenzaRichiesta(
     string Nome,
     TipoUtenza Tipo,
-    string? Fornitore = null,
+    int? FornitoreId = null,
     string? CodiceFornitura = null,
     UnitaMisura? UnitaMisura = null,
     int? ModalitaPagamentoId = null,
-    bool? Attiva = null);
+    bool? Attiva = null,
+    bool PagamentoAutomatico = false);
 
 public sealed class UtenzaRichiestaValidator : AbstractValidator<UtenzaRichiesta>
 {
@@ -41,7 +45,6 @@ public sealed class UtenzaRichiestaValidator : AbstractValidator<UtenzaRichiesta
             .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Il nome è obbligatorio.")
             .MaximumLength(Utenza.LunghezzaNome);
         RuleFor(r => r.Tipo).IsInEnum();
-        RuleFor(r => r.Fornitore).MaximumLength(Utenza.LunghezzaFornitore);
         RuleFor(r => r.CodiceFornitura).MaximumLength(Utenza.LunghezzaCodiceFornitura);
         RuleFor(r => r.UnitaMisura).IsInEnum().When(r => r.UnitaMisura is not null);
     }
@@ -90,6 +93,10 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
         {
             return errore;
         }
+        if (await db.VerificaFornitoreAsync(richiesta.FornitoreId, giaAssociato: null, ct) is { } erroreFornitore)
+        {
+            return erroreFornitore;
+        }
 
         var nome = richiesta.Nome.Trim();
         if (await NomeEsistenteAsync(db, nome, escludiId: null, ct))
@@ -123,6 +130,10 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
         {
             return errore;
         }
+        if (await db.VerificaFornitoreAsync(richiesta.FornitoreId, utenza.FornitoreId, ct) is { } erroreFornitore)
+        {
+            return erroreFornitore;
+        }
 
         var nome = richiesta.Nome.Trim();
         if (await NomeEsistenteAsync(db, nome, escludiId: id, ct))
@@ -142,8 +153,12 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
         return TypedResults.Ok((await CaricaDtoAsync(db, id, ct))!);
     }
 
-    /// <summary>Cancella l'utenza se non ha bollette, altrimenti la disattiva: le bollette restano consultabili.</summary>
-    private static async Task<Results<NoContent, ProblemHttpResult>> Elimina(CasaDbContext db, int id, CancellationToken ct)
+    /// <summary>
+    /// Cancella l'utenza se non ha bollette né ricorrenze collegate, altrimenti la disattiva:
+    /// le bollette restano consultabili.
+    /// </summary>
+    private static async Task<Results<NoContent, ProblemHttpResult>> Elimina(
+        CasaDbContext db, IUsoAnagrafiche uso, int id, CancellationToken ct)
     {
         var utenza = await db.Utenze.SingleOrDefaultAsync(u => u.Id == id, ct);
         if (utenza is null)
@@ -151,7 +166,7 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
             return NonTrovata();
         }
 
-        if (await db.Bollette.AnyAsync(b => b.UtenzaId == id, ct))
+        if (await uso.UtenzaUsataAsync(id, ct))
         {
             utenza.Attiva = false;
         }
@@ -167,7 +182,8 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
     private static void Applica(Utenza utenza, UtenzaRichiesta richiesta)
     {
         utenza.Tipo = richiesta.Tipo;
-        utenza.Fornitore = Pulisci(richiesta.Fornitore);
+        utenza.FornitoreId = richiesta.FornitoreId;
+        utenza.PagamentoAutomatico = richiesta.PagamentoAutomatico;
         utenza.CodiceFornitura = Pulisci(richiesta.CodiceFornitura);
         utenza.UnitaMisura = richiesta.UnitaMisura ?? Utenza.UnitaPredefinita(richiesta.Tipo);
         utenza.ModalitaPagamentoId = richiesta.ModalitaPagamentoId;
@@ -203,12 +219,14 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
             u.Id,
             u.Nome,
             u.Tipo,
-            u.Fornitore,
+            u.FornitoreId,
+            u.Fornitore == null ? null : u.Fornitore.Nome,
             u.CodiceFornitura,
             u.UnitaMisura,
             u.ModalitaPagamentoId,
             u.ModalitaPagamento == null ? null : u.ModalitaPagamento.Nome,
-            u.Attiva);
+            u.Attiva,
+            u.PagamentoAutomatico);
 
     private static ProblemHttpResult NonTrovata() => Problemi.NonTrovato("Utenza non trovata");
 

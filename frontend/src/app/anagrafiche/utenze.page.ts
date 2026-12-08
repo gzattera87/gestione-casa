@@ -26,9 +26,10 @@ import { add, trash } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { ModalitaPagamento, Utenza } from '../core/modelli';
+import type { Fornitore, ModalitaPagamento, Utenza } from '../core/modelli';
 import { serveConnessione } from '../shared/serve-connessione';
 
+import { FornitoriService } from './fornitori.service';
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
 import { UtenzaModaleComponent } from './utenza-modale.component';
 import { COLORE_TIPO_UTENZA, ETICHETTE_TIPO_UTENZA, ICONA_TIPO_UTENZA, registraIconeUtenze } from './utenze';
@@ -63,6 +64,7 @@ import { UtenzeService } from './utenze.service';
 export class UtenzePage {
   private readonly servizio = inject(UtenzeService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
+  private readonly fornitoriService = inject(FornitoriService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
   private readonly toast = inject(ToastController);
@@ -102,9 +104,16 @@ export class UtenzePage {
     if (await serveConnessione(this.toast)) {
       return;
     }
+    // Anche i disattivati: il modale mostra quello già indicato sull'utenza.
+    let fornitori: Fornitore[] = [];
+    try {
+      fornitori = await this.fornitoriService.elenco({ includiInattive: true });
+    } catch (errore) {
+      await this.mostraErrore(errore);
+    }
     const modale = await this.modali.create({
       component: UtenzaModaleComponent,
-      componentProps: { utenza: utenza ?? null, modalita: this.modalita() },
+      componentProps: { utenza: utenza ?? null, modalita: this.modalita(), fornitori },
     });
     await modale.present();
     const { role } = await modale.onWillDismiss();

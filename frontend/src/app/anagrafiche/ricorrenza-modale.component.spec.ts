@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
-import type { Categoria, ModalitaPagamento, Ricorrenza } from '../core/modelli';
+import type { Categoria, Fornitore, ModalitaPagamento, Ricorrenza, Utenza } from '../core/modelli';
 
 import { RicorrenzaModaleComponent } from './ricorrenza-modale.component';
 import { RicorrenzeService } from './ricorrenze.service';
@@ -18,6 +18,8 @@ const categoria = (id: number, nome: string, tipo: 'Entrata' | 'Uscita'): Catego
   attiva: true,
   modalitaPagamentoId: null,
   modalitaPagamentoNome: null,
+  fornitoreId: null,
+  fornitoreNome: null,
   soglie: [],
 });
 
@@ -38,6 +40,28 @@ const modalita = (id: number, nome: string, predefinita = false): ModalitaPagame
 
 const CATEGORIE = [categoria(1, 'Casa', 'Uscita'), categoria(2, 'Stipendio', 'Entrata')];
 const MODALITA = [modalita(10, 'Contanti'), modalita(11, 'Conto corrente', true)];
+const FORNITORI: Fornitore[] = [
+  { id: 20, nome: 'FitClub', note: null, attiva: true },
+  { id: 21, nome: 'Vecchia palestra', note: null, attiva: false },
+];
+const utenza = (id: number, nome: string, pagamentoAutomatico: boolean, attiva = true): Utenza => ({
+  id,
+  nome,
+  tipo: 'Internet',
+  fornitoreId: null,
+  fornitoreNome: null,
+  codiceFornitura: null,
+  unitaMisura: 'Nessuna',
+  modalitaPagamentoId: null,
+  modalitaPagamentoNome: null,
+  attiva,
+  pagamentoAutomatico,
+});
+const UTENZE = [
+  utenza(30, 'Fibra casa', false),
+  utenza(31, 'Telefono', true),
+  utenza(32, 'Vecchia fibra', false, false),
+];
 
 describe('RicorrenzaModaleComponent', () => {
   const servizio = { crea: vi.fn(), modifica: vi.fn() };
@@ -58,6 +82,8 @@ describe('RicorrenzaModaleComponent', () => {
     const fixture = TestBed.createComponent(RicorrenzaModaleComponent);
     fixture.componentRef.setInput('categorie', CATEGORIE);
     fixture.componentRef.setInput('modalita', MODALITA);
+    fixture.componentRef.setInput('fornitori', FORNITORI);
+    fixture.componentRef.setInput('utenze', UTENZE);
     fixture.componentRef.setInput('ricorrenza', ricorrenza);
     fixture.detectChanges();
     return { fixture, c: fixture.componentInstance };
@@ -121,6 +147,8 @@ describe('RicorrenzaModaleComponent', () => {
       categoriaId: 1,
       modalitaPagamentoId: 11,
       modalitaDestinazioneId: null,
+      fornitoreId: null,
+      utenzaId: null,
       descrizione: null,
       frequenza: 'Mensile',
       intervallo: 1,
@@ -168,10 +196,113 @@ describe('RicorrenzaModaleComponent', () => {
       prossimeDate: ['2027-02-15'],
       occorrenzeGenerate: 0,
       arretrati: 0,
+      fornitoreId: null,
+      fornitoreNome: null,
+      utenzaId: null,
+      utenzaNome: null,
     });
 
     expect(c.form.controls.fine.value).toBe('Numero');
     expect(c.form.controls.importo.value).toBe('120,00');
     expect(c.form.controls.modalitaPagamentoId.value).toBe(10);
+  });
+
+  describe('fornitore e utenza collegata', () => {
+    const testo = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    it('salva il fornitore della ricorrenza, proposto tra gli attivi', async () => {
+      const { fixture, c } = crea();
+      servizio.crea.mockResolvedValue({ id: 6 });
+      const opzioni = Array.from(fixture.nativeElement.querySelectorAll('ion-select.fornitore ion-select-option')).map(
+        (o) => testo(o as Element),
+      );
+      expect(opzioni).toEqual(['Nessuno', 'FitClub']);
+
+      c.form.patchValue({ nome: 'Palestra', importo: '40', categoriaId: 1, fornitoreId: 20, dataInizio: '2027-01-01' });
+      await c.salva();
+
+      expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ fornitoreId: 20, utenzaId: null }));
+    });
+
+    it("Modulo della ricorrenza: scegliendo un'utenza nasconde categoria e fornitore e dice che le bollette saranno da pagare", async () => {
+      const { fixture, c } = crea();
+      servizio.crea.mockResolvedValue({ id: 7 });
+      c.form.patchValue({ categoriaId: 1, fornitoreId: 20 });
+
+      c.form.controls.utenzaId.setValue(30);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('ion-select[formcontrolname="categoriaId"]')).toBeNull();
+      expect(el.querySelector('ion-select.fornitore')).toBeNull();
+      expect(testo(el.querySelector('.nota-bollette'))).toContain('bolletta di Fibra casa da pagare');
+
+      c.form.patchValue({ nome: 'Internet', importo: '29,90', dataInizio: '2027-02-01' });
+      await c.salva();
+      expect(c.errore()).toBeNull();
+      expect(servizio.crea).toHaveBeenCalledWith(
+        expect.objectContaining({ tipo: 'Uscita', categoriaId: null, fornitoreId: null, utenzaId: 30 }),
+      );
+    });
+
+    it("con il pagamento automatico dell'utenza le bollette risultano già pagate", () => {
+      const { fixture, c } = crea();
+
+      c.form.controls.utenzaId.setValue(31);
+      fixture.detectChanges();
+
+      expect(testo(fixture.nativeElement.querySelector('.nota-bollette'))).toContain('già pagata');
+    });
+
+    it('il collegamento è solo per le uscite e propone le utenze attive', () => {
+      const { fixture, c } = crea();
+      const opzioni = Array.from(fixture.nativeElement.querySelectorAll('ion-select.utenza ion-select-option')).map(
+        (o) => testo(o as Element),
+      );
+      expect(opzioni).toEqual(['Nessuna', 'Fibra casa', 'Telefono']);
+      c.form.controls.utenzaId.setValue(30);
+
+      c.form.controls.tipo.setValue('Entrata');
+      fixture.detectChanges();
+
+      expect(c.form.controls.utenzaId.value).toBeNull();
+      expect(fixture.nativeElement.querySelector('ion-select.utenza')).toBeNull();
+      expect(fixture.nativeElement.querySelector('ion-select[formcontrolname="categoriaId"]')).not.toBeNull();
+    });
+
+    it("in modifica riprende l'utenza collegata anche se disattivata", () => {
+      const { c } = crea({
+        id: 8,
+        nome: 'Internet',
+        tipo: 'Uscita',
+        importo: 29.9,
+        categoriaId: null,
+        categoriaNome: null,
+        modalitaPagamentoId: 11,
+        modalitaNome: 'Conto corrente',
+        modalitaDestinazioneId: null,
+        modalitaDestinazioneNome: null,
+        descrizione: null,
+        frequenza: 'Mensile',
+        intervallo: 1,
+        dataInizio: '2027-02-01',
+        dataFine: null,
+        numeroOccorrenze: null,
+        attiva: true,
+        conclusa: false,
+        prossimaData: '2027-03-01',
+        prossimeDate: ['2027-03-01'],
+        occorrenzeGenerate: 1,
+        arretrati: 0,
+        fornitoreId: null,
+        fornitoreNome: null,
+        utenzaId: 32,
+        utenzaNome: 'Vecchia fibra',
+      });
+
+      expect(c.form.controls.utenzaId.value).toBe(32);
+      expect(c.utenzeProposte().map((u) => u.nome)).toEqual(['Fibra casa', 'Telefono', 'Vecchia fibra']);
+      expect(c.collegata()).toBe(true);
+    });
   });
 });

@@ -84,6 +84,9 @@ namespace Casa.Infrastructure.Migrations
                     b.Property<DateOnly?>("DataEmissione")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("DataOccorrenza")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly?>("DataPagamento")
                         .HasColumnType("date");
 
@@ -97,6 +100,9 @@ namespace Casa.Infrastructure.Migrations
                         .HasColumnType("timestamptz");
 
                     b.Property<int?>("MovimentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MovimentoRicorrenteId")
                         .HasColumnType("integer");
 
                     b.Property<string>("Note")
@@ -125,7 +131,13 @@ namespace Casa.Infrastructure.Migrations
 
                     b.HasIndex("AbitazioneId", "DataScadenza");
 
+                    b.HasIndex("AbitazioneId", "MovimentoRicorrenteId");
+
                     b.HasIndex("AbitazioneId", "UtenzaId");
+
+                    b.HasIndex("MovimentoRicorrenteId", "DataOccorrenza")
+                        .IsUnique()
+                        .HasFilter("\"MovimentoRicorrenteId\" IS NOT NULL");
 
                     b.HasIndex("UtenzaId", "PeriodoDal");
 
@@ -138,6 +150,8 @@ namespace Casa.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_Bolletta_Pagamento", "(\"DataPagamento\" IS NULL) = (\"MovimentoId\" IS NULL)");
 
                             t.HasCheckConstraint("CK_Bolletta_Periodo", "\"PeriodoAl\" >= \"PeriodoDal\"");
+
+                            t.HasCheckConstraint("CK_Bolletta_Ricorrenza", "(\"MovimentoRicorrenteId\" IS NULL) = (\"DataOccorrenza\" IS NULL)");
                         });
                 });
 
@@ -168,6 +182,9 @@ namespace Casa.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<int?>("FornitoreId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Icona")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -193,12 +210,50 @@ namespace Casa.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AbitazioneId", "FornitoreId");
+
                     b.HasIndex("AbitazioneId", "ModalitaPagamentoId");
 
                     b.ToTable("Categoria", t =>
                         {
                             t.HasCheckConstraint("CK_Categoria_Tipo", "\"Tipo\" IN (1, 2)");
                         });
+                });
+
+            modelBuilder.Entity("Casa.Domain.Fornitore", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AbitazioneId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Attiva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTimeOffset>("CreatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateTimeOffset>("ModificatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Fornitore");
                 });
 
             modelBuilder.Entity("Casa.Domain.InvitoAbitazione", b =>
@@ -401,6 +456,9 @@ namespace Casa.Infrastructure.Migrations
                     b.Property<short?>("Divisione")
                         .HasColumnType("smallint");
 
+                    b.Property<int?>("FornitoreId")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Importo")
                         .HasColumnType("numeric(12,2)");
 
@@ -447,9 +505,13 @@ namespace Casa.Infrastructure.Migrations
 
                     b.HasIndex("AbitazioneId", "CategoriaId", "Data");
 
+                    b.HasIndex("AbitazioneId", "FornitoreId", "Data");
+
                     b.ToTable("Movimento", t =>
                         {
                             t.HasCheckConstraint("CK_Movimento_Coerenza", "(\"Tipo\" IN (1, 2) AND \"CategoriaId\" IS NOT NULL AND \"ModalitaDestinazioneId\" IS NULL)\r\nOR (\"Tipo\" = 3 AND \"CategoriaId\" IS NULL AND \"ModalitaDestinazioneId\" IS NOT NULL\r\n    AND \"ModalitaDestinazioneId\" <> \"ModalitaPagamentoId\")");
+
+                            t.HasCheckConstraint("CK_Movimento_Fornitore", "\"Tipo\" <> 3 OR \"FornitoreId\" IS NULL");
 
                             t.HasCheckConstraint("CK_Movimento_Importo", "\"Importo\" > 0");
 
@@ -496,6 +558,9 @@ namespace Casa.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int?>("FornitoreId")
+                        .HasColumnType("integer");
+
                     b.Property<short>("Frequenza")
                         .HasColumnType("smallint");
 
@@ -538,23 +603,32 @@ namespace Casa.Infrastructure.Migrations
                     b.Property<short>("Tipo")
                         .HasColumnType("smallint");
 
+                    b.Property<int?>("UtenzaId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatoDaUtenteId");
 
                     b.HasIndex("AbitazioneId", "CategoriaId");
 
+                    b.HasIndex("AbitazioneId", "FornitoreId");
+
                     b.HasIndex("AbitazioneId", "ModalitaDestinazioneId");
 
                     b.HasIndex("AbitazioneId", "ModalitaPagamentoId");
+
+                    b.HasIndex("AbitazioneId", "UtenzaId");
 
                     b.HasIndex("AbitazioneId", "Attiva", "ProssimaData");
 
                     b.ToTable("MovimentoRicorrente", t =>
                         {
-                            t.HasCheckConstraint("CK_MovimentoRicorrente_Coerenza", "(\"Tipo\" IN (1, 2) AND \"CategoriaId\" IS NOT NULL AND \"ModalitaDestinazioneId\" IS NULL)\r\nOR (\"Tipo\" = 3 AND \"CategoriaId\" IS NULL AND \"ModalitaDestinazioneId\" IS NOT NULL\r\n    AND \"ModalitaDestinazioneId\" <> \"ModalitaPagamentoId\")");
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Coerenza", "(\"Tipo\" IN (1, 2)\r\n    AND (\"CategoriaId\" IS NOT NULL OR (\"Tipo\" = 2 AND \"UtenzaId\" IS NOT NULL))\r\n    AND \"ModalitaDestinazioneId\" IS NULL)\r\nOR (\"Tipo\" = 3 AND \"CategoriaId\" IS NULL AND \"ModalitaDestinazioneId\" IS NOT NULL\r\n    AND \"ModalitaDestinazioneId\" <> \"ModalitaPagamentoId\")");
 
                             t.HasCheckConstraint("CK_MovimentoRicorrente_Fine", "(\"DataFine\" IS NULL OR \"NumeroOccorrenze\" IS NULL)\r\nAND (\"DataFine\" IS NULL OR \"DataFine\" >= \"DataInizio\")\r\nAND (\"NumeroOccorrenze\" IS NULL OR \"NumeroOccorrenze\" BETWEEN 1 AND 600)");
+
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Fornitore", "\"Tipo\" <> 3 OR \"FornitoreId\" IS NULL");
 
                             t.HasCheckConstraint("CK_MovimentoRicorrente_Frequenza", "\"Frequenza\" IN (1, 2, 3)");
 
@@ -563,6 +637,8 @@ namespace Casa.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_MovimentoRicorrente_Intervallo", "\"Intervallo\" BETWEEN 1 AND 52");
 
                             t.HasCheckConstraint("CK_MovimentoRicorrente_Tipo", "\"Tipo\" IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Utenza", "\"UtenzaId\" IS NULL OR (\"Tipo\" = 2 AND \"CategoriaId\" IS NULL AND \"FornitoreId\" IS NULL)");
                         });
                 });
 
@@ -799,9 +875,8 @@ namespace Casa.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("CreatoIl")
                         .HasColumnType("timestamptz");
 
-                    b.Property<string>("Fornitore")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
+                    b.Property<int?>("FornitoreId")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("ModalitaPagamentoId")
                         .HasColumnType("integer");
@@ -814,6 +889,11 @@ namespace Casa.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<bool>("PagamentoAutomatico")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<short>("Tipo")
                         .HasColumnType("smallint");
 
@@ -823,6 +903,8 @@ namespace Casa.Infrastructure.Migrations
                         .HasDefaultValue((short)0);
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AbitazioneId", "FornitoreId");
 
                     b.HasIndex("AbitazioneId", "ModalitaPagamentoId");
 
@@ -853,6 +935,12 @@ namespace Casa.Infrastructure.Migrations
                         .HasForeignKey("Casa.Domain.Bolletta", "MovimentoId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("Casa.Domain.MovimentoRicorrente", "MovimentoRicorrente")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "MovimentoRicorrenteId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Casa.Domain.Utenza", "Utenza")
                         .WithMany()
                         .HasForeignKey("AbitazioneId", "UtenzaId")
@@ -863,6 +951,8 @@ namespace Casa.Infrastructure.Migrations
                     b.Navigation("CreatoDa");
 
                     b.Navigation("Movimento");
+
+                    b.Navigation("MovimentoRicorrente");
 
                     b.Navigation("Utenza");
                 });
@@ -875,13 +965,30 @@ namespace Casa.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Casa.Domain.Fornitore", "Fornitore")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "FornitoreId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Casa.Domain.ModalitaPagamento", "ModalitaPagamento")
                         .WithMany()
                         .HasForeignKey("AbitazioneId", "ModalitaPagamentoId")
                         .HasPrincipalKey("AbitazioneId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.Navigation("Fornitore");
+
                     b.Navigation("ModalitaPagamento");
+                });
+
+            modelBuilder.Entity("Casa.Domain.Fornitore", b =>
+                {
+                    b.HasOne("Casa.Domain.Abitazione", null)
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Casa.Domain.InvitoAbitazione", b =>
@@ -977,6 +1084,12 @@ namespace Casa.Infrastructure.Migrations
                         .HasPrincipalKey("AbitazioneId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("Casa.Domain.Fornitore", "Fornitore")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "FornitoreId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Casa.Domain.ModalitaPagamento", "ModalitaDestinazione")
                         .WithMany()
                         .HasForeignKey("AbitazioneId", "ModalitaDestinazioneId")
@@ -999,6 +1112,8 @@ namespace Casa.Infrastructure.Migrations
                     b.Navigation("Categoria");
 
                     b.Navigation("CreatoDa");
+
+                    b.Navigation("Fornitore");
 
                     b.Navigation("ModalitaDestinazione");
 
@@ -1029,6 +1144,12 @@ namespace Casa.Infrastructure.Migrations
                         .HasPrincipalKey("AbitazioneId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("Casa.Domain.Fornitore", "Fornitore")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "FornitoreId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Casa.Domain.ModalitaPagamento", "ModalitaDestinazione")
                         .WithMany()
                         .HasForeignKey("AbitazioneId", "ModalitaDestinazioneId")
@@ -1043,13 +1164,23 @@ namespace Casa.Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_MovimentoRicorrente_ModalitaPagamento_AbitazioneId_Modalit~1");
 
+                    b.HasOne("Casa.Domain.Utenza", "Utenza")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "UtenzaId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Categoria");
 
                     b.Navigation("CreatoDa");
 
+                    b.Navigation("Fornitore");
+
                     b.Navigation("ModalitaDestinazione");
 
                     b.Navigation("ModalitaPagamento");
+
+                    b.Navigation("Utenza");
                 });
 
             modelBuilder.Entity("Casa.Domain.QuotaMembro", b =>
@@ -1148,11 +1279,19 @@ namespace Casa.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Casa.Domain.Fornitore", "Fornitore")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "FornitoreId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Casa.Domain.ModalitaPagamento", "ModalitaPagamento")
                         .WithMany()
                         .HasForeignKey("AbitazioneId", "ModalitaPagamentoId")
                         .HasPrincipalKey("AbitazioneId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Fornitore");
 
                     b.Navigation("ModalitaPagamento");
                 });

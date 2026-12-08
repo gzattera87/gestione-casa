@@ -35,7 +35,40 @@ public class Bolletta : Entita, IDiAbitazione
 
     public string? Note { get; set; }
 
+    /// <summary>Ricorrenza che ha generato la bolletta (null per le bollette inserite a mano).</summary>
+    public int? MovimentoRicorrenteId { get; set; }
+    public MovimentoRicorrente? MovimentoRicorrente { get; set; }
+
+    /// <summary>
+    /// Data dell'occorrenza generata: con <see cref="MovimentoRicorrenteId"/> garantisce che
+    /// l'occorrenza sia registrata una volta sola.
+    /// </summary>
+    public DateOnly? DataOccorrenza { get; set; }
+
     public bool ACredito => Importo < 0;
+
+    /// <summary>Verso del movimento di pagamento: entrata per un conguaglio a credito, altrimenti uscita.</summary>
+    public TipoMovimento TipoMovimentoPagamento => ACredito ? TipoMovimento.Entrata : TipoMovimento.Uscita;
+
+    /// <summary>
+    /// Importo, verso, categoria, fornitore e descrizione del movimento di pagamento derivano dalla bolletta;
+    /// data e modalità no. <paramref name="categoriaId"/> è la categoria di sistema del verso.
+    /// </summary>
+    public void AllineaMovimento(Movimento movimento, string nomeUtenza, int categoriaId, int? fornitoreId)
+    {
+        movimento.Tipo = TipoMovimentoPagamento;
+        movimento.CategoriaId = categoriaId;
+        movimento.ModalitaDestinazioneId = null;
+        movimento.FornitoreId = fornitoreId;
+        movimento.Importo = Math.Abs(Importo);
+        movimento.Descrizione = DescrizioneMovimento(nomeUtenza, PeriodoDal, PeriodoAl);
+    }
+
+    /// <summary>"Bolletta Luce casa 01/11/2026–31/12/2026".</summary>
+    public static string DescrizioneMovimento(string nomeUtenza, DateOnly dal, DateOnly al) =>
+        string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"Bolletta {nomeUtenza} {dal:dd/MM/yyyy}–{al:dd/MM/yyyy}");
 
     public StatoBolletta Stato(DateOnly oggi) => CalcolaStato(DataScadenza, DataPagamento, oggi);
 

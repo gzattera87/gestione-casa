@@ -14,9 +14,9 @@ internal sealed class UtenzaConfigurazione : IEntityTypeConfiguration<Utenza>
         builder.ConfiguraEntita();
         builder.Property(u => u.Nome).HasMaxLength(Utenza.LunghezzaNome).IsRequired();
         builder.Property(u => u.Tipo).HasColumnType("smallint").IsRequired();
-        builder.Property(u => u.Fornitore).HasMaxLength(Utenza.LunghezzaFornitore);
         builder.Property(u => u.CodiceFornitura).HasMaxLength(Utenza.LunghezzaCodiceFornitura);
         builder.Property(u => u.UnitaMisura).HasColumnType("smallint").HasDefaultValue(UnitaMisura.Nessuna);
+        builder.Property(u => u.PagamentoAutomatico).HasDefaultValue(false);
         builder.Property(u => u.Attiva).HasDefaultValue(true).HasSentinel(true);
 
         builder.ToTable(t =>
@@ -37,7 +37,13 @@ internal sealed class UtenzaConfigurazione : IEntityTypeConfiguration<Utenza>
             .HasPrincipalKey(m => new { m.AbitazioneId, m.Id })
             .OnDelete(DeleteBehavior.NoAction);
 
-        // Destinazione della FK composita (AbitazioneId, UtenzaId) di Bolletta.
+        builder.HasOne(u => u.Fornitore)
+            .WithMany()
+            .HasForeignKey(u => new { u.AbitazioneId, u.FornitoreId })
+            .HasPrincipalKey(f => new { f.AbitazioneId, f.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Destinazione delle FK composite (AbitazioneId, UtenzaId) di Bolletta e MovimentoRicorrente.
         builder.HasAlternateKey(u => new { u.AbitazioneId, u.Id });
     }
 }

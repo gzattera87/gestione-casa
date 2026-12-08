@@ -10,6 +10,37 @@ namespace Casa.Tests.Movimenti;
 public sealed class IsolamentoMovimentiTests(DatabaseFixture database) : MovimentiTestBase(database)
 {
     [Fact]
+    public async Task Fornitore_di_un_altra_abitazione_risponde_400_e_non_salva()
+    {
+        var milano = await NuovaCasaAsync("Anna");
+        var mare = await NuovaCasaAsync("Mario");
+        var bagni = await mare.Client.CreaFornitoreAsync("Bagni Aurora");
+
+        var risposta = await milano.PostAsync(new MovimentoRichiesta(
+            TipoMovimento.Uscita, Gennaio10, 10m, milano.Categoria("Svago"), milano.Conto, FornitoreId: bagni.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Contains("fornitoreId", await risposta.Content.ReadAsStringAsync());
+        Assert.Equal(0, await ConDbAsync(db => db.Movimenti.IgnoreQueryFilters().CountAsync(m => m.AbitazioneId == milano.Client.AbitazioneId)));
+    }
+
+    [Fact]
+    public async Task Filtro_con_fornitore_di_un_altra_abitazione_non_restituisce_nulla()
+    {
+        var milano = await NuovaCasaAsync("Anna");
+        var mare = await NuovaCasaAsync("Mario");
+        var bagni = await mare.Client.CreaFornitoreAsync("Bagni Aurora");
+        await mare.CreaAsync(new MovimentoRichiesta(
+            TipoMovimento.Uscita, Gennaio10, 10m, mare.Categoria("Svago"), mare.Conto, FornitoreId: bagni.Id));
+        await milano.UscitaAsync(20m, Gennaio10);
+
+        var mese = await milano.MeseAsync(2027, 1, $"&fornitoreId={bagni.Id}");
+
+        Assert.Empty(mese.Movimenti);
+        Assert.Equal(0m, mese.TotaleUscite);
+    }
+
+    [Fact]
     public async Task Modalita_di_un_altra_abitazione_risponde_400_e_non_salva()
     {
         var milano = await NuovaCasaAsync("Anna");

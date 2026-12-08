@@ -27,9 +27,10 @@ import {
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, arrowUndo, card, receipt, trash } from 'ionicons/icons';
+import { add, arrowUndo, card, receipt, repeatOutline, trash } from 'ionicons/icons';
 
 import { CategorieService } from '../anagrafiche/categorie.service';
+import { GenerazioneRicorrenzeService } from '../anagrafiche/generazione-ricorrenze.service';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
 import { COLORE_TIPO_UTENZA, ICONA_TIPO_UTENZA, registraIconeUtenze, SIMBOLO_UNITA } from '../anagrafiche/utenze';
 import { UtenzeService } from '../anagrafiche/utenze.service';
@@ -91,6 +92,7 @@ export class BollettePage implements ViewWillEnter {
   private readonly modali = inject(ModalController);
   private readonly alert = inject(AlertController);
   private readonly toast = inject(ToastController);
+  private readonly generazione = inject(GenerazioneRicorrenzeService);
 
   readonly etichetteStato = ETICHETTE_STATO;
   readonly coloriStato = COLORE_STATO;
@@ -116,7 +118,7 @@ export class BollettePage implements ViewWillEnter {
   private primoIngresso = true;
 
   constructor() {
-    addIcons({ add, arrowUndo, card, receipt, trash });
+    addIcons({ add, arrowUndo, card, receipt, repeatOutline, trash });
     registraIconeUtenze();
 
     effect(() => {
@@ -129,6 +131,13 @@ export class BollettePage implements ViewWillEnter {
     effect(() => {
       if (this.abitazioneCorrente.abitazioneId() !== null) {
         untracked(() => void this.caricaAnagrafiche());
+      }
+    });
+    // Alla prima apertura dell'abitazione nella sessione (qui o in Movimenti): bollette e movimenti ricorrenti dovuti.
+    effect(() => {
+      const abitazioneId = this.abitazioneCorrente.abitazioneId();
+      if (abitazioneId !== null) {
+        untracked(() => void this.generazione.generaSeNecessario(abitazioneId, () => this.ricarica()));
       }
     });
   }

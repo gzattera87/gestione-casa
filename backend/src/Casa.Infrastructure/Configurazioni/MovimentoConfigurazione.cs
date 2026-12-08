@@ -28,6 +28,8 @@ internal sealed class MovimentoConfigurazione : IEntityTypeConfiguration<Movimen
             t.HasCheckConstraint(
                 "CK_Movimento_Ricorrenza",
                 "(\"MovimentoRicorrenteId\" IS NULL) = (\"DataOccorrenza\" IS NULL)");
+            // Un giroconto non ha fornitore.
+            t.HasCheckConstraint("CK_Movimento_Fornitore", "\"Tipo\" <> 3 OR \"FornitoreId\" IS NULL");
             // Pagatore e divisione solo sulle uscite; una divisione richiede il pagatore.
             t.HasCheckConstraint(
                 "CK_Movimento_Ripartizione",
@@ -74,6 +76,12 @@ internal sealed class MovimentoConfigurazione : IEntityTypeConfiguration<Movimen
             .HasPrincipalKey(p => new { p.AbitazioneId, p.Id })
             .OnDelete(DeleteBehavior.NoAction);
 
+        builder.HasOne(m => m.Fornitore)
+            .WithMany()
+            .HasForeignKey(m => new { m.AbitazioneId, m.FornitoreId })
+            .HasPrincipalKey(f => new { f.AbitazioneId, f.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
         // Ricorrenza che l'ha generato: stessa abitazione. I movimenti restano anche se la ricorrenza
         // è disattivata; una ricorrenza con movimenti non si cancella (NO ACTION).
         builder.HasOne(m => m.MovimentoRicorrente)
@@ -104,5 +112,8 @@ internal sealed class MovimentoConfigurazione : IEntityTypeConfiguration<Movimen
         // Spesa di una categoria nel mese o nell'anno (avvisi soglia); copre anche la FK composita
         // (AbitazioneId, CategoriaId), che quindi non ha un indice proprio.
         builder.HasIndex(m => new { m.AbitazioneId, m.CategoriaId, m.Data });
+
+        // Filtro per fornitore; copre anche la FK composita (AbitazioneId, FornitoreId).
+        builder.HasIndex(m => new { m.AbitazioneId, m.FornitoreId, m.Data });
     }
 }

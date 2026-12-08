@@ -335,4 +335,48 @@ public sealed class BolletteTests(DatabaseFixture database) : BolletteTestBase(d
         Assert.Null((await milano.BollettaAsync(bolletta.Id)).DataPagamento);
         Assert.Empty((await milano.MeseAsync(2027, 1)).Movimenti);
     }
+
+    // bollette — Il movimento del pagamento riporta il fornitore dell'utenza.
+    [Fact]
+    public async Task Pagamento_riporta_il_fornitore_dell_utenza()
+    {
+        var casa = await NuovaCasaAsync();
+        var energiaX = await casa.Client.CreaFornitoreAsync("EnergiaX");
+        var luce = await casa.LuceAsync(fornitoreId: energiaX.Id);
+        var bolletta = await casa.CreaBollettaAsync(BollettaLuce(luce.Id));
+
+        var pagata = (await (await casa.PagaAsync(bolletta.Id, Gennaio18, casa.Conto))
+            .Content.ReadFromJsonAsync<BollettaDto>(ClientAnagrafiche.Json))!;
+
+        var movimento = Assert.Single((await casa.MeseAsync(2027, 1)).Movimenti);
+        Assert.Equal(pagata.MovimentoId, movimento.Id);
+        Assert.Equal((energiaX.Id, "EnergiaX"), (movimento.FornitoreId, movimento.FornitoreNome));
+        Assert.Equal("Bolletta Luce casa 01/11/2026–31/12/2026", movimento.Descrizione);
+    }
+
+    [Fact]
+    public async Task Pagamento_di_un_utenza_senza_fornitore_non_riporta_alcun_fornitore()
+    {
+        var casa = await NuovaCasaAsync();
+        var luce = await casa.LuceAsync();
+        var bolletta = await casa.CreaBollettaAsync(BollettaLuce(luce.Id));
+
+        (await casa.PagaAsync(bolletta.Id, Gennaio18, casa.Conto)).EnsureSuccessStatusCode();
+
+        var movimento = Assert.Single((await casa.MeseAsync(2027, 1)).Movimenti);
+        Assert.Null(movimento.FornitoreId);
+        Assert.Null(movimento.FornitoreNome);
+    }
+
+    [Fact]
+    public async Task Bolletta_inserita_a_mano_non_ha_ricorrenza()
+    {
+        var casa = await NuovaCasaAsync();
+        var luce = await casa.LuceAsync();
+
+        var bolletta = await casa.CreaBollettaAsync(BollettaLuce(luce.Id));
+
+        Assert.Null(bolletta.MovimentoRicorrenteId);
+        Assert.Null(bolletta.MovimentoRicorrenteNome);
+    }
 }

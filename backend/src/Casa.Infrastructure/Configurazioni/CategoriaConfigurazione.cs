@@ -37,6 +37,12 @@ internal sealed class CategoriaConfigurazione : IEntityTypeConfiguration<Categor
             .HasPrincipalKey(m => new { m.AbitazioneId, m.Id })
             .OnDelete(DeleteBehavior.NoAction);
 
+        builder.HasOne(c => c.Fornitore)
+            .WithMany()
+            .HasForeignKey(c => new { c.AbitazioneId, c.FornitoreId })
+            .HasPrincipalKey(f => new { f.AbitazioneId, f.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
         // Destinazione delle FK composite (AbitazioneId, CategoriaId) di Movimento, Bolletta e SogliaSpesa.
         builder.HasAlternateKey(c => new { c.AbitazioneId, c.Id });
     }

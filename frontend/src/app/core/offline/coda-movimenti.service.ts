@@ -11,6 +11,8 @@ export interface AnteprimaMovimento {
   categoriaNome: string | null;
   modalitaNome: string;
   modalitaDestinazioneNome: string | null;
+  /** Assente nelle operazioni accodate prima dell'introduzione dei fornitori. */
+  fornitoreNome?: string | null;
   /** Abitazione in cui è stato inserito (per i messaggi, anche se non se ne è più membri). */
   abitazioneNome: string;
 }

@@ -27,11 +27,13 @@ import { map, startWith } from 'rxjs';
 import { messaggioErrore } from '../core/errori';
 import type {
   Categoria,
+  Fornitore,
   FrequenzaRicorrenza,
   ModalitaPagamento,
   Ricorrenza,
   RicorrenzaRichiesta,
   TipoMovimento,
+  Utenza,
 } from '../core/modelli';
 import { leggiImporto, oggiIso, scriviImporto } from '../movimenti/importi';
 import { dataBreve, primeDate, testoRipetizione } from '../shared/calendario-ricorrenza';
@@ -86,6 +88,10 @@ export class RicorrenzaModaleComponent implements OnInit {
   readonly ricorrenza = input<Ricorrenza | null>(null);
   readonly categorie = input<Categoria[]>([]);
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Anche i disattivati: il modale mostra quello già indicato nella ricorrenza. */
+  readonly fornitori = input<Fornitore[]>([]);
+  /** Anche le disattivate: il modale mostra quella già collegata alla ricorrenza. */
+  readonly utenze = input<Utenza[]>([]);
 
   readonly salvataggio = signal(false);
   readonly errore = signal<string | null>(null);
@@ -97,6 +103,9 @@ export class RicorrenzaModaleComponent implements OnInit {
     categoriaId: [null as number | null],
     modalitaPagamentoId: [null as number | null, Validators.required],
     modalitaDestinazioneId: [null as number | null],
+    fornitoreId: [null as number | null],
+    /** Solo per le uscite: ogni occorrenza registra una bolletta dell'utenza. */
+    utenzaId: [null as number | null],
     descrizione: ['', Validators.maxLength(200)],
     frequenza: ['Mensile' as FrequenzaRicorrenza, Validators.required],
     intervallo: [1, [Validators.required, Validators.min(1), Validators.max(52)]],
@@ -117,6 +126,12 @@ export class RicorrenzaModaleComponent implements OnInit {
   readonly tipo = computed(() => this.valori().tipo ?? 'Uscita');
   readonly giroconto = computed(() => this.tipo() === 'Giroconto');
   readonly fine = computed(() => this.valori().fine ?? 'Nessuna');
+  /** Uscita collegata a un'utenza: niente categoria né fornitore, si registrano bollette. */
+  readonly utenzaCollegata = computed<Utenza | null>(() => {
+    const utenzaId = this.valori().utenzaId;
+    return this.tipo() === 'Uscita' && utenzaId != null ? (this.utenze().find((u) => u.id === utenzaId) ?? null) : null;
+  });
+  readonly collegata = computed(() => this.tipo() === 'Uscita' && this.valori().utenzaId != null);
 
   /** Etichetta dell'intervallo: "mese"/"mesi" secondo frequenza e numero. */
   readonly unita = computed(() => {
@@ -154,6 +169,16 @@ export class RicorrenzaModaleComponent implements OnInit {
     this.categorie().filter((c) => c.tipo === this.tipo() && (c.attiva || c.id === this.ricorrenza()?.categoriaId)),
   );
 
+  /** Fornitori attivi, più quello già indicato nella ricorrenza. */
+  readonly fornitoriProposti = computed(() =>
+    this.fornitori().filter((f) => f.attiva || f.id === this.ricorrenza()?.fornitoreId),
+  );
+
+  /** Utenze attive, più quella già collegata alla ricorrenza. */
+  readonly utenzeProposte = computed(() =>
+    this.utenze().filter((u) => u.attiva || u.id === this.ricorrenza()?.utenzaId),
+  );
+
   /** Modalità attive, più quelle già associate alla ricorrenza. */
   readonly modalitaProposte = computed(() => {
     const r = this.ricorrenza();
@@ -171,6 +196,18 @@ export class RicorrenzaModaleComponent implements OnInit {
       if (tipo !== 'Giroconto') {
         this.form.controls.modalitaDestinazioneId.setValue(null);
       }
+      if (tipo === 'Giroconto') {
+        this.form.controls.fornitoreId.setValue(null);
+      }
+      if (tipo !== 'Uscita') {
+        this.form.controls.utenzaId.setValue(null);
+      }
+    });
+    // Collegata a un'utenza: categoria e fornitore li danno le bollette ("Utenze" e il fornitore dell'utenza).
+    this.form.controls.utenzaId.valueChanges.subscribe((utenzaId) => {
+      if (utenzaId != null) {
+        this.form.patchValue({ categoriaId: null, fornitoreId: null });
+      }
     });
   }
 
@@ -184,6 +221,8 @@ export class RicorrenzaModaleComponent implements OnInit {
         categoriaId: r.categoriaId,
         modalitaPagamentoId: r.modalitaPagamentoId,
         modalitaDestinazioneId: r.modalitaDestinazioneId,
+        fornitoreId: r.fornitoreId ?? null,
+        utenzaId: r.utenzaId ?? null,
         descrizione: r.descrizione ?? '',
         frequenza: r.frequenza,
         intervallo: r.intervallo,
@@ -205,7 +244,8 @@ export class RicorrenzaModaleComponent implements OnInit {
   async salva(): Promise<void> {
     const v = this.form.getRawValue();
     const giroconto = v.tipo === 'Giroconto';
-    const errore = this.verifica(v, giroconto);
+    const collegata = v.tipo === 'Uscita' && v.utenzaId != null;
+    const errore = this.verifica(v, giroconto, collegata);
     if (this.form.invalid || errore) {
       this.form.markAllAsTouched();
       this.errore.set(errore);
@@ -216,9 +256,11 @@ export class RicorrenzaModaleComponent implements OnInit {
       nome: v.nome!.trim(),
       tipo: v.tipo ?? 'Uscita',
       importo: leggiImporto(v.importo)!,
-      categoriaId: giroconto ? null : v.categoriaId,
+      categoriaId: giroconto || collegata ? null : v.categoriaId,
       modalitaPagamentoId: v.modalitaPagamentoId!,
       modalitaDestinazioneId: giroconto ? v.modalitaDestinazioneId : null,
+      fornitoreId: giroconto || collegata ? null : v.fornitoreId,
+      utenzaId: collegata ? v.utenzaId : null,
       descrizione: v.descrizione?.trim() || null,
       frequenza: v.frequenza ?? 'Mensile',
       intervallo: Number(v.intervallo),
@@ -243,11 +285,11 @@ export class RicorrenzaModaleComponent implements OnInit {
   }
 
   /** Controlli che dipendono da più campi; null se va tutto bene. */
-  private verifica(v: ReturnType<typeof this.form.getRawValue>, giroconto: boolean): string | null {
+  private verifica(v: ReturnType<typeof this.form.getRawValue>, giroconto: boolean, collegata: boolean): string | null {
     if (!v.nome?.trim()) {
       return 'Inserisci il nome.';
     }
-    if (giroconto ? !v.modalitaDestinazioneId : !v.categoriaId) {
+    if (giroconto ? !v.modalitaDestinazioneId : !collegata && !v.categoriaId) {
       return giroconto ? 'Scegli la modalità di destinazione.' : 'Scegli la categoria.';
     }
     if (giroconto && v.modalitaDestinazioneId === v.modalitaPagamentoId) {

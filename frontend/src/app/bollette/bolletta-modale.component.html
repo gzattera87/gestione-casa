@@ -108,6 +108,11 @@
         >La bolletta è pagata: le modifiche all'importo aggiornano anche il movimento collegato.</ion-note
       >
     }
+    @if (bolletta()?.movimentoRicorrenteNome; as ricorrenza) {
+      <ion-note class="ion-padding-horizontal da-ricorrenza" style="display: block"
+        >Da ricorrenza: {{ ricorrenza }}. Le modifiche valgono solo per questa bolletta.</ion-note
+      >
+    }
     @if (errore(); as messaggio) {
       <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
     }

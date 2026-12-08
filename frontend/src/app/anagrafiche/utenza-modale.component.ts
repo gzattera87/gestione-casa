@@ -8,6 +8,7 @@ import {
   IonHeader,
   IonInput,
   IonItem,
+  IonLabel,
   IonList,
   IonNote,
   IonSelect,
@@ -19,7 +20,7 @@ import {
 } from '@ionic/angular';
 
 import { messaggioErrore } from '../core/errori';
-import type { ModalitaPagamento, TipoUtenza, UnitaMisura, Utenza, UtenzaRichiesta } from '../core/modelli';
+import type { Fornitore, ModalitaPagamento, TipoUtenza, UnitaMisura, Utenza, UtenzaRichiesta } from '../core/modelli';
 
 import { ETICHETTE_TIPO_UTENZA, ETICHETTE_UNITA, unitaPredefinita } from './utenze';
 import { UtenzeService } from './utenze.service';
@@ -42,6 +43,7 @@ import { UtenzeService } from './utenze.service';
     IonContent,
     IonList,
     IonItem,
+    IonLabel,
     IonInput,
     IonSelect,
     IonSelectOption,
@@ -57,6 +59,8 @@ export class UtenzaModaleComponent implements OnInit {
   readonly utenza = input<Utenza | null>(null);
   /** Modalità di pagamento dell'abitazione, per la modalità abituale. */
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Fornitori dell'abitazione, anche disattivati (per mostrare quello già indicato). */
+  readonly fornitori = input<Fornitore[]>([]);
 
   readonly tipi = Object.entries(ETICHETTE_TIPO_UTENZA) as [TipoUtenza, string][];
   readonly unita = Object.entries(ETICHETTE_UNITA) as [UnitaMisura, string][];
@@ -66,16 +70,22 @@ export class UtenzaModaleComponent implements OnInit {
   readonly form = inject(FormBuilder).group({
     nome: ['', [Validators.required, Validators.maxLength(60), Validators.pattern(/\S/)]],
     tipo: ['Luce' as TipoUtenza, Validators.required],
-    fornitore: ['', Validators.maxLength(80)],
+    fornitoreId: [null as number | null],
     codiceFornitura: ['', Validators.maxLength(40)],
     unitaMisura: [unitaPredefinita('Luce'), Validators.required],
     modalitaPagamentoId: [null as number | null],
+    pagamentoAutomatico: [false],
     attiva: [true],
   });
 
   /** Modalità attive, più quella già associata all'utenza. */
   readonly modalitaProposte = computed(() =>
     this.modalita().filter((m) => m.attiva || m.id === this.utenza()?.modalitaPagamentoId),
+  );
+
+  /** Fornitori attivi, più quello già indicato sull'utenza (anche se disattivato). */
+  readonly fornitoriProposti = computed(() =>
+    this.fornitori().filter((f) => f.attiva || f.id === this.utenza()?.fornitoreId),
   );
 
   constructor() {
@@ -93,10 +103,11 @@ export class UtenzaModaleComponent implements OnInit {
         {
           nome: u.nome,
           tipo: u.tipo,
-          fornitore: u.fornitore ?? '',
+          fornitoreId: u.fornitoreId ?? null,
           codiceFornitura: u.codiceFornitura ?? '',
           unitaMisura: u.unitaMisura,
           modalitaPagamentoId: u.modalitaPagamentoId,
+          pagamentoAutomatico: u.pagamentoAutomatico ?? false,
           attiva: u.attiva,
         },
         { emitEvent: false },
@@ -118,11 +129,12 @@ export class UtenzaModaleComponent implements OnInit {
     const richiesta: UtenzaRichiesta = {
       nome: (v.nome ?? '').trim(),
       tipo: v.tipo ?? 'Altro',
-      fornitore: v.fornitore?.trim() || null,
+      fornitoreId: v.fornitoreId,
       codiceFornitura: v.codiceFornitura?.trim() || null,
       unitaMisura: v.unitaMisura,
       modalitaPagamentoId: v.modalitaPagamentoId,
       attiva: this.utenza() ? v.attiva : null,
+      pagamentoAutomatico: v.pagamentoAutomatico ?? false,
     };
     const utenza = this.utenza();
 

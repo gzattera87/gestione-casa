@@ -23,7 +23,16 @@ public class MovimentoRicorrente : Entita, IDiAbitazione
     public ModalitaPagamento ModalitaPagamento { get; set; } = null!;
     public int? ModalitaDestinazioneId { get; set; }
     public ModalitaPagamento? ModalitaDestinazione { get; set; }
+    public int? FornitoreId { get; set; }
+    public Fornitore? Fornitore { get; set; }
     public string? Descrizione { get; set; }
+
+    /// <summary>
+    /// Utenza collegata (solo uscite, senza categoria né fornitore): ogni occorrenza registra una
+    /// bolletta dell'utenza invece di un movimento semplice.
+    /// </summary>
+    public int? UtenzaId { get; set; }
+    public Utenza? Utenza { get; set; }
 
     // Regola di ripetizione.
     public FrequenzaRicorrenza Frequenza { get; set; }
@@ -84,16 +93,81 @@ public class MovimentoRicorrente : Entita, IDiAbitazione
             CategoriaId = CategoriaId,
             ModalitaPagamentoId = ModalitaPagamentoId,
             ModalitaDestinazioneId = ModalitaDestinazioneId,
+            FornitoreId = FornitoreId,
             Descrizione = Descrizione,
             CreatoDaUtenteId = CreatoDaUtenteId,
             MovimentoRicorrenteId = Id,
             DataOccorrenza = data,
         };
 
+        Avanza();
+        return movimento;
+    }
+
+    /// <summary>
+    /// Crea la bolletta della prossima occorrenza per l'utenza collegata e avanza come
+    /// <see cref="GeneraProssima"/> (la bolletta conta come occorrenza generata). Il periodo va dalla
+    /// data dell'occorrenza al giorno prima della successiva prevista dalla regola, limitato alla data
+    /// di fine. Con il pagamento automatico dell'utenza la bolletta è già pagata, con il movimento
+    /// collegato (<paramref name="categoriaUtenzeId"/> = categoria di sistema delle uscite delle bollette).
+    /// Da chiamare solo se non è conclusa.
+    /// </summary>
+    public Bolletta GeneraBollettaProssima(Utenza utenza, int categoriaUtenzeId)
+    {
+        var data = ProssimaData ?? throw new InvalidOperationException("La ricorrenza è conclusa.");
+        if (UtenzaId != utenza.Id)
+        {
+            throw new InvalidOperationException("L'utenza non è quella collegata alla ricorrenza.");
+        }
+
+        var bolletta = new Bolletta
+        {
+            AbitazioneId = AbitazioneId,
+            UtenzaId = utenza.Id,
+            PeriodoDal = data,
+            PeriodoAl = FinePeriodo(IndiceProssima),
+            Importo = Importo,
+            DataScadenza = data,
+            CreatoDaUtenteId = CreatoDaUtenteId,
+            MovimentoRicorrenteId = Id,
+            DataOccorrenza = data,
+        };
+
+        if (utenza.PagamentoAutomatico)
+        {
+            var movimento = new Movimento
+            {
+                AbitazioneId = AbitazioneId,
+                Data = data,
+                ModalitaPagamentoId = ModalitaPagamentoId,
+                CreatoDaUtenteId = CreatoDaUtenteId,
+                MovimentoRicorrenteId = Id,
+                DataOccorrenza = data,
+            };
+            bolletta.AllineaMovimento(movimento, utenza.Nome, categoriaUtenzeId, utenza.FornitoreId);
+            bolletta.Movimento = movimento;
+            bolletta.DataPagamento = data;
+        }
+
+        Avanza();
+        return bolletta;
+    }
+
+    /// <summary>
+    /// Ultimo giorno del periodo dell'occorrenza <paramref name="indice"/>: il giorno prima della successiva
+    /// secondo la regola pura (senza limiti, così anche l'ultima rata copre il suo periodo), non oltre la fine.
+    /// </summary>
+    public DateOnly FinePeriodo(int indice)
+    {
+        var fine = Occorrenza(indice + 1).AddDays(-1);
+        return DataFine is { } limite && limite < fine ? limite : fine;
+    }
+
+    private void Avanza()
+    {
         OccorrenzeGenerate++;
         IndiceProssima++;
         AggiornaProssima();
-        return movimento;
     }
 
     /// <summary>Salta la prossima occorrenza senza registrarla: non conta per <see cref="NumeroOccorrenze"/>.</summary>

@@ -158,8 +158,9 @@ public sealed class CategorieTests(DatabaseFixture database) : ApiTestBase(datab
     private static readonly SogliaSpesaRichiesta Annuale3000 = new(PeriodoSoglia.Annuale, 3000m, 90);
 
     private static CategoriaRichiesta Richiesta(
-        CategoriaDto c, List<SogliaSpesaRichiesta>? soglie = null, int? modalita = null, TipoMovimento? tipo = null) =>
-        new(c.Nome, tipo ?? c.Tipo, c.Icona, c.Colore, ModalitaPagamentoId: modalita, Soglie: soglie);
+        CategoriaDto c, List<SogliaSpesaRichiesta>? soglie = null, int? modalita = null, TipoMovimento? tipo = null,
+        int? fornitore = null, string? colore = null) =>
+        new(c.Nome, tipo ?? c.Tipo, c.Icona, colore ?? c.Colore, ModalitaPagamentoId: modalita, Soglie: soglie, FornitoreId: fornitore);
 
     private static async Task<CategoriaDto> LeggiAsync(HttpResponseMessage risposta) =>
         (await risposta.Content.ReadFromJsonAsync<CategoriaDto>(ClientAnagrafiche.Json))!;
@@ -400,5 +401,101 @@ public sealed class CategorieTests(DatabaseFixture database) : ApiTestBase(datab
         var dopo = await LeggiAsync(risposta);
         Assert.Equal(conto.Id, dopo.ModalitaPagamentoId);
         Assert.True(dopo.DiSistema);
+    }
+
+    // categorie — Fornitore abituale della categoria.
+    [Fact]
+    public async Task Associazione_fornitore_abituale()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        var esselunga = await client.CreaFornitoreAsync("Esselunga");
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, fornitore: esselunga.Id));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var dopo = await LeggiAsync(risposta);
+        Assert.Equal((esselunga.Id, "Esselunga"), (dopo.FornitoreId, dopo.FornitoreNome));
+        Assert.Equal("Esselunga", (await SpesaAlimentareAsync(client)).FornitoreNome);
+    }
+
+    [Fact]
+    public async Task Creazione_con_fornitore_abituale()
+    {
+        var client = await NuovoUtenteAsync();
+        var fitClub = await client.CreaFornitoreAsync("FitClub");
+
+        var risposta = await client.PostAsync(client.Categorie, new CategoriaRichiesta("Palestra", TipoMovimento.Uscita, FornitoreId: fitClub.Id));
+
+        Assert.Equal(HttpStatusCode.Created, risposta.StatusCode);
+        Assert.Equal("FitClub", (await LeggiAsync(risposta)).FornitoreNome);
+    }
+
+    [Fact]
+    public async Task Rimozione_fornitore_abituale()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        var esselunga = await client.CreaFornitoreAsync("Esselunga");
+        await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, fornitore: esselunga.Id));
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var dopo = await LeggiAsync(risposta);
+        Assert.Null(dopo.FornitoreId);
+        Assert.Null(dopo.FornitoreNome);
+    }
+
+    [Fact]
+    public async Task Fornitore_disattivato_non_si_associa_ex_novo_ma_resta_se_gia_associato()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        var svago = (await client.CategorieAsync()).Single(c => c.Nome == "Svago");
+        var esselunga = await client.CreaFornitoreAsync("Esselunga");
+        await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, fornitore: esselunga.Id));
+        // Usato dalla categoria: l'eliminazione lo disattiva.
+        await client.EliminaFornitoreAsync(esselunga.Id);
+
+        var exNovo = await client.PutAsync($"{client.Categorie}/{svago.Id}", Richiesta(svago, fornitore: esselunga.Id));
+        var giaAssociato = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, fornitore: esselunga.Id, colore: "#123456"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exNovo.StatusCode);
+        var problema = await exNovo.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>();
+        Assert.Contains("fornitoreId", problema!.Errors.Keys);
+        Assert.Equal(HttpStatusCode.OK, giaAssociato.StatusCode);
+        var dopo = await LeggiAsync(giaAssociato);
+        Assert.Equal(("#123456", esselunga.Id), (dopo.Colore, dopo.FornitoreId));
+    }
+
+    [Fact]
+    public async Task Fornitore_di_un_altra_abitazione_risponde_400_e_non_salva_nulla()
+    {
+        var milano = await NuovoUtenteAsync();
+        var mare = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(milano);
+        var bagni = await mare.CreaFornitoreAsync("Bagni Aurora");
+
+        var modifica = await milano.PutAsync($"{milano.Categorie}/{spesa.Id}", Richiesta(spesa, fornitore: bagni.Id));
+        var crea = await milano.PostAsync(milano.Categorie, new CategoriaRichiesta("Mare", TipoMovimento.Uscita, FornitoreId: bagni.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, modifica.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, crea.StatusCode);
+        Assert.Null((await SpesaAlimentareAsync(milano)).FornitoreId);
+        Assert.DoesNotContain(await milano.CategorieAsync(), c => c.Nome == "Mare");
+    }
+
+    [Fact]
+    public async Task Categoria_di_sistema_accetta_il_fornitore_abituale()
+    {
+        var client = await NuovoUtenteAsync();
+        var utenze = (await client.CategorieAsync()).Single(c => c.Nome == "Utenze");
+        var energiaX = await client.CreaFornitoreAsync("EnergiaX");
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{utenze.Id}", Richiesta(utenze, fornitore: energiaX.Id));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.Equal(energiaX.Id, (await LeggiAsync(risposta)).FornitoreId);
     }
 }

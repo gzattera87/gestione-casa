@@ -22,8 +22,8 @@ public static class CasaBollette
         return (await risposta.Content.ReadFromJsonAsync<UtenzaDto>(ClientAnagrafiche.Json))!;
     }
 
-    public static Task<UtenzaDto> LuceAsync(this CasaDiProva casa, string nome = "Luce casa") =>
-        casa.CreaUtenzaAsync(new UtenzaRichiesta(nome, TipoUtenza.Luce, "EnergiaX", "IT001E12345678"));
+    public static Task<UtenzaDto> LuceAsync(this CasaDiProva casa, string nome = "Luce casa", int? fornitoreId = null) =>
+        casa.CreaUtenzaAsync(new UtenzaRichiesta(nome, TipoUtenza.Luce, fornitoreId, "IT001E12345678"));
 
     public static async Task<BollettaDto> CreaBollettaAsync(this CasaDiProva casa, BollettaRichiesta richiesta)
     {
