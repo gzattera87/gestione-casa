@@ -20,7 +20,8 @@ RUN dotnet publish src/Casa.Api/Casa.Api.csproj \
     -p:PublishReadyToRun=true \
     -o /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS final
+# Variante "extra": include tzdata, necessario per il fuso Europe/Rome (Calendario.OggiItalia).
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS final
 WORKDIR /app
 # Cloud Run inoltra le richieste sulla porta 8080 (default delle immagini aspnet).
 ENV ASPNETCORE_HTTP_PORTS=8080
