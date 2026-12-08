@@ -32,7 +32,7 @@ env:
   DOTNET_NOLOGO: true
   # Database di riferimento: "dev" (branch Neon dev) o "produzione" (branch production).
   # In dev il frontend mostra un'etichetta DEV.
-  AMBIENTE: dev
+  AMBIENTE: produzione
 
 defaults:
   run:
