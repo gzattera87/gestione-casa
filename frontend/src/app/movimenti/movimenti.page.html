@@ -79,7 +79,16 @@
             <ion-icon aria-hidden="true" [name]="icona(m)"></ion-icon>
           </span>
           <ion-label>
-            <h2>{{ m.descrizione || m.categoriaNome || 'Giroconto' }}</h2>
+            <h2>
+              {{ m.descrizione || m.categoriaNome || 'Giroconto' }} @if (m.movimentoRicorrenteId) {
+              <ion-icon
+                name="repeat-outline"
+                class="ricorrente"
+                role="img"
+                [attr.aria-label]="'Da ricorrenza: ' + m.ricorrenzaNome"
+              ></ion-icon>
+              }
+            </h2>
             <p>
               @if (m.tipo === 'Giroconto') { {{ m.modalitaNome }} → {{ m.modalitaDestinazioneNome }} } @else { @if
               (m.descrizione) { {{ m.categoriaNome }} · }{{ m.modalitaNome }} } · {{ m.creatoDaNome }}

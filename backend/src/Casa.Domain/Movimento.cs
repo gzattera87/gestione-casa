@@ -31,6 +31,16 @@ public class Movimento : Entita, IDiAbitazione
 
     public string? Descrizione { get; set; }
 
+    /// <summary>Ricorrenza che ha generato il movimento (null per i movimenti inseriti a mano).</summary>
+    public int? MovimentoRicorrenteId { get; set; }
+    public MovimentoRicorrente? MovimentoRicorrente { get; set; }
+
+    /// <summary>
+    /// Data prevista dell'occorrenza generata: resta anche se l'utente cambia <see cref="Data"/>,
+    /// e con <see cref="MovimentoRicorrenteId"/> garantisce che l'occorrenza sia registrata una volta sola.
+    /// </summary>
+    public DateOnly? DataOccorrenza { get; set; }
+
     /// <summary>Bolletta pagata con questo movimento: si modifica o elimina solo dalla bolletta.</summary>
     public Bolletta? Bolletta { get; set; }
 }

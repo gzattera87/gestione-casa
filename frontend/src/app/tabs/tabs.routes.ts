@@ -48,6 +48,10 @@ export const routes: Routes = [
         loadComponent: () => import('../anagrafiche/utenze.page').then((m) => m.UtenzePage),
       },
       {
+        path: 'impostazioni/ricorrenze',
+        loadComponent: () => import('../anagrafiche/ricorrenze.page').then((m) => m.RicorrenzePage),
+      },
+      {
         path: '',
         redirectTo: '/tabs/movimenti',
         pathMatch: 'full',

@@ -4,6 +4,7 @@ using Casa.Api.Movimenti;
 using Casa.Domain;
 using Casa.Tests.Anagrafiche;
 using Casa.Tests.Infrastruttura;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Casa.Tests.Movimenti;
 
@@ -47,7 +48,8 @@ public sealed class CasaDiProva
         (await Client.Http.GetFromJsonAsync<SaldiDto>(Saldi, ClientAnagrafiche.Json))!;
 }
 
-public abstract class MovimentiTestBase(DatabaseFixture database) : ApiTestBase(database)
+public abstract class MovimentiTestBase(DatabaseFixture database, Action<IServiceCollection>? servizi = null)
+    : ApiTestBase(database, servizi)
 {
     protected static readonly DateOnly Gennaio10 = new(2027, 1, 10);
 

@@ -145,6 +145,9 @@ export interface Movimento {
   bollettaId?: number | null;
   /** Soglie raggiunte: solo nella risposta di creazione e modifica (vuoto o assente altrove). */
   avvisiSoglia?: AvvisoSoglia[];
+  /** Ricorrenza che ha generato il movimento (null per i movimenti inseriti a mano). */
+  movimentoRicorrenteId?: number | null;
+  ricorrenzaNome?: string | null;
 }
 
 /** Body di creazione e modifica di un movimento. */
@@ -174,6 +177,66 @@ export interface FiltriMovimenti {
   modalitaId?: number | null;
   creatoDa?: number | null;
   testo?: string | null;
+}
+
+/** Unità di ripetizione: ogni N settimane, mesi o anni. */
+export type FrequenzaRicorrenza = 'Settimanale' | 'Mensile' | 'Annuale';
+
+/** Movimento ricorrente (affitto, abbonamenti, rate): i movimenti dovuti si registrano in automatico. */
+export interface Ricorrenza {
+  id: number;
+  nome: string;
+  tipo: TipoMovimento;
+  importo: number;
+  categoriaId: number | null;
+  categoriaNome: string | null;
+  modalitaPagamentoId: number;
+  modalitaNome: string;
+  modalitaDestinazioneId: number | null;
+  modalitaDestinazioneNome: string | null;
+  descrizione: string | null;
+  frequenza: FrequenzaRicorrenza;
+  /** Ogni quante settimane, mesi o anni (1–52). */
+  intervallo: number;
+  /** Date ISO (yyyy-MM-dd). */
+  dataInizio: string;
+  dataFine: string | null;
+  /** Numero di movimenti da generare (le rate); alternativo a `dataFine`. */
+  numeroOccorrenze: number | null;
+  /** False = sospesa (o disattivata dopo l'eliminazione). */
+  attiva: boolean;
+  conclusa: boolean;
+  prossimaData: string | null;
+  /** Fino a tre date previste. */
+  prossimeDate: string[];
+  occorrenzeGenerate: number;
+  /** Occorrenze dovute non registrate (es. di una ricorrenza sospesa). */
+  arretrati: number;
+}
+
+/** Body di creazione e modifica di una ricorrenza. */
+export interface RicorrenzaRichiesta {
+  nome: string;
+  tipo: TipoMovimento;
+  importo: number;
+  categoriaId: number | null;
+  modalitaPagamentoId: number;
+  modalitaDestinazioneId: number | null;
+  descrizione: string | null;
+  frequenza: FrequenzaRicorrenza;
+  intervallo: number;
+  dataInizio: string;
+  dataFine: string | null;
+  numeroOccorrenze: number | null;
+}
+
+/** Alla riattivazione: registrare gli arretrati o ripartire da oggi saltandoli. */
+export type ArretratiRiattivazione = 'Registra' | 'Salta';
+
+/** Risposta di POST /ricorrenze/esegui. */
+export interface Esecuzione {
+  movimentiCreati: number;
+  ricorrenze: { id: number; nome: string; creati: number; avvisi: string[] }[];
 }
 
 export interface SaldoModalita {

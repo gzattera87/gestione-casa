@@ -83,6 +83,11 @@
       </ion-item>
     </ion-list>
 
+    @if (movimento()?.ricorrenzaNome; as ricorrenza) {
+      <ion-note class="ion-padding-horizontal da-ricorrenza" style="display: block"
+        >Da ricorrenza: {{ ricorrenza }}. Le modifiche valgono solo per questo movimento.</ion-note
+      >
+    }
     @if (giroconto()) {
       <ion-note class="ion-padding-horizontal"
         >Il giroconto sposta denaro tra due modalità: non è né un'entrata né un'uscita.</ion-note

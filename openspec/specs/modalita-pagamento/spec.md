@@ -1,7 +1,7 @@
 # modalita-pagamento Specification
 
 ## Purpose
-TBD - created by archiving change add-anagrafiche. Update Purpose after archive.
+Descrivere i mezzi con cui l'abitazione incassa e paga (conti, carte, contanti, portafogli digitali), con titolare, saldo iniziale e modalità predefinita, e calcolarne il saldo corrente a partire dai movimenti registrati.
 
 ## Requirements
 
@@ -52,7 +52,8 @@ nei nuovi movimenti.
 - **THEN** "Satispay" diventa predefinita e "Conto BancaX" non lo è più
 
 ### Requirement: Disattivazione invece di cancellazione
-Il sistema MUST disattivare, e non cancellare, una modalità usata da movimenti.
+Il sistema MUST disattivare, e non cancellare, una modalità usata da movimenti, oppure
+indicata come modalità abituale da un'utenza o da una categoria.
 
 #### Scenario: Eliminazione di modalità usata
 - **WHEN** l'utente elimina una modalità con movimenti associati
@@ -61,6 +62,11 @@ Il sistema MUST disattivare, e non cancellare, una modalità usata da movimenti.
 #### Scenario: Eliminazione di modalità mai usata
 - **WHEN** l'utente elimina una modalità senza movimenti
 - **THEN** il sistema la cancella
+
+#### Scenario: Modalità abituale di una categoria
+- **WHEN** l'utente elimina "Bancomat", senza movimenti ma modalità abituale di "Spesa alimentare"
+- **THEN** il sistema imposta `Attiva = false` e la categoria mantiene l'associazione
+- **AND** il nuovo movimento in "Spesa alimentare" propone la modalità predefinita
 
 ### Requirement: Modalità iniziali
 Alla creazione di un'abitazione il sistema SHALL creare le modalità "Conto corrente" (Conto,

@@ -377,6 +377,9 @@ namespace Casa.Infrastructure.Migrations
                     b.Property<DateOnly>("Data")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("DataOccorrenza")
+                        .HasColumnType("date");
+
                     b.Property<string>("Descrizione")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -393,6 +396,9 @@ namespace Casa.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("ModificatoIl")
                         .HasColumnType("timestamptz");
 
+                    b.Property<int?>("MovimentoRicorrenteId")
+                        .HasColumnType("integer");
+
                     b.Property<short>("Tipo")
                         .HasColumnType("smallint");
 
@@ -407,6 +413,12 @@ namespace Casa.Infrastructure.Migrations
 
                     b.HasIndex("AbitazioneId", "ModalitaPagamentoId");
 
+                    b.HasIndex("AbitazioneId", "MovimentoRicorrenteId");
+
+                    b.HasIndex("MovimentoRicorrenteId", "DataOccorrenza")
+                        .IsUnique()
+                        .HasFilter("\"MovimentoRicorrenteId\" IS NOT NULL");
+
                     b.HasIndex("AbitazioneId", "CategoriaId", "Data");
 
                     b.ToTable("Movimento", t =>
@@ -415,7 +427,114 @@ namespace Casa.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_Movimento_Importo", "\"Importo\" > 0");
 
+                            t.HasCheckConstraint("CK_Movimento_Ricorrenza", "(\"MovimentoRicorrenteId\" IS NULL) = (\"DataOccorrenza\" IS NULL)");
+
                             t.HasCheckConstraint("CK_Movimento_Tipo", "\"Tipo\" IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("Casa.Domain.MovimentoRicorrente", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AbitazioneId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Attiva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int?>("CategoriaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CreatoDaUtenteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateOnly?>("DataFine")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("DataInizio")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Descrizione")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<short>("Frequenza")
+                        .HasColumnType("smallint");
+
+                    b.Property<decimal>("Importo")
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<short>("IndiceProssima")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0);
+
+                    b.Property<short>("Intervallo")
+                        .HasColumnType("smallint");
+
+                    b.Property<int?>("ModalitaDestinazioneId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ModalitaPagamentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ModificatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<short?>("NumeroOccorrenze")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("OccorrenzeGenerate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0);
+
+                    b.Property<DateOnly?>("ProssimaData")
+                        .HasColumnType("date");
+
+                    b.Property<short>("Tipo")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatoDaUtenteId");
+
+                    b.HasIndex("AbitazioneId", "CategoriaId");
+
+                    b.HasIndex("AbitazioneId", "ModalitaDestinazioneId");
+
+                    b.HasIndex("AbitazioneId", "ModalitaPagamentoId");
+
+                    b.HasIndex("AbitazioneId", "Attiva", "ProssimaData");
+
+                    b.ToTable("MovimentoRicorrente", t =>
+                        {
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Coerenza", "(\"Tipo\" IN (1, 2) AND \"CategoriaId\" IS NOT NULL AND \"ModalitaDestinazioneId\" IS NULL)\nOR (\"Tipo\" = 3 AND \"CategoriaId\" IS NULL AND \"ModalitaDestinazioneId\" IS NOT NULL\n    AND \"ModalitaDestinazioneId\" <> \"ModalitaPagamentoId\")");
+
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Fine", "(\"DataFine\" IS NULL OR \"NumeroOccorrenze\" IS NULL)\nAND (\"DataFine\" IS NULL OR \"DataFine\" >= \"DataInizio\")\nAND (\"NumeroOccorrenze\" IS NULL OR \"NumeroOccorrenze\" BETWEEN 1 AND 600)");
+
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Frequenza", "\"Frequenza\" IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Importo", "\"Importo\" > 0");
+
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Intervallo", "\"Intervallo\" BETWEEN 1 AND 52");
+
+                            t.HasCheckConstraint("CK_MovimentoRicorrente_Tipo", "\"Tipo\" IN (1, 2, 3)");
                         });
                 });
 
@@ -706,6 +825,57 @@ namespace Casa.Infrastructure.Migrations
                         .HasPrincipalKey("AbitazioneId", "Id")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("Casa.Domain.MovimentoRicorrente", "MovimentoRicorrente")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "MovimentoRicorrenteId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Categoria");
+
+                    b.Navigation("CreatoDa");
+
+                    b.Navigation("ModalitaDestinazione");
+
+                    b.Navigation("ModalitaPagamento");
+
+                    b.Navigation("MovimentoRicorrente");
+                });
+
+            modelBuilder.Entity("Casa.Domain.MovimentoRicorrente", b =>
+                {
+                    b.HasOne("Casa.Domain.Abitazione", null)
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Utente", "CreatoDa")
+                        .WithMany()
+                        .HasForeignKey("CreatoDaUtenteId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Categoria", "Categoria")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "CategoriaId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Casa.Domain.ModalitaPagamento", "ModalitaDestinazione")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "ModalitaDestinazioneId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Casa.Domain.ModalitaPagamento", "ModalitaPagamento")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "ModalitaPagamentoId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_MovimentoRicorrente_ModalitaPagamento_AbitazioneId_Modalit~1");
 
                     b.Navigation("Categoria");
 

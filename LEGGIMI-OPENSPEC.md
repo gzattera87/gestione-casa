@@ -57,11 +57,22 @@ Regole chiave:
 Regola d'oro: se durante lo sviluppo cambi idea su un comportamento, aggiorna
 prima la spec della change, poi il codice.
 
-## Prossime change (da creare con `/opsx:propose`)
+## Prossime change (già create in `openspec/changes/`, ordine consigliato)
 
-- `add-movimenti-ricorrenti`: affitto, abbonamenti, rate.
-- `add-promemoria-scadenze`: notifica push (FCM) ai membri per bollette in scadenza.
-- `add-allegati-bollette`: PDF/foto della bolletta (Firebase Storage).
-- `add-import-csv`: import dell'estratto conto della banca.
-- `add-ripartizione-spese`: chi deve quanto a chi tra i membri (stile Splitwise).
-- `add-offline`: inserimento offline con sincronizzazione.
+Prima di iniziarle conviene archiviare `modifica-features` e `add-sblocco-biometrico`:
+le nuove change aggiungono solo requisiti (`ADDED`) e non riscrivono quelli già toccati.
+
+1. `add-movimenti-ricorrenti`: affitto, abbonamenti, rate; generazione idempotente
+   all'apertura dell'app.
+2. `add-allegati-bollette`: PDF/foto della bolletta su Firebase Storage, solo tramite API
+   (richiede il piano Blaze sul progetto Firebase).
+3. `add-promemoria-scadenze`: notifica push (FCM) ai membri per bollette in scadenza, job
+   giornaliero con Cloud Scheduler (inizia con uno spike sul service worker).
+4. `add-import-csv`: import dell'estratto conto della banca con profili, regole e
+   rilevamento dei doppioni.
+5. `add-ripartizione-spese`: chi deve quanto a chi tra i membri (stile Splitwise).
+6. `add-offline`: inserimento offline dei movimenti con sincronizzazione (per ultima:
+   tocca il salvataggio dei movimenti arricchito dalle change precedenti).
+
+Per ognuna: `openspec show <change>`, eventuale revisione con `/opsx:explore`, poi
+`/opsx:apply <change>` e, a test verdi, `/opsx:archive <change>`.

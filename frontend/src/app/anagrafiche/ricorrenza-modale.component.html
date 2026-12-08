@@ -1,0 +1,168 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ ricorrenza() ? 'Modifica ricorrenza' : 'Nuova ricorrenza' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar>
+    <ion-segment [formControl]="form.controls.tipo" aria-label="Tipo di movimento">
+      <ion-segment-button value="Uscita"><ion-label>Uscita</ion-label></ion-segment-button>
+      <ion-segment-button value="Entrata"><ion-label>Entrata</ion-label></ion-segment-button>
+      <ion-segment-button value="Giroconto"><ion-label>Giroconto</ion-label></ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="nome"
+          label="Nome"
+          labelPlacement="stacked"
+          placeholder="Es. Affitto, Palestra, Rata divano"
+          [maxlength]="80"
+          errorText="Inserisci il nome."
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="importo"
+          label="Importo (€)"
+          labelPlacement="stacked"
+          inputmode="decimal"
+          placeholder="0,00"
+          errorText="Inserisci un importo maggiore di zero, con al massimo due decimali."
+          class="importo"
+        ></ion-input>
+      </ion-item>
+      @if (!giroconto()) {
+        <ion-item>
+          <ion-select formControlName="categoriaId" label="Categoria" interface="action-sheet" placeholder="Scegli">
+            @for (c of categorieProposte(); track c.id) {
+              <ion-select-option [value]="c.id">{{ c.nome }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
+      <ion-item>
+        <ion-select
+          formControlName="modalitaPagamentoId"
+          class="modalita-pagamento"
+          [label]="giroconto() ? 'Da' : 'Pagato con'"
+          interface="action-sheet"
+          placeholder="Scegli"
+        >
+          @for (m of modalitaProposte(); track m.id) {
+            <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      @if (giroconto()) {
+        <ion-item class="destinazione">
+          <ion-select formControlName="modalitaDestinazioneId" label="A" interface="action-sheet" placeholder="Scegli">
+            @for (m of modalitaProposte(); track m.id) {
+              <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
+      <ion-item>
+        <ion-input
+          formControlName="descrizione"
+          label="Descrizione"
+          labelPlacement="stacked"
+          placeholder="Facoltativa, copiata nei movimenti"
+          [maxlength]="200"
+        ></ion-input>
+      </ion-item>
+    </ion-list>
+
+    <ion-list [inset]="true">
+      <ion-list-header>
+        <ion-label>Ripetizione</ion-label>
+      </ion-list-header>
+      <ion-item>
+        <ion-select formControlName="frequenza" label="Frequenza" interface="popover">
+          <ion-select-option value="Settimanale">Settimanale</ion-select-option>
+          <ion-select-option value="Mensile">Mensile</ion-select-option>
+          <ion-select-option value="Annuale">Annuale</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="intervallo"
+          type="number"
+          inputmode="numeric"
+          [min]="1"
+          [max]="52"
+          label="Ogni"
+          errorText="Da 1 a 52."
+          class="intervallo"
+        ></ion-input>
+        <ion-note slot="end">{{ unita() }}</ion-note>
+      </ion-item>
+      <ion-item>
+        <ion-input formControlName="dataInizio" type="date" label="Prima data" labelPlacement="stacked"></ion-input>
+      </ion-item>
+      <ion-item lines="none">
+        <ion-label>Fine</ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-segment [formControl]="form.controls.fine" aria-label="Fine della ricorrenza">
+          <ion-segment-button value="Nessuna"><ion-label>Nessuna</ion-label></ion-segment-button>
+          <ion-segment-button value="Data"><ion-label>Data</ion-label></ion-segment-button>
+          <ion-segment-button value="Numero"><ion-label>Numero</ion-label></ion-segment-button>
+        </ion-segment>
+      </ion-item>
+      @if (fine() === 'Data') {
+        <ion-item>
+          <ion-input formControlName="dataFine" type="date" label="Ultima data" labelPlacement="stacked"></ion-input>
+        </ion-item>
+      }
+      @if (fine() === 'Numero') {
+        <ion-item>
+          <ion-input
+            formControlName="numeroOccorrenze"
+            type="number"
+            inputmode="numeric"
+            [min]="1"
+            [max]="600"
+            label="Numero di occorrenze"
+            labelPlacement="stacked"
+            placeholder="Es. 12 rate"
+          ></ion-input>
+        </ion-item>
+      }
+    </ion-list>
+
+    <ion-list [inset]="true" class="anteprima" aria-live="polite">
+      <ion-list-header>
+        <ion-label>Prossime date{{ ripetizione() ? ' · ' + ripetizione() : '' }}</ion-label>
+      </ion-list-header>
+      @for (data of anteprima(); track $index) {
+        <ion-item class="data-prevista">
+          <ion-label>{{ data }}</ion-label>
+        </ion-item>
+      } @empty {
+        <ion-item>
+          <ion-label color="medium">Completa la ripetizione per vedere le date.</ion-label>
+        </ion-item>
+      }
+    </ion-list>
+
+    @if (ricorrenza()) {
+      <ion-note class="ion-padding-horizontal" style="display: block"
+        >Le modifiche valgono per le prossime occorrenze: i movimenti già registrati restano come sono.</ion-note
+      >
+    }
+    @if (errore(); as messaggio) {
+      <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+    }
+  </form>
+</ion-content>

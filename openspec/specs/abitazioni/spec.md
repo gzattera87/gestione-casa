@@ -1,7 +1,7 @@
 # abitazioni Specification
 
 ## Purpose
-TBD - created by archiving change setup-fondamenta. Update Purpose after archive.
+Organizzare tutti i dati economici della casa per abitazione e permettere a più persone di gestirli insieme: creare e selezionare abitazioni, invitare membri tramite link, gestirne i ruoli e garantire che ogni abitazione abbia sempre almeno un Amministratore.
 
 ## Requirements
 

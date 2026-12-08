@@ -1,7 +1,7 @@
 # autenticazione Specification
 
 ## Purpose
-TBD - created by archiving change setup-fondamenta. Update Purpose after archive.
+Consentire l'accesso all'app solo tramite account Google (Firebase Authentication), proteggere le API richiedendo un utente autenticato, esporre il profilo dell'utente corrente e mantenere la sessione attiva sull'app tra un utilizzo e l'altro.
 
 ## Requirements
 

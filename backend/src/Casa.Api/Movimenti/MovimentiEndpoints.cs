@@ -26,7 +26,9 @@ public sealed record MovimentoDto(
     string? Descrizione,
     DateTimeOffset CreatoIl,
     DateTimeOffset ModificatoIl,
-    int? BollettaId = null)
+    int? BollettaId = null,
+    int? MovimentoRicorrenteId = null,
+    string? RicorrenzaNome = null)
 {
     /// <summary>Soglie di spesa raggiunte: valorizzato solo in creazione e modifica.</summary>
     public List<AvvisoSogliaDto> AvvisiSoglia { get; init; } = [];
@@ -49,34 +51,14 @@ public sealed record MovimentoRichiesta(
     int? CategoriaId,
     int ModalitaPagamentoId,
     int? ModalitaDestinazioneId = null,
-    string? Descrizione = null);
+    string? Descrizione = null) : IDatiMovimento;
 
 public sealed class MovimentoRichiestaValidator : AbstractValidator<MovimentoRichiesta>
 {
     public MovimentoRichiestaValidator()
     {
-        RuleFor(r => r.Tipo).IsInEnum();
         RuleFor(r => r.Data).NotEqual(default(DateOnly)).WithMessage("La data è obbligatoria.");
-        RuleFor(r => r.Importo)
-            .GreaterThan(0).WithMessage("L'importo deve essere maggiore di zero.")
-            .PrecisionScale(12, 2, ignoreTrailingZeros: true)
-            .WithMessage("L'importo ha al massimo 10 cifre intere e 2 decimali.");
-        RuleFor(r => r.ModalitaPagamentoId).GreaterThan(0).WithMessage("La modalità di pagamento è obbligatoria.");
-        RuleFor(r => r.Descrizione).MaximumLength(Movimento.LunghezzaDescrizione);
-
-        When(r => r.Tipo is TipoMovimento.Entrata or TipoMovimento.Uscita, () =>
-        {
-            RuleFor(r => r.CategoriaId).NotNull().WithMessage("La categoria è obbligatoria.");
-            RuleFor(r => r.ModalitaDestinazioneId).Null().WithMessage("Solo un giroconto ha una modalità di destinazione.");
-        });
-
-        When(r => r.Tipo == TipoMovimento.Giroconto, () =>
-        {
-            RuleFor(r => r.CategoriaId).Null().WithMessage("Un giroconto non ha categoria.");
-            RuleFor(r => r.ModalitaDestinazioneId)
-                .NotNull().WithMessage("La modalità di destinazione è obbligatoria.")
-                .NotEqual(r => r.ModalitaPagamentoId).WithMessage("Origine e destinazione devono essere diverse.");
-        });
+        Include(new DatiMovimentoValidator());
     }
 }
 
@@ -239,69 +221,17 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         Problemi.Conflitto(
             $"Il movimento è il pagamento di una bolletta: per {azione} modifica la bolletta o annullane il pagamento dalla scheda Bollette.");
 
-    /// <summary>
-    /// Le anagrafiche devono esistere nell'abitazione corrente (il filtro globale esclude le altre),
-    /// la categoria deve essere del tipo del movimento ed entrambe devono essere attive.
-    /// In modifica si accetta un'anagrafica disattivata se è quella già associata al movimento.
-    /// </summary>
-    private static async Task<Dictionary<string, string[]>> VerificaRiferimentiAsync(
-        CasaDbContext db, MovimentoRichiesta richiesta, Movimento? esistente, CancellationToken ct)
-    {
-        var errori = new Dictionary<string, string[]>();
+    /// <summary>In modifica si accettano le anagrafiche disattivate già associate al movimento.</summary>
+    private static Task<Dictionary<string, string[]>> VerificaRiferimentiAsync(
+        CasaDbContext db, MovimentoRichiesta richiesta, Movimento? esistente, CancellationToken ct) =>
+        db.VerificaRiferimentiAsync(
+            richiesta,
+            esistente is null
+                ? AnagraficheAssociate.Nessuna
+                : new AnagraficheAssociate(esistente.CategoriaId, esistente.ModalitaPagamentoId, esistente.ModalitaDestinazioneId),
+            ct);
 
-        if (richiesta.CategoriaId is { } categoriaId)
-        {
-            var categoria = await db.Categorie.AsNoTracking()
-                .Where(c => c.Id == categoriaId)
-                .Select(c => new { c.Tipo, c.Attiva })
-                .SingleOrDefaultAsync(ct);
-            if (categoria is null)
-            {
-                errori["categoriaId"] = ["La categoria non esiste in questa abitazione."];
-            }
-            else if (categoria.Tipo != richiesta.Tipo)
-            {
-                errori["categoriaId"] = [$"La categoria è di tipo {categoria.Tipo}, il movimento di tipo {richiesta.Tipo}."];
-            }
-            else if (!categoria.Attiva && esistente?.CategoriaId != categoriaId)
-            {
-                errori["categoriaId"] = ["La categoria è disattivata."];
-            }
-        }
-
-        await VerificaModalitaAsync(db, "modalitaPagamentoId", richiesta.ModalitaPagamentoId,
-            [esistente?.ModalitaPagamentoId, esistente?.ModalitaDestinazioneId], errori, ct);
-        if (richiesta.ModalitaDestinazioneId is { } destinazioneId)
-        {
-            await VerificaModalitaAsync(db, "modalitaDestinazioneId", destinazioneId,
-                [esistente?.ModalitaPagamentoId, esistente?.ModalitaDestinazioneId], errori, ct);
-        }
-
-        return errori;
-    }
-
-    private static async Task VerificaModalitaAsync(
-        CasaDbContext db,
-        string campo,
-        int modalitaId,
-        int?[] giaAssociate,
-        Dictionary<string, string[]> errori,
-        CancellationToken ct)
-    {
-        var attiva = await db.ModalitaPagamento.AsNoTracking()
-            .Where(m => m.Id == modalitaId)
-            .Select(m => (bool?)m.Attiva)
-            .SingleOrDefaultAsync(ct);
-        if (attiva is null)
-        {
-            errori[campo] = ["La modalità di pagamento non esiste in questa abitazione."];
-        }
-        else if (attiva == false && !giaAssociate.Contains(modalitaId))
-        {
-            errori[campo] = ["La modalità di pagamento è disattivata."];
-        }
-    }
-
+    /// <summary>Il collegamento a una ricorrenza (se generato) non cambia: si modificano solo i dati.</summary>
     private static void Applica(Movimento movimento, MovimentoRichiesta richiesta)
     {
         movimento.Tipo = richiesta.Tipo;
@@ -310,7 +240,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         movimento.CategoriaId = richiesta.CategoriaId;
         movimento.ModalitaPagamentoId = richiesta.ModalitaPagamentoId;
         movimento.ModalitaDestinazioneId = richiesta.ModalitaDestinazioneId;
-        movimento.Descrizione = string.IsNullOrWhiteSpace(richiesta.Descrizione) ? null : richiesta.Descrizione.Trim();
+        movimento.Descrizione = VerificheMovimento.PulisciDescrizione(richiesta.Descrizione);
     }
 
     /// <summary>Rende letterali i caratteri speciali di LIKE (%, _ e il carattere di escape).</summary>
@@ -337,7 +267,9 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             x.Descrizione,
             x.CreatoIl,
             x.ModificatoIl,
-            x.Bolletta == null ? null : x.Bolletta.Id);
+            x.Bolletta == null ? null : x.Bolletta.Id,
+            x.MovimentoRicorrenteId,
+            x.MovimentoRicorrente == null ? null : x.MovimentoRicorrente.Nome);
 
     private static ProblemHttpResult NonTrovato() => Problemi.NonTrovato("Movimento non trovato");
 }

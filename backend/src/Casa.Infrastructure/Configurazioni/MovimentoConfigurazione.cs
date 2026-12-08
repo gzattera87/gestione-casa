@@ -25,7 +25,12 @@ internal sealed class MovimentoConfigurazione : IEntityTypeConfiguration<Movimen
                 OR ("Tipo" = 3 AND "CategoriaId" IS NULL AND "ModalitaDestinazioneId" IS NOT NULL
                     AND "ModalitaDestinazioneId" <> "ModalitaPagamentoId")
                 """);
+            t.HasCheckConstraint(
+                "CK_Movimento_Ricorrenza",
+                "(\"MovimentoRicorrenteId\" IS NULL) = (\"DataOccorrenza\" IS NULL)");
         });
+
+        builder.Property(m => m.DataOccorrenza).HasColumnType("date");
 
         builder.HasOne<Abitazione>()
             .WithMany()
@@ -51,6 +56,20 @@ internal sealed class MovimentoConfigurazione : IEntityTypeConfiguration<Movimen
             .HasForeignKey(m => new { m.AbitazioneId, m.ModalitaDestinazioneId })
             .HasPrincipalKey(p => new { p.AbitazioneId, p.Id })
             .OnDelete(DeleteBehavior.NoAction);
+
+        // Ricorrenza che l'ha generato: stessa abitazione. I movimenti restano anche se la ricorrenza
+        // è disattivata; una ricorrenza con movimenti non si cancella (NO ACTION).
+        builder.HasOne(m => m.MovimentoRicorrente)
+            .WithMany()
+            .HasForeignKey(m => new { m.AbitazioneId, m.MovimentoRicorrenteId })
+            .HasPrincipalKey(r => new { r.AbitazioneId, r.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Idempotenza della generazione: ogni occorrenza di una ricorrenza al più una volta,
+        // anche con richieste concorrenti.
+        builder.HasIndex(m => new { m.MovimentoRicorrenteId, m.DataOccorrenza })
+            .IsUnique()
+            .HasFilter("\"MovimentoRicorrenteId\" IS NOT NULL");
 
         builder.HasOne(m => m.CreatoDa)
             .WithMany()
