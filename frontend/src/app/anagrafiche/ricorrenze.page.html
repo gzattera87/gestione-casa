@@ -1,0 +1,75 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/impostazioni" text="Impostazioni"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Movimenti ricorrenti</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (ricorrenze(); as elenco) { @if (elenco.length === 0) {
+  <ion-text color="medium" class="vuoto"
+    ><p>Nessun movimento ricorrente. Aggiungi affitto, abbonamenti o rate con il pulsante +.</p></ion-text
+  >
+  } @else {
+  <ion-list [inset]="true">
+    @for (r of elenco; track r.id) {
+    <ion-item-sliding #sliding>
+      <ion-item
+        [button]="true"
+        [detail]="false"
+        class="ricorrenza"
+        [class.inattiva]="!r.attiva || r.conclusa"
+        (click)="apri(r)"
+      >
+        <ion-icon aria-hidden="true" name="repeat" slot="start"></ion-icon>
+        <ion-label>
+          <h2>{{ r.nome }}</h2>
+          <p class="dettaglio">{{ dettaglio(r) }}</p>
+        </ion-label>
+        <ion-note slot="end" class="stato">{{ stato(r) }}</ion-note>
+      </ion-item>
+      <ion-item-options side="end">
+        @if (r.attiva && !r.conclusa) {
+        <ion-item-option color="medium" (click)="salta(r, sliding)">
+          <ion-icon slot="top" name="play-skip-forward" aria-hidden="true"></ion-icon>
+          Salta
+        </ion-item-option>
+        <ion-item-option color="warning" (click)="sospendi(r, sliding)">
+          <ion-icon slot="top" name="pause" aria-hidden="true"></ion-icon>
+          Sospendi
+        </ion-item-option>
+        } @if (!r.attiva && !r.conclusa) {
+        <ion-item-option color="success" (click)="riattiva(r, sliding)">
+          <ion-icon slot="top" name="play" aria-hidden="true"></ion-icon>
+          Riattiva
+        </ion-item-option>
+        }
+        <ion-item-option color="danger" (click)="elimina(r, sliding)">
+          <ion-icon slot="top" name="trash" aria-hidden="true"></ion-icon>
+          Elimina
+        </ion-item-option>
+      </ion-item-options>
+    </ion-item-sliding>
+    }
+  </ion-list>
+  <ion-note class="suggerimento">
+    I movimenti dovuti vengono registrati all'apertura della scheda Movimenti. Scorri a sinistra per saltare la prossima
+    occorrenza, sospendere o eliminare: una ricorrenza che ha già registrato movimenti viene disattivata e i movimenti
+    restano.
+  </ion-note>
+  } } @else {
+  <ion-list [inset]="true">
+    @for (i of [1, 2, 3]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="apri()" aria-label="Nuova ricorrenza">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

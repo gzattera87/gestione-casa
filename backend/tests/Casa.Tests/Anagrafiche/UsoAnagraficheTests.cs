@@ -100,4 +100,32 @@ public sealed class UsoAnagraficheRealeTests(DatabaseFixture database) : ApiTest
         var dopo = (await client.CategorieAsync()).Single(c => c.Id == spesa.Id);
         Assert.Equal(bancomat.Id, dopo.ModalitaPagamentoId);
     }
+
+    [Fact]
+    public async Task Modalita_usata_solo_da_una_ricorrenza_si_disattiva_e_non_si_cancella()
+    {
+        var client = await ClientAnagrafiche.CreaAsync(Factory.ClientPer(TokenDiProva.NuovoUid()));
+        var bancomat = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Bancomat", TipoModalita.Carta));
+        var casa = (await client.CategorieAsync()).Single(c => c.Nome == "Casa");
+        await Ricorrenze.RicorrenzeDbTests.InserisciRicorrenzaAsync(Factory, client, 2, casa.Id, bancomat.Id, null);
+
+        var risposta = await client.Http.DeleteAsync($"{client.Modalita}/{bancomat.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, risposta.StatusCode);
+        Assert.Contains(await client.ModalitaAsync("?includiInattive=true"), m => m.Id == bancomat.Id && !m.Attiva);
+    }
+
+    [Fact]
+    public async Task Categoria_usata_solo_da_una_ricorrenza_si_disattiva_e_non_si_cancella()
+    {
+        var client = await ClientAnagrafiche.CreaAsync(Factory.ClientPer(TokenDiProva.NuovoUid()));
+        var animali = await client.CreaCategoriaAsync("Animali");
+        var conto = (await client.ModalitaAsync()).Single(m => m.Nome == "Conto corrente");
+        await Ricorrenze.RicorrenzeDbTests.InserisciRicorrenzaAsync(Factory, client, 2, animali.Id, conto.Id, null, "Veterinario");
+
+        var risposta = await client.Http.DeleteAsync($"{client.Categorie}/{animali.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, risposta.StatusCode);
+        Assert.Contains(await client.CategorieAsync("?includiInattive=true"), c => c.Id == animali.Id && !c.Attiva);
+    }
 }

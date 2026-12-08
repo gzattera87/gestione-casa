@@ -4,9 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Casa.Tests.Infrastruttura;
 
 [Collection(DatabaseCollection.Nome)]
-public abstract class ApiTestBase(DatabaseFixture database) : IAsyncLifetime
+/// <param name="servizi">Servizi da sostituire nell'API (es. un TimeProvider finto).</param>
+public abstract class ApiTestBase(DatabaseFixture database, Action<IServiceCollection>? servizi = null) : IAsyncLifetime
 {
-    protected CasaApiFactory Factory { get; } = new(database);
+    protected CasaApiFactory Factory { get; } = new(database, servizi);
 
     public Task InitializeAsync() => Factory.MigraAsync();
 

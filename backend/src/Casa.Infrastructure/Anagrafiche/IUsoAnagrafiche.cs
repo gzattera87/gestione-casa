@@ -14,17 +14,21 @@ public interface IUsoAnagrafiche
 }
 
 /// <summary>
-/// Verifica l'uso nei dati dell'abitazione corrente: movimenti (origine o destinazione per le
-/// modalità) e, per le modalità, utenze o categorie che la indicano come abituale.
+/// Verifica l'uso nei dati dell'abitazione corrente: movimenti e movimenti ricorrenti (origine o
+/// destinazione per le modalità) e, per le modalità, utenze o categorie che la indicano come abituale.
 /// </summary>
 public sealed class UsoAnagraficheMovimenti(CasaDbContext db) : IUsoAnagrafiche
 {
-    public Task<bool> CategoriaUsataAsync(int categoriaId, CancellationToken cancellationToken) =>
-        db.Movimenti.AnyAsync(m => m.CategoriaId == categoriaId, cancellationToken);
+    public async Task<bool> CategoriaUsataAsync(int categoriaId, CancellationToken cancellationToken) =>
+        await db.Movimenti.AnyAsync(m => m.CategoriaId == categoriaId, cancellationToken)
+        || await db.MovimentiRicorrenti.AnyAsync(r => r.CategoriaId == categoriaId, cancellationToken);
 
     public async Task<bool> ModalitaPagamentoUsataAsync(int modalitaPagamentoId, CancellationToken cancellationToken) =>
         await db.Movimenti.AnyAsync(
             m => m.ModalitaPagamentoId == modalitaPagamentoId || m.ModalitaDestinazioneId == modalitaPagamentoId,
+            cancellationToken)
+        || await db.MovimentiRicorrenti.AnyAsync(
+            r => r.ModalitaPagamentoId == modalitaPagamentoId || r.ModalitaDestinazioneId == modalitaPagamentoId,
             cancellationToken)
         || await db.Utenze.AnyAsync(u => u.ModalitaPagamentoId == modalitaPagamentoId, cancellationToken)
         || await db.Categorie.AnyAsync(c => c.ModalitaPagamentoId == modalitaPagamentoId, cancellationToken);

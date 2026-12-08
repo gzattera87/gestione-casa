@@ -36,6 +36,7 @@ import {
   chevronForward,
   funnel,
   pricetag,
+  repeatOutline,
   swapHorizontal,
   swapVertical,
   trash,
@@ -44,6 +45,7 @@ import {
 import { CategorieService } from '../anagrafiche/categorie.service';
 import { registraIconeAnagrafiche } from '../anagrafiche/icone';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
+import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { Categoria, FiltriMovimenti, ModalitaPagamento, MovimentiMese, Movimento } from '../core/modelli';
@@ -106,6 +108,7 @@ export class MovimentiPage implements ViewWillEnter {
   private readonly servizio = inject(MovimentiService);
   private readonly categorieService = inject(CategorieService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
+  private readonly ricorrenzeService = inject(RicorrenzeService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
   private readonly alert = inject(AlertController);
@@ -155,7 +158,17 @@ export class MovimentiPage implements ViewWillEnter {
   private readonly categoriePerId = computed(() => new Map(this.categorie().map((c) => [c.id, c])));
 
   constructor() {
-    addIcons({ add, chevronBack, chevronForward, funnel, pricetag, swapHorizontal, swapVertical, trash });
+    addIcons({
+      add,
+      chevronBack,
+      chevronForward,
+      funnel,
+      pricetag,
+      repeatOutline,
+      swapHorizontal,
+      swapVertical,
+      trash,
+    });
     registraIconeAnagrafiche();
 
     // Ricarica quando cambiano abitazione, mese, filtri o testo cercato.
@@ -167,9 +180,14 @@ export class MovimentiPage implements ViewWillEnter {
         untracked(() => void this.caricaMovimenti(mese, filtri));
       }
     });
+    // Anagrafiche e, alla prima apertura dell'abitazione nella sessione, movimenti ricorrenti dovuti.
     effect(() => {
-      if (this.abitazioneCorrente.abitazioneId() !== null) {
-        untracked(() => void this.caricaAnagrafiche());
+      const abitazioneId = this.abitazioneCorrente.abitazioneId();
+      if (abitazioneId !== null) {
+        untracked(() => {
+          void this.caricaAnagrafiche();
+          void this.generaRicorrenze(abitazioneId);
+        });
       }
     });
   }
@@ -321,6 +339,42 @@ export class MovimentiPage implements ViewWillEnter {
       ]);
       this.categorie.set(categorie);
       this.modalita.set(modalita);
+    } catch (errore) {
+      await this.mostraErrore(errore);
+    }
+  }
+
+  /**
+   * Registra i movimenti ricorrenti dovuti (una volta per abitazione nella sessione): se ne ha
+   * registrati ricarica il mese e lo segnala; gli avvisi (anagrafiche disattivate) in un toast warning.
+   */
+  private async generaRicorrenze(abitazioneId: number): Promise<void> {
+    try {
+      const esito = await this.ricorrenzeService.eseguiUnaVolta(abitazioneId);
+      if (!esito || esito.movimentiCreati === 0 || this.abitazioneCorrente.abitazioneId() !== abitazioneId) {
+        return;
+      }
+      await this.ricarica();
+      const n = esito.movimentiCreati;
+      const conferma = await this.toast.create({
+        message: n === 1 ? 'Registrato 1 movimento ricorrente' : `Registrati ${n} movimenti ricorrenti`,
+        duration: 3000,
+        color: 'success',
+      });
+      await conferma.present();
+
+      const avvisi = esito.ricorrenze.flatMap((r) => r.avvisi);
+      if (avvisi.length > 0) {
+        const avviso = await this.toast.create({
+          message: avvisi.join('\n'),
+          duration: 6000,
+          color: 'warning',
+          buttons: [
+            { text: 'Ricorrenze', handler: () => void this.router.navigateByUrl('/tabs/impostazioni/ricorrenze') },
+          ],
+        });
+        await avviso.present();
+      }
     } catch (errore) {
       await this.mostraErrore(errore);
     }

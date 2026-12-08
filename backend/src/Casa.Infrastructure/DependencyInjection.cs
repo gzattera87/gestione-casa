@@ -2,6 +2,7 @@ using Casa.Domain.Contesto;
 using Casa.Infrastructure.Abitazioni;
 using Casa.Infrastructure.Anagrafiche;
 using Casa.Infrastructure.Contesto;
+using Casa.Infrastructure.Ricorrenze;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IUsoAnagrafiche, UsoAnagraficheMovimenti>();
 
         services.AddScoped<CreazioneAbitazione>();
+        services.AddScoped<IGeneratoreRicorrenze, GeneratoreRicorrenze>();
 
         return services;
     }
