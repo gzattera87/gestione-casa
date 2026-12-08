@@ -66,7 +66,8 @@ Il sistema SHALL registrare, per ogni ricorrenza attiva, un movimento per ogni o
 con data uguale o anteriore a oggi (fuso orario Europe/Rome) non ancora registrata. Ogni
 movimento generato MUST avere la data dell'occorrenza, i dati della ricorrenza, come
 autore il membro che ha creato la ricorrenza e il collegamento alla ricorrenza.
-L'app SHALL richiedere la generazione all'apertura della scheda Movimenti.
+L'app SHALL richiedere la generazione all'apertura della scheda Movimenti e della scheda
+Bollette.
 
 #### Scenario: Prima apertura dopo la scadenza
 - **WHEN** l'affitto del 05/02/2027 non è ancora registrato e un membro apre l'app il 07/02/2027
@@ -85,9 +86,15 @@ L'app SHALL richiedere la generazione all'apertura della scheda Movimenti.
 - **WHEN** la "Rata divano" ha già generato le sue 12 occorrenze
 - **THEN** il sistema non genera altri movimenti e la ricorrenza risulta conclusa
 
+#### Scenario: Apertura dalla scheda Bollette
+- **WHEN** la bolletta di "Internet" del 01/02/2027 è dovuta e un membro apre per prima la
+  scheda Bollette
+- **THEN** il sistema la registra e l'elenco delle bollette la mostra
+
 ### Requirement: Generazione idempotente
 Il sistema MUST registrare ogni occorrenza al più una volta, anche quando la generazione
-è richiesta più volte o da più membri contemporaneamente.
+è richiesta più volte o da più membri contemporaneamente. Questo vale anche per le bollette
+generate dalle ricorrenze collegate a un'utenza.
 
 #### Scenario: Due membri aprono l'app insieme
 - **WHEN** Mario e Anna aprono l'app nello stesso istante e la generazione parte due volte
@@ -97,10 +104,21 @@ Il sistema MUST registrare ogni occorrenza al più una volta, anche quando la ge
 - **WHEN** l'utente elimina il movimento generato per il 05/02/2027 e riapre l'app
 - **THEN** il sistema non lo registra di nuovo
 
+#### Scenario: Bolletta generata due volte
+- **WHEN** Mario apre la scheda Movimenti e Anna la scheda Bollette nello stesso istante e la
+  bolletta di "Internet" del 01/02/2027 è dovuta
+- **THEN** esiste una sola bolletta di "Fibra casa" per quell'occorrenza e, se pagata in
+  automatico, un solo movimento
+
+#### Scenario: Bolletta generata eliminata
+- **WHEN** l'utente elimina la bolletta generata per il 01/02/2027 e riapre l'app
+- **THEN** il sistema non la registra di nuovo
+
 ### Requirement: Anagrafiche disattivate
-Se la categoria o la modalità di una ricorrenza attiva è stata disattivata, il sistema
-SHALL comunque registrare le occorrenze dovute e MUST segnalare la situazione nel
-risultato della generazione. Una nuova ricorrenza MUST NOT usare anagrafiche disattivate.
+Se la categoria, la modalità, il fornitore o l'utenza di una ricorrenza attiva sono stati
+disattivati, il sistema SHALL comunque registrare le occorrenze dovute e MUST segnalare la
+situazione nel risultato della generazione. Una nuova ricorrenza MUST NOT usare anagrafiche
+disattivate.
 
 #### Scenario: Modalità disattivata
 - **WHEN** la modalità di "Affitto" è stata disattivata e un'occorrenza è dovuta
@@ -111,11 +129,16 @@ risultato della generazione. Una nuova ricorrenza MUST NOT usare anagrafiche dis
 - **WHEN** l'utente crea una ricorrenza con una categoria disattivata
 - **THEN** il sistema risponde 400
 
+#### Scenario: Fornitore disattivato
+- **WHEN** il fornitore di "Palestra" è stato disattivato e un'occorrenza è dovuta
+- **THEN** il movimento viene registrato con quel fornitore e l'app mostra un avviso che invita
+  ad aggiornare la ricorrenza
+
 ### Requirement: Modifica, salto e sospensione
 Ogni membro MUST poter modificare, saltare la prossima occorrenza, sospendere, riattivare
 ed eliminare una ricorrenza. Le modifiche SHALL valere solo per le occorrenze non ancora
-registrate. Una ricorrenza che ha generato movimenti MUST essere disattivata invece che
-cancellata.
+registrate. Una ricorrenza che ha generato movimenti o bollette MUST essere disattivata invece
+che cancellata.
 
 #### Scenario: Aumento dell'affitto
 - **WHEN** dopo la registrazione di gennaio l'utente cambia l'importo di "Affitto" in 780 €
@@ -142,6 +165,15 @@ cancellata.
 #### Scenario: Eliminazione di una ricorrenza mai usata
 - **WHEN** l'utente elimina una ricorrenza che non ha generato movimenti
 - **THEN** il sistema la cancella
+
+#### Scenario: Eliminazione di una ricorrenza che ha generato bollette
+- **WHEN** l'utente elimina "Internet", che ha generato solo bollette da pagare
+- **THEN** la ricorrenza è disattivata e le bollette generate restano
+
+#### Scenario: Collegamento tolto
+- **WHEN** dopo la bolletta di febbraio l'utente toglie a "Internet" il collegamento all'utenza
+  e indica la categoria "Casa"
+- **THEN** la bolletta di febbraio resta e da marzo vengono registrati movimenti semplici
 
 ### Requirement: Gestione nell'app
 L'app SHALL offrire in Impostazioni la pagina "Movimenti ricorrenti" con nome, importo,
@@ -178,3 +210,98 @@ movimenti solo nell'abitazione della ricorrenza.
 #### Scenario: Generazione limitata all'abitazione
 - **WHEN** Mario apre "Casa Milano" e "Casa al mare" ha ricorrenze dovute
 - **THEN** la generazione richiesta per "Casa Milano" non registra movimenti in "Casa al mare"
+
+### Requirement: Fornitore della ricorrenza
+Una ricorrenza di entrata o di uscita non collegata a un'utenza MAY indicare un fornitore
+opzionale, con le stesse regole del fornitore di un movimento. Ogni movimento generato MUST
+riportare il fornitore della ricorrenza.
+
+#### Scenario: Affitto con fornitore
+- **WHEN** l'utente crea "Palestra", uscita di 40 € mensile, con fornitore "FitClub"
+- **THEN** ogni movimento generato da "Palestra" riporta il fornitore "FitClub"
+
+#### Scenario: Giroconto ricorrente con fornitore
+- **WHEN** l'utente crea un giroconto ricorrente indicando un fornitore
+- **THEN** il sistema risponde 400 indicando il campo `fornitoreId`
+
+#### Scenario: Fornitore di un'altra abitazione
+- **WHEN** si crea in "Casa Milano" una ricorrenza con un fornitore di "Casa al mare"
+- **THEN** il sistema risponde 400 e non salva nulla
+
+### Requirement: Ricorrenza collegata a un'utenza
+Una ricorrenza di uscita MAY essere collegata a un'utenza attiva dell'abitazione. Una ricorrenza
+collegata MUST NOT indicare categoria né fornitore: le bollette che genera usano la categoria di
+sistema "Utenze" e il fornitore dell'utenza. Il collegamento si può aggiungere, cambiare o
+togliere e vale solo per le occorrenze non ancora registrate.
+
+#### Scenario: Collegamento di "Internet"
+- **WHEN** l'utente crea "Internet", uscita di 29,90 € con "Conto corrente", mensile dal
+  01/02/2027, collegata all'utenza "Fibra casa"
+- **THEN** il sistema la salva e la ricorrenza riporta `utenzaId` e `utenzaNome` "Fibra casa"
+
+#### Scenario: Entrata o giroconto collegati
+- **WHEN** l'utente collega a un'utenza una ricorrenza di entrata o un giroconto
+- **THEN** il sistema risponde 400 indicando il campo `utenzaId`
+
+#### Scenario: Categoria o fornitore indicati
+- **WHEN** l'utente crea una ricorrenza collegata a un'utenza indicando anche una categoria o un
+  fornitore
+- **THEN** il sistema risponde 400
+
+#### Scenario: Utenza disattivata
+- **WHEN** l'utente collega una nuova ricorrenza a un'utenza disattivata
+- **THEN** il sistema risponde 400 indicando il campo `utenzaId`
+
+#### Scenario: Utenza di un'altra abitazione
+- **WHEN** si crea in "Casa Milano" una ricorrenza collegata a un'utenza di "Casa al mare"
+- **THEN** il sistema risponde 400 e non salva nulla
+
+#### Scenario: Modulo della ricorrenza
+- **WHEN** nel modulo di una ricorrenza di uscita l'utente sceglie un'utenza nel campo
+  "Collega a utenza"
+- **THEN** il modulo nasconde categoria e fornitore e indica se le bollette saranno registrate
+  già pagate (utenza con pagamento automatico) o da pagare
+
+#### Scenario: Elenco
+- **WHEN** l'utente apre "Movimenti ricorrenti"
+- **THEN** "Internet" mostra l'icona delle bollette e "Fibra casa" accanto al nome
+
+### Requirement: Bollette generate dalle ricorrenze collegate
+Per ogni occorrenza dovuta di una ricorrenza collegata a un'utenza il sistema SHALL registrare,
+al posto del movimento, una bolletta dell'utenza: importo della ricorrenza, scadenza nella data
+dell'occorrenza, periodo dalla data dell'occorrenza al giorno prima dell'occorrenza successiva
+prevista dalla regola, autore il creatore della ricorrenza e collegamento alla ricorrenza.
+
+#### Scenario: Utenza senza pagamento automatico
+- **WHEN** "Internet" è collegata a "Fibra casa", che non ha il pagamento automatico, e un
+  membro apre l'app il 03/02/2027
+- **THEN** il sistema registra per "Fibra casa" una bolletta di 29,90 € "Da pagare", scadenza
+  01/02/2027, periodo 01/02/2027–28/02/2027
+- **AND** non registra alcun movimento
+
+#### Scenario: Utenza con pagamento automatico
+- **WHEN** "Fibra casa" ha il pagamento automatico e un membro apre l'app il 03/02/2027
+- **THEN** il sistema registra la bolletta come "Pagata" con data di pagamento 01/02/2027
+- **AND** registra nella stessa transazione il movimento collegato alla bolletta: uscita di
+  29,90 € del 01/02/2027 nella categoria "Utenze", con la modalità della ricorrenza, il
+  fornitore dell'utenza, la descrizione della bolletta pagata e il collegamento alla ricorrenza
+
+#### Scenario: Pagamento automatico attivato dopo
+- **WHEN** l'utente attiva il pagamento automatico su "Fibra casa" il 10/02/2027
+- **THEN** la bolletta di febbraio già registrata resta "Da pagare"
+- **AND** quella del 01/03/2027 è registrata già pagata
+
+#### Scenario: Ultima occorrenza con data di fine
+- **WHEN** una ricorrenza collegata mensile dal 01/01/2027 termina il 31/03/2027
+- **THEN** la bolletta di marzo ha periodo 01/03/2027–31/03/2027
+
+#### Scenario: Utenza disattivata nel frattempo
+- **WHEN** "Fibra casa" viene disattivata e un'occorrenza di "Internet" è dovuta
+- **THEN** il sistema registra comunque la bolletta e l'app mostra un avviso che invita ad
+  aggiornare la ricorrenza
+
+#### Scenario: Messaggio all'apertura
+- **WHEN** la generazione registra 1 movimento ricorrente e 1 bolletta
+- **THEN** l'app mostra "Registrati da ricorrenze: 1 movimento, 1 bolletta"
+- **AND** se la generazione registra solo movimenti il messaggio resta quello attuale
+  ("Registrato 1 movimento ricorrente")

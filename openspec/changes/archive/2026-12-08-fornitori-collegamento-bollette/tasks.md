@@ -45,7 +45,7 @@
 
 ## 7. Verifica integrata
 
-- [ ] 7.1 Prova end-to-end in locale (`docker-compose` + `ng serve`): creare fornitori, associarli a una categoria, registrare un movimento con proposta del fornitore, creare la ricorrenza "Internet" collegata a un'utenza con e senza pagamento automatico e data di inizio passata, aprire la scheda Bollette. Verifica: bollette e movimenti attesi presenti, nessun doppione riaprendo l'app; `dotnet test` e `npm test` verdi; `openspec validate fornitori-collegamento-bollette --strict` verde.
+- [x] 7.1 Prova end-to-end in locale (`docker-compose` + `ng serve`): creare fornitori, associarli a una categoria, registrare un movimento con proposta del fornitore, creare la ricorrenza "Internet" collegata a un'utenza con e senza pagamento automatico e data di inizio passata, aprire la scheda Bollette. Verifica: bollette e movimenti attesi presenti, nessun doppione riaprendo l'app; `dotnet test` e `npm test` verdi; `openspec validate fornitori-collegamento-bollette --strict` verde.
 
 ## Workflow follow-up
 
