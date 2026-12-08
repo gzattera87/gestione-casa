@@ -161,6 +161,9 @@ namespace Casa.Infrastructure.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<int?>("ModalitaPagamentoId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("ModificatoIl")
                         .HasColumnType("timestamptz");
 
@@ -178,6 +181,8 @@ namespace Casa.Infrastructure.Migrations
                         .HasColumnType("smallint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AbitazioneId", "ModalitaPagamentoId");
 
                     b.ToTable("Categoria", t =>
                         {
@@ -395,14 +400,14 @@ namespace Casa.Infrastructure.Migrations
 
                     b.HasIndex("CreatoDaUtenteId");
 
-                    b.HasIndex("AbitazioneId", "CategoriaId");
-
                     b.HasIndex("AbitazioneId", "Data")
                         .IsDescending(false, true);
 
                     b.HasIndex("AbitazioneId", "ModalitaDestinazioneId");
 
                     b.HasIndex("AbitazioneId", "ModalitaPagamentoId");
+
+                    b.HasIndex("AbitazioneId", "CategoriaId", "Data");
 
                     b.ToTable("Movimento", t =>
                         {
@@ -411,6 +416,49 @@ namespace Casa.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_Movimento_Importo", "\"Importo\" > 0");
 
                             t.HasCheckConstraint("CK_Movimento_Tipo", "\"Tipo\" IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("Casa.Domain.SogliaSpesa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AbitazioneId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CategoriaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<decimal>("Importo")
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTimeOffset>("ModificatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<short>("PercentualeAvviso")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Periodo")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AbitazioneId", "CategoriaId");
+
+                    b.ToTable("SogliaSpesa", t =>
+                        {
+                            t.HasCheckConstraint("CK_SogliaSpesa_Importo", "\"Importo\" > 0");
+
+                            t.HasCheckConstraint("CK_SogliaSpesa_PercentualeAvviso", "\"PercentualeAvviso\" BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("CK_SogliaSpesa_Periodo", "\"Periodo\" IN (1, 2)");
                         });
                 });
 
@@ -548,6 +596,14 @@ namespace Casa.Infrastructure.Migrations
                         .HasForeignKey("AbitazioneId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Casa.Domain.ModalitaPagamento", "ModalitaPagamento")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "ModalitaPagamentoId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ModalitaPagamento");
                 });
 
             modelBuilder.Entity("Casa.Domain.InvitoAbitazione", b =>
@@ -660,6 +716,24 @@ namespace Casa.Infrastructure.Migrations
                     b.Navigation("ModalitaPagamento");
                 });
 
+            modelBuilder.Entity("Casa.Domain.SogliaSpesa", b =>
+                {
+                    b.HasOne("Casa.Domain.Abitazione", null)
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Categoria", "Categoria")
+                        .WithMany("Soglie")
+                        .HasForeignKey("AbitazioneId", "CategoriaId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
+                });
+
             modelBuilder.Entity("Casa.Domain.Utenza", b =>
                 {
                     b.HasOne("Casa.Domain.Abitazione", null)
@@ -680,6 +754,11 @@ namespace Casa.Infrastructure.Migrations
             modelBuilder.Entity("Casa.Domain.Abitazione", b =>
                 {
                     b.Navigation("Membri");
+                });
+
+            modelBuilder.Entity("Casa.Domain.Categoria", b =>
+                {
+                    b.Navigation("Soglie");
                 });
 
             modelBuilder.Entity("Casa.Domain.Movimento", b =>

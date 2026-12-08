@@ -57,8 +57,11 @@ internal sealed class MovimentoConfigurazione : IEntityTypeConfiguration<Movimen
             .HasForeignKey(m => m.CreatoDaUtenteId)
             .OnDelete(DeleteBehavior.NoAction);
 
-        // Elenco mensile. Gli indici (AbitazioneId, CategoriaId) e (AbitazioneId, ModalitaPagamentoId)
-        // nascono dalle FK composite.
+        // Elenco mensile. L'indice (AbitazioneId, ModalitaPagamentoId) nasce dalla FK composita.
         builder.HasIndex(m => new { m.AbitazioneId, m.Data }).IsDescending(false, true);
+
+        // Spesa di una categoria nel mese o nell'anno (avvisi soglia); copre anche la FK composita
+        // (AbitazioneId, CategoriaId), che quindi non ha un indice proprio.
+        builder.HasIndex(m => new { m.AbitazioneId, m.CategoriaId, m.Data });
     }
 }

@@ -2,13 +2,19 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
-import type { Categoria, ModalitaPagamento } from '../core/modelli';
+import type { Categoria, ModalitaPagamento, Movimento } from '../core/modelli';
 
 import { oggiIso } from './importi';
 import { MovimentiService } from './movimenti.service';
 import { MovimentoModaleComponent } from './movimento-modale.component';
 
-const categoria = (id: number, nome: string, tipo: 'Entrata' | 'Uscita', attiva = true): Categoria => ({
+const categoria = (
+  id: number,
+  nome: string,
+  tipo: 'Entrata' | 'Uscita',
+  attiva = true,
+  modalitaPagamentoId: number | null = null,
+): Categoria => ({
   id,
   nome,
   tipo,
@@ -17,9 +23,12 @@ const categoria = (id: number, nome: string, tipo: 'Entrata' | 'Uscita', attiva 
   ordine: id,
   diSistema: false,
   attiva,
+  modalitaPagamentoId,
+  modalitaPagamentoNome: null,
+  soglie: [],
 });
 
-const modalita = (id: number, nome: string, predefinita = false): ModalitaPagamento => ({
+const modalita = (id: number, nome: string, predefinita = false, attiva = true): ModalitaPagamento => ({
   id,
   nome,
   tipo: 'Conto',
@@ -31,7 +40,7 @@ const modalita = (id: number, nome: string, predefinita = false): ModalitaPagame
   icona: null,
   ordine: id,
   predefinita,
-  attiva: true,
+  attiva,
 });
 
 const CATEGORIE = [
@@ -131,5 +140,97 @@ describe('MovimentoModaleComponent', () => {
     await c.salva();
 
     expect(servizio.crea).not.toHaveBeenCalled();
+  });
+
+  describe('modalità abituale della categoria', () => {
+    const CATEGORIE_ABITUALI = [
+      categoria(1, 'Spesa alimentare', 'Uscita', true, 12),
+      categoria(4, 'Svago', 'Uscita'),
+      categoria(5, 'Benzina', 'Uscita', true, 13),
+    ];
+    const MODALITA_ABITUALI = [
+      modalita(10, 'Contanti'),
+      modalita(11, 'Conto corrente', true),
+      modalita(12, 'Bancomat'),
+      modalita(13, 'Carta scaduta', false, false),
+    ];
+
+    function creaCon(movimento?: Movimento) {
+      const fixture = TestBed.createComponent(MovimentoModaleComponent);
+      fixture.componentRef.setInput('categorie', CATEGORIE_ABITUALI);
+      fixture.componentRef.setInput('modalita', MODALITA_ABITUALI);
+      if (movimento) fixture.componentRef.setInput('movimento', movimento);
+      fixture.detectChanges();
+      return { fixture, c: fixture.componentInstance };
+    }
+
+    /** Scelta dell'utente: il select aggiorna il valore ed emette ionChange. */
+    function scegliModalita(fixture: ReturnType<typeof creaCon>['fixture'], id: number): void {
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLIonSelectElement>(
+        'ion-select.modalita-pagamento',
+      )!;
+      select.value = id;
+      select.dispatchEvent(new CustomEvent('ionChange', { detail: { value: id } }));
+    }
+
+    it('scegliendo una categoria con modalità abituale la propone', () => {
+      const { c } = creaCon();
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(11);
+
+      c.form.controls.categoriaId.setValue(1);
+
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(12);
+    });
+
+    it('passando a una categoria senza modalità abituale torna la predefinita', () => {
+      const { c } = creaCon();
+      c.form.controls.categoriaId.setValue(1);
+
+      c.form.controls.categoriaId.setValue(4);
+
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(11);
+    });
+
+    it("la scelta manuale dell'utente prevale sulla categoria", () => {
+      const { fixture, c } = creaCon();
+      scegliModalita(fixture, 10);
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(10);
+
+      c.form.controls.categoriaId.setValue(1);
+
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(10);
+    });
+
+    it('cambiando la categoria di un movimento esistente la modalità non cambia', () => {
+      const { c } = creaCon({
+        id: 3,
+        tipo: 'Uscita',
+        data: '2027-03-01',
+        importo: 20,
+        categoriaId: 4,
+        categoriaNome: 'Svago',
+        modalitaPagamentoId: 10,
+        modalitaNome: 'Contanti',
+        modalitaDestinazioneId: null,
+        modalitaDestinazioneNome: null,
+        creatoDaUtenteId: 1,
+        creatoDaNome: 'Mario',
+        descrizione: null,
+        creatoIl: '',
+        modificatoIl: '',
+      });
+
+      c.form.controls.categoriaId.setValue(1);
+
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(10);
+    });
+
+    it('se la modalità abituale è disattivata propone la predefinita', () => {
+      const { c } = creaCon();
+
+      c.form.controls.categoriaId.setValue(5);
+
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(11);
+    });
   });
 });

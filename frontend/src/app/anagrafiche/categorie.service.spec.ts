@@ -62,6 +62,27 @@ describe('CategorieService', () => {
     await elimina;
   });
 
+  it('invia modalità abituale e soglie nel body', async () => {
+    const richiesta = {
+      nome: 'Spesa alimentare',
+      tipo: 'Uscita' as const,
+      icona: 'cart',
+      colore: null,
+      modalitaPagamentoId: 4,
+      soglie: [
+        { id: 10, periodo: 'Mensile' as const, importo: 300, percentualeAvviso: 80 },
+        { periodo: 'Annuale' as const, importo: 3000, percentualeAvviso: 90 },
+      ],
+    };
+
+    const modifica = servizio.modifica(3, richiesta);
+    const req = http.expectOne(`${BASE}/3`);
+    expect(req.request.body.modalitaPagamentoId).toBe(4);
+    expect(req.request.body.soglie).toEqual(richiesta.soglie);
+    req.flush({ id: 3 });
+    await modifica;
+  });
+
   it('invia il nuovo ordine', async () => {
     const riordina = servizio.riordina([{ id: 2, ordine: 0 }]);
 

@@ -80,4 +80,37 @@ public sealed class IsolamentoAnagraficheTests(DatabaseFixture database) : ApiTe
 
         Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
     }
+
+    [Fact]
+    public async Task Soglie_sulla_categoria_di_un_altra_abitazione_rispondono_404_e_non_modificano_nulla()
+    {
+        var (milano, mare) = await DueAbitazioniAsync();
+        var spesaMare = (await mare.CategorieAsync()).Single(c => c.Nome == "Spesa alimentare");
+
+        var risposta = await milano.PutAsync($"{milano.Categorie}/{spesaMare.Id}",
+            new CategoriaRichiesta(spesaMare.Nome, spesaMare.Tipo, Soglie: [new SogliaSpesaRichiesta(PeriodoSoglia.Mensile, 100m, 80)]));
+
+        Assert.Equal(HttpStatusCode.NotFound, risposta.StatusCode);
+        Assert.Empty((await mare.CategorieAsync()).Single(c => c.Id == spesaMare.Id).Soglie);
+    }
+
+    [Fact]
+    public async Task Modalita_abituale_di_un_altra_abitazione_risponde_400_e_non_salva_nulla()
+    {
+        var (milano, mare) = await DueAbitazioniAsync();
+        var spesaMilano = (await milano.CategorieAsync()).Single(c => c.Nome == "Spesa alimentare");
+        var contoMare = (await mare.ModalitaAsync())[0];
+
+        var modifica = await milano.PutAsync($"{milano.Categorie}/{spesaMilano.Id}",
+            new CategoriaRichiesta("Rinominata", spesaMilano.Tipo, ModalitaPagamentoId: contoMare.Id));
+        var crea = await milano.PostAsync(milano.Categorie,
+            new CategoriaRichiesta("Nuova", TipoMovimento.Uscita, ModalitaPagamentoId: contoMare.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, modifica.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, crea.StatusCode);
+        var dopo = (await milano.CategorieAsync()).Single(c => c.Id == spesaMilano.Id);
+        Assert.Equal("Spesa alimentare", dopo.Nome);
+        Assert.Null(dopo.ModalitaPagamentoId);
+        Assert.DoesNotContain(await milano.CategorieAsync(), c => c.Nome == "Nuova");
+    }
 }

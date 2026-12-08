@@ -17,6 +17,7 @@ public class CasaDbContext(
     public DbSet<Abitazione> Abitazioni => Set<Abitazione>();
     public DbSet<MembroAbitazione> MembriAbitazione => Set<MembroAbitazione>();
     public DbSet<Categoria> Categorie => Set<Categoria>();
+    public DbSet<SogliaSpesa> SoglieSpesa => Set<SogliaSpesa>();
     public DbSet<ModalitaPagamento> ModalitaPagamento => Set<ModalitaPagamento>();
     public DbSet<Movimento> Movimenti => Set<Movimento>();
     public DbSet<Utenza> Utenze => Set<Utenza>();

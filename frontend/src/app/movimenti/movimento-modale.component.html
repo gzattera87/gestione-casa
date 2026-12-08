@@ -51,9 +51,11 @@
       <ion-item>
         <ion-select
           formControlName="modalitaPagamentoId"
+          class="modalita-pagamento"
           [label]="giroconto() ? 'Da' : 'Pagato con'"
           interface="action-sheet"
           placeholder="Scegli"
+          (ionChange)="modalitaScelta()"
         >
           @for (m of modalitaProposte(); track m.id) {
             <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>

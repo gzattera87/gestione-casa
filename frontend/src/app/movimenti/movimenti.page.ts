@@ -47,6 +47,7 @@ import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.serv
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { Categoria, FiltriMovimenti, ModalitaPagamento, MovimentiMese, Movimento } from '../core/modelli';
+import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 
 import type { Autore } from './filtri-movimenti.component';
@@ -238,8 +239,9 @@ export class MovimentiPage implements ViewWillEnter {
       componentProps: { movimento: movimento ?? null, categorie: this.categorie(), modalita: this.modalita() },
     });
     await modale.present();
-    const { role } = await modale.onWillDismiss();
+    const { data, role } = await modale.onWillDismiss<Movimento>();
     if (role === 'salvato') {
+      await mostraAvvisiSoglia(this.toast, data?.avvisiSoglia);
       await this.ricarica();
     }
   }

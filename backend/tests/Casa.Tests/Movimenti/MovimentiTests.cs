@@ -5,6 +5,7 @@ using Casa.Api.Movimenti;
 using Casa.Domain;
 using Casa.Tests.Anagrafiche;
 using Casa.Tests.Infrastruttura;
+using Casa.Tests.Soglie;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Casa.Tests.Movimenti;
@@ -232,5 +233,59 @@ public sealed class MovimentiTests(DatabaseFixture database) : MovimentiTestBase
         var saldi = await casa.SaldiAsync();
 
         Assert.Equal([casa.Conto], saldi.Modalita.Select(m => m.Id));
+    }
+
+    // ── Avvisi soglia ────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Livello_di_avviso_raggiunto_il_movimento_e_salvato_e_la_risposta_contiene_l_avviso()
+    {
+        var casa = await NuovaCasaAsync();
+        await casa.ImpostaSoglieAsync("Spesa alimentare", new SogliaSpesaRichiesta(PeriodoSoglia.Mensile, 300m, 80));
+        var prima = await casa.UscitaAsync(200m, new DateOnly(2027, 3, 3));
+        Assert.Empty(prima.AvvisiSoglia);
+
+        var risposta = await casa.PostAsync(new MovimentoRichiesta(
+            TipoMovimento.Uscita, new DateOnly(2027, 3, 20), 50m, casa.Categoria("Spesa alimentare"), casa.Conto));
+
+        Assert.Equal(HttpStatusCode.Created, risposta.StatusCode);
+        var salvato = (await risposta.Content.ReadFromJsonAsync<MovimentoDto>(ClientAnagrafiche.Json))!;
+        var avviso = Assert.Single(salvato.AvvisiSoglia);
+        Assert.Equal(("Spesa alimentare", PeriodoSoglia.Mensile), (avviso.CategoriaNome, avviso.Periodo));
+        Assert.Equal((300m, 250m, 83), (avviso.ImportoSoglia, avviso.Speso, avviso.PercentualeRaggiunta));
+        Assert.Equal(2, (await casa.MeseAsync(2027, 3)).Movimenti.Count);
+
+        // Gli avvisi si calcolano solo in scrittura: l'elenco non li riporta.
+        Assert.All((await casa.MeseAsync(2027, 3)).Movimenti, m => Assert.Empty(m.AvvisiSoglia));
+    }
+
+    [Fact]
+    public async Task Modifica_di_un_uscita_restituisce_gli_avvisi_della_situazione_nuova()
+    {
+        var casa = await NuovaCasaAsync();
+        await casa.ImpostaSoglieAsync("Spesa alimentare", new SogliaSpesaRichiesta(PeriodoSoglia.Mensile, 100m, 100));
+        var movimento = await casa.UscitaAsync(60m, new DateOnly(2027, 3, 3), categoria: "Svago");
+
+        var risposta = await casa.Client.PutAsync($"{casa.Movimenti}/{movimento.Id}", new MovimentoRichiesta(
+            TipoMovimento.Uscita, new DateOnly(2027, 3, 3), 120m, casa.Categoria("Spesa alimentare"), casa.Conto));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var avviso = Assert.Single((await risposta.Content.ReadFromJsonAsync<MovimentoDto>(ClientAnagrafiche.Json))!.AvvisiSoglia);
+        Assert.True(avviso.Superata);
+        Assert.Equal(120m, avviso.Speso);
+    }
+
+    [Fact]
+    public async Task Entrata_o_giroconto_non_restituiscono_avvisi_soglia()
+    {
+        var casa = await NuovaCasaAsync();
+        await casa.ImpostaSoglieAsync("Spesa alimentare", new SogliaSpesaRichiesta(PeriodoSoglia.Mensile, 10m, 1));
+        await casa.UscitaAsync(500m, new DateOnly(2027, 3, 3));
+
+        var entrata = await casa.EntrataAsync(1000m, new DateOnly(2027, 3, 4));
+        var giroconto = await casa.GirocontoAsync(100m, new DateOnly(2027, 3, 4), casa.Conto, casa.Contanti);
+
+        Assert.Empty(entrata.AvvisiSoglia);
+        Assert.Empty(giroconto.AvvisiSoglia);
     }
 }

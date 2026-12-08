@@ -29,12 +29,14 @@ import {
 import { addIcons } from 'ionicons';
 import { add, arrowUndo, card, receipt, trash } from 'ionicons/icons';
 
+import { CategorieService } from '../anagrafiche/categorie.service';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
 import { COLORE_TIPO_UTENZA, ICONA_TIPO_UTENZA, registraIconeUtenze, SIMBOLO_UNITA } from '../anagrafiche/utenze';
 import { UtenzeService } from '../anagrafiche/utenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { Bolletta, FiltriBollette, ModalitaPagamento, Utenza } from '../core/modelli';
+import type { Bolletta, Categoria, FiltriBollette, ModalitaPagamento, Utenza } from '../core/modelli';
+import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 
 import { BollettaModaleComponent } from './bolletta-modale.component';
@@ -81,6 +83,7 @@ export class BollettePage implements ViewWillEnter {
   private readonly servizio = inject(BolletteService);
   private readonly utenzeService = inject(UtenzeService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
+  private readonly categorieService = inject(CategorieService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
   private readonly alert = inject(AlertController);
@@ -95,7 +98,10 @@ export class BollettePage implements ViewWillEnter {
   readonly bollette = signal<Bolletta[] | null>(null);
   readonly utenze = signal<Utenza[]>([]);
   readonly modalita = signal<ModalitaPagamento[]>([]);
-  readonly filtri = signal<FiltriBollette>({});
+  /** Per la modalità abituale delle categorie di sistema "Utenze" e "Rimborsi utenze". */
+  private readonly categorie = signal<Categoria[]>([]);
+  /** Si apre sull'anno corrente; la scelta resta finché la pagina vive (cioè per la sessione). */
+  readonly filtri = signal<FiltriBollette>({ anno: new Date().getFullYear() });
 
   /** Anno corrente e i cinque precedenti, più l'anno prossimo per le bollette a cavallo. */
   readonly anni = computed(() => {
@@ -163,13 +169,15 @@ export class BollettePage implements ViewWillEnter {
         bolletta,
         modalita: this.modalita(),
         modalitaAbitualeId: this.utenze().find((u) => u.id === bolletta.utenzaId)?.modalitaPagamentoId ?? null,
+        modalitaCategoriaId: this.categoriaDiSistema(bolletta)?.modalitaPagamentoId ?? null,
       },
       breakpoints: [0, 0.7, 1],
       initialBreakpoint: 0.7,
     });
     await modale.present();
-    const { role } = await modale.onWillDismiss();
+    const { data, role } = await modale.onWillDismiss<Bolletta>();
     if (role === 'pagata') {
+      await mostraAvvisiSoglia(this.toast, data?.avvisiSoglia);
       await this.ricarica();
     }
   }
@@ -240,15 +248,26 @@ export class BollettePage implements ViewWillEnter {
 
   private async caricaAnagrafiche(): Promise<void> {
     try {
-      const [utenze, modalita] = await Promise.all([
+      const [utenze, modalita, categorie] = await Promise.all([
         this.utenzeService.elenco({ includiInattive: true }),
         this.modalitaService.elenco({ includiInattive: true }),
+        this.categorieService.elenco({ includiInattive: true }),
       ]);
       this.utenze.set(utenze);
       this.modalita.set(modalita);
+      this.categorie.set(categorie);
     } catch (errore) {
       await this.mostraErrore(errore);
     }
+  }
+
+  /**
+   * Categoria in cui il server registrerà il pagamento: "Utenze" (uscita), o "Rimborsi utenze"
+   * (entrata) per un conguaglio a credito. Le categorie di sistema sono una per tipo.
+   */
+  private categoriaDiSistema(bolletta: Bolletta): Categoria | undefined {
+    const tipo = bolletta.importo < 0 ? 'Entrata' : 'Uscita';
+    return this.categorie().find((c) => c.diSistema && c.tipo === tipo);
   }
 
   private async mostraErrore(errore: unknown): Promise<void> {

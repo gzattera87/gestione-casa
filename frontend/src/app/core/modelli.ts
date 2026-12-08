@@ -31,6 +31,11 @@ export interface Categoria {
   /** Usata dalla logica dell'app (bollette): non si elimina e non cambia tipo. */
   diSistema: boolean;
   attiva: boolean;
+  /** Modalità abituale, proposta nel nuovo movimento quando si sceglie la categoria. */
+  modalitaPagamentoId: number | null;
+  modalitaPagamentoNome: string | null;
+  /** Soglie di spesa: solo per le categorie di uscita, al massimo quattro. */
+  soglie: SogliaSpesa[];
 }
 
 /** Body di creazione e modifica di una categoria. */
@@ -41,6 +46,46 @@ export interface CategoriaRichiesta {
   colore: string | null;
   ordine?: number | null;
   attiva?: boolean | null;
+  /** Nulla = nessuna modalità abituale. */
+  modalitaPagamentoId?: number | null;
+  /** Sostituisce l'elenco delle soglie; assente o null in modifica = invariate. */
+  soglie?: SogliaSpesaRichiesta[] | null;
+}
+
+/** Periodo solare su cui si somma la spesa di una soglia. */
+export type PeriodoSoglia = 'Mensile' | 'Annuale';
+
+export interface SogliaSpesa {
+  id: number;
+  periodo: PeriodoSoglia;
+  importo: number;
+  /** 1–100: percentuale dell'importo da cui scatta l'avviso. */
+  percentualeAvviso: number;
+}
+
+/** Soglia nel body della categoria: con `id` aggiorna quella esistente, senza la crea. */
+export interface SogliaSpesaRichiesta {
+  id?: number | null;
+  periodo: PeriodoSoglia;
+  importo: number;
+  percentualeAvviso: number;
+}
+
+/** Soglia raggiunta dopo il salvataggio di un'uscita o il pagamento di una bolletta. */
+export interface AvvisoSoglia {
+  sogliaId: number;
+  categoriaId: number;
+  categoriaNome: string;
+  periodo: PeriodoSoglia;
+  /** Date ISO (yyyy-MM-dd), estremi inclusi. */
+  inizioPeriodo: string;
+  finePeriodo: string;
+  importoSoglia: number;
+  percentualeAvviso: number;
+  speso: number;
+  /** Speso / importo in percentuale, per difetto. */
+  percentualeRaggiunta: number;
+  superata: boolean;
 }
 
 export interface ModalitaPagamento {
@@ -98,6 +143,8 @@ export interface Movimento {
   modificatoIl: string;
   /** Bolletta pagata con questo movimento: si gestisce dalla scheda Bollette. */
   bollettaId?: number | null;
+  /** Soglie raggiunte: solo nella risposta di creazione e modifica (vuoto o assente altrove). */
+  avvisiSoglia?: AvvisoSoglia[];
 }
 
 /** Body di creazione e modifica di un movimento. */
@@ -200,6 +247,8 @@ export interface Bolletta {
   note: string | null;
   /** Avvisi non bloccanti, es. periodo sovrapposto (nel dettaglio, in creazione e in modifica). */
   avvisi: string[];
+  /** Soglie raggiunte dal movimento di pagamento: solo nella risposta del pagamento. */
+  avvisiSoglia?: AvvisoSoglia[];
   creatoIl: string;
   modificatoIl: string;
 }

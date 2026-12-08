@@ -27,15 +27,16 @@ import {
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, pricetag, trash } from 'ionicons/icons';
+import { add, pricetag, speedometerOutline, trash } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { Categoria, TipoCategoria } from '../core/modelli';
+import type { Categoria, ModalitaPagamento, TipoCategoria } from '../core/modelli';
 
 import { CategoriaModaleComponent } from './categoria-modale.component';
 import { CategorieService } from './categorie.service';
 import { registraIconeAnagrafiche } from './icone';
+import { ModalitaPagamentoService } from './modalita-pagamento.service';
 
 /** Impostazioni → Categorie: elenco per tipo, crea, modifica, elimina/disattiva, riordina. */
 @Component({
@@ -69,6 +70,7 @@ import { registraIconeAnagrafiche } from './icone';
 })
 export class CategoriePage {
   private readonly servizio = inject(CategorieService);
+  private readonly modalitaService = inject(ModalitaPagamentoService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
   private readonly toast = inject(ToastController);
@@ -78,7 +80,7 @@ export class CategoriePage {
   readonly visibili = computed(() => (this.categorie() ?? []).filter((c) => c.tipo === this.tipo()));
 
   constructor() {
-    addIcons({ add, pricetag, trash });
+    addIcons({ add, pricetag, speedometerOutline, trash });
     registraIconeAnagrafiche();
 
     // Ricarica quando cambia l'abitazione corrente.
@@ -105,9 +107,16 @@ export class CategoriePage {
   }
 
   async apri(categoria?: Categoria): Promise<void> {
+    // Anche le disattivate: il modale mostra quella già associata alla categoria.
+    let modalita: ModalitaPagamento[] = [];
+    try {
+      modalita = await this.modalitaService.elenco({ includiInattive: true });
+    } catch (errore) {
+      await this.mostraErrore(errore);
+    }
     const modale = await this.modali.create({
       component: CategoriaModaleComponent,
-      componentProps: categoria ? { categoria } : { tipo: this.tipo() },
+      componentProps: { ...(categoria ? { categoria } : { tipo: this.tipo() }), modalita },
     });
     await modale.present();
     const { role } = await modale.onWillDismiss();

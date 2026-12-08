@@ -150,4 +150,255 @@ public sealed class CategorieTests(DatabaseFixture database) : ApiTestBase(datab
 
         Assert.Equal("Animali", vista!.Nome);
     }
+
+    // ── Soglie di spesa ──────────────────────────────────────────────────────────
+
+    private static readonly SogliaSpesaRichiesta Mensile300 = new(PeriodoSoglia.Mensile, 300m, 80);
+    private static readonly SogliaSpesaRichiesta Mensile400 = new(PeriodoSoglia.Mensile, 400m, 100);
+    private static readonly SogliaSpesaRichiesta Annuale3000 = new(PeriodoSoglia.Annuale, 3000m, 90);
+
+    private static CategoriaRichiesta Richiesta(
+        CategoriaDto c, List<SogliaSpesaRichiesta>? soglie = null, int? modalita = null, TipoMovimento? tipo = null) =>
+        new(c.Nome, tipo ?? c.Tipo, c.Icona, c.Colore, ModalitaPagamentoId: modalita, Soglie: soglie);
+
+    private static async Task<CategoriaDto> LeggiAsync(HttpResponseMessage risposta) =>
+        (await risposta.Content.ReadFromJsonAsync<CategoriaDto>(ClientAnagrafiche.Json))!;
+
+    private static async Task<CategoriaDto> SpesaAlimentareAsync(ClientAnagrafiche client) =>
+        (await client.CategorieAsync()).Single(c => c.Nome == "Spesa alimentare");
+
+    [Fact]
+    public async Task Definizione_soglie_le_salva_con_Id_e_la_lettura_le_restituisce()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        Assert.Empty(spesa.Soglie);
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, [Mensile300, Mensile400, Annuale3000]));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var salvata = await LeggiAsync(risposta);
+        Assert.Equal(3, salvata.Soglie.Count);
+        Assert.All(salvata.Soglie, s => Assert.True(s.Id > 0));
+        Assert.Equal(3, salvata.Soglie.Select(s => s.Id).Distinct().Count());
+
+        var letta = await client.Http.GetFromJsonAsync<CategoriaDto>($"{client.Categorie}/{spesa.Id}", ClientAnagrafiche.Json);
+        Assert.Equal(
+            [(PeriodoSoglia.Mensile, 300m, (short)80), (PeriodoSoglia.Mensile, 400m, (short)100), (PeriodoSoglia.Annuale, 3000m, (short)90)],
+            letta!.Soglie.Select(s => (s.Periodo, s.Importo, s.PercentualeAvviso)));
+        Assert.Equal(3, (await SpesaAlimentareAsync(client)).Soglie.Count);
+    }
+
+    [Fact]
+    public async Task Creazione_con_soglie()
+    {
+        var client = await NuovoUtenteAsync();
+
+        var risposta = await client.PostAsync(client.Categorie, new CategoriaRichiesta("Animali", TipoMovimento.Uscita, Soglie: [Mensile300]));
+
+        Assert.Equal(HttpStatusCode.Created, risposta.StatusCode);
+        var creata = await LeggiAsync(risposta);
+        Assert.Equal(300m, Assert.Single(creata.Soglie).Importo);
+    }
+
+    [Fact]
+    public async Task Modifica_aggiorna_per_Id_crea_le_nuove_ed_elimina_le_mancanti()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        var prima = await LeggiAsync(await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, [Mensile300, Annuale3000])));
+        var mensile = prima.Soglie.Single(s => s.Periodo == PeriodoSoglia.Mensile);
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa,
+            [new SogliaSpesaRichiesta(PeriodoSoglia.Mensile, 350m, 75, mensile.Id), Mensile400]));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var dopo = await LeggiAsync(risposta);
+        Assert.Equal(2, dopo.Soglie.Count);
+        var aggiornata = dopo.Soglie.Single(s => s.Id == mensile.Id);
+        Assert.Equal((350m, (short)75), (aggiornata.Importo, aggiornata.PercentualeAvviso));
+        Assert.Contains(dopo.Soglie, s => s.Id != mensile.Id && s.Importo == 400m);
+        Assert.DoesNotContain(dopo.Soglie, s => s.Periodo == PeriodoSoglia.Annuale);
+    }
+
+    [Fact]
+    public async Task Soglie_nulle_in_modifica_restano_invariate()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, [Mensile300]));
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}", new CategoriaRichiesta("Spesa", TipoMovimento.Uscita));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.Single((await LeggiAsync(risposta)).Soglie);
+    }
+
+    [Fact]
+    public async Task Rimozione_di_tutte_le_soglie_con_elenco_vuoto()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, [Mensile300, Annuale3000]));
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, []));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.Empty((await LeggiAsync(risposta)).Soglie);
+        Assert.Empty((await SpesaAlimentareAsync(client)).Soglie);
+    }
+
+    [Fact]
+    public async Task Piu_di_quattro_soglie_risponde_400_e_non_modifica_le_esistenti()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, [Mensile300]));
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}",
+            Richiesta(spesa, [Mensile300, Mensile400, Annuale3000, Mensile300, Mensile400]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Equal(300m, Assert.Single((await SpesaAlimentareAsync(client)).Soglie).Importo);
+    }
+
+    [Theory]
+    [InlineData(0, 80)]
+    [InlineData(-10, 80)]
+    [InlineData(300.123, 80)]
+    [InlineData(300, 0)]
+    [InlineData(300, 120)]
+    public async Task Soglia_con_valori_non_validi_risponde_400_indicando_la_soglia(double importo, short percentuale)
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}",
+            Richiesta(spesa, [Mensile300, new SogliaSpesaRichiesta(PeriodoSoglia.Annuale, (decimal)importo, percentuale)]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Equal("application/problem+json", risposta.Content.Headers.ContentType?.MediaType);
+        var problema = await risposta.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>();
+        Assert.Contains(problema!.Errors.Keys, k => k.StartsWith("soglie[1]."));
+    }
+
+    [Fact]
+    public async Task Soglia_su_categoria_di_entrata_risponde_400()
+    {
+        var client = await NuovoUtenteAsync();
+        var stipendio = (await client.CategorieAsync()).Single(c => c.Nome == "Stipendio");
+
+        var modifica = await client.PutAsync($"{client.Categorie}/{stipendio.Id}", Richiesta(stipendio, [Mensile300]));
+        var crea = await client.PostAsync(client.Categorie, new CategoriaRichiesta("Regali", TipoMovimento.Entrata, Soglie: [Mensile300]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, modifica.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, crea.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cambio_tipo_in_entrata_con_soglie_risponde_400_con_elenco_vuoto_e_accettato()
+    {
+        var client = await NuovoUtenteAsync();
+        var animali = await LeggiAsync(await client.PostAsync(client.Categorie,
+            new CategoriaRichiesta("Animali", TipoMovimento.Uscita, Soglie: [Mensile300])));
+        var url = $"{client.Categorie}/{animali.Id}";
+        var soglieAttuali = animali.Soglie.Select(s => new SogliaSpesaRichiesta(s.Periodo, s.Importo, s.PercentualeAvviso, s.Id)).ToList();
+
+        var conSoglie = await client.PutAsync(url, Richiesta(animali, soglieAttuali, tipo: TipoMovimento.Entrata));
+        var senzaCampo = await client.PutAsync(url, Richiesta(animali, null, tipo: TipoMovimento.Entrata));
+        var vuoto = await client.PutAsync(url, Richiesta(animali, [], tipo: TipoMovimento.Entrata));
+
+        Assert.Equal(HttpStatusCode.BadRequest, conSoglie.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, senzaCampo.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, vuoto.StatusCode);
+        var dopo = await LeggiAsync(vuoto);
+        Assert.Equal(TipoMovimento.Entrata, dopo.Tipo);
+        Assert.Empty(dopo.Soglie);
+    }
+
+    [Fact]
+    public async Task Id_di_soglia_estraneo_alla_categoria_risponde_400()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        var animali = await LeggiAsync(await client.PostAsync(client.Categorie,
+            new CategoriaRichiesta("Animali", TipoMovimento.Uscita, Soglie: [Mensile300])));
+        var altrui = animali.Soglie[0].Id;
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}",
+            Richiesta(spesa, [new SogliaSpesaRichiesta(PeriodoSoglia.Mensile, 100m, 80, altrui)]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Equal(300m, Assert.Single((await client.CategorieAsync()).Single(c => c.Id == animali.Id).Soglie).Importo);
+    }
+
+    // ── Modalità abituale ────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Associazione_modalita_restituisce_Id_e_nome()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        var bancomat = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Bancomat", TipoModalita.Carta));
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, modalita: bancomat.Id));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var dopo = await LeggiAsync(risposta);
+        Assert.Equal(bancomat.Id, dopo.ModalitaPagamentoId);
+        Assert.Equal("Bancomat", dopo.ModalitaPagamentoNome);
+        Assert.Equal("Bancomat", (await SpesaAlimentareAsync(client)).ModalitaPagamentoNome);
+    }
+
+    [Fact]
+    public async Task Rimozione_modalita_salvando_senza_modalita()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        var contanti = (await client.ModalitaAsync()).Single(m => m.Nome == "Contanti");
+        await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, modalita: contanti.Id));
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, modalita: null));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var dopo = await LeggiAsync(risposta);
+        Assert.Null(dopo.ModalitaPagamentoId);
+        Assert.Null(dopo.ModalitaPagamentoNome);
+    }
+
+    [Fact]
+    public async Task Modalita_disattivata_non_si_associa_ex_novo_ma_resta_se_gia_associata()
+    {
+        var client = await NuovoUtenteAsync();
+        var spesa = await SpesaAlimentareAsync(client);
+        var animali = await client.CreaCategoriaAsync("Animali");
+        var bancomat = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Bancomat", TipoModalita.Carta));
+        await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, modalita: bancomat.Id));
+        var disattiva = await client.PutAsync($"{client.Modalita}/{bancomat.Id}",
+            new ModalitaPagamentoRichiesta("Bancomat", TipoModalita.Carta, Attiva: false));
+        Assert.Equal(HttpStatusCode.OK, disattiva.StatusCode);
+
+        var exNovo = await client.PutAsync($"{client.Categorie}/{animali.Id}", Richiesta(animali, modalita: bancomat.Id));
+        var giaAssociata = await client.PutAsync($"{client.Categorie}/{spesa.Id}", Richiesta(spesa, modalita: bancomat.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exNovo.StatusCode);
+        var problema = await exNovo.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>();
+        Assert.Contains("modalitaPagamentoId", problema!.Errors.Keys);
+        Assert.Equal(HttpStatusCode.OK, giaAssociata.StatusCode);
+    }
+
+    [Fact]
+    public async Task Categoria_di_sistema_accetta_la_modalita_abituale()
+    {
+        var client = await NuovoUtenteAsync();
+        var utenze = (await client.CategorieAsync()).Single(c => c.Nome == "Utenze");
+        var conto = (await client.ModalitaAsync()).Single(m => m.Nome == "Conto corrente");
+
+        var risposta = await client.PutAsync($"{client.Categorie}/{utenze.Id}", Richiesta(utenze, modalita: conto.Id));
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var dopo = await LeggiAsync(risposta);
+        Assert.Equal(conto.Id, dopo.ModalitaPagamentoId);
+        Assert.True(dopo.DiSistema);
+    }
 }

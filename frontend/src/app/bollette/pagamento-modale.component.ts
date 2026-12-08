@@ -26,8 +26,9 @@ import { oggiIso } from '../movimenti/importi';
 import { BolletteService } from './bollette.service';
 
 /**
- * Segna una bolletta come pagata. Propone la data di oggi e la modalità abituale dell'utenza
- * (o, in mancanza, la predefinita). Chiude con ruolo 'pagata' e la bolletta aggiornata.
+ * Segna una bolletta come pagata. Propone la data di oggi e la modalità abituale dell'utenza,
+ * in mancanza quella della categoria di sistema ("Utenze" o "Rimborsi utenze"), infine la predefinita
+ * (sempre tra le attive). Chiude con ruolo 'pagata' e la bolletta aggiornata.
  */
 @Component({
   selector: 'app-pagamento-modale',
@@ -58,6 +59,8 @@ export class PagamentoModaleComponent implements OnInit {
   readonly modalita = input<ModalitaPagamento[]>([]);
   /** Modalità abituale dell'utenza della bolletta, se indicata. */
   readonly modalitaAbitualeId = input<number | null>(null);
+  /** Modalità abituale della categoria in cui finirà il movimento ("Utenze" o "Rimborsi utenze"). */
+  readonly modalitaCategoriaId = input<number | null>(null);
 
   readonly salvataggio = signal(false);
   readonly errore = signal<string | null>(null);
@@ -72,7 +75,10 @@ export class PagamentoModaleComponent implements OnInit {
   ngOnInit(): void {
     const attive = this.modalitaProposte();
     const proposta =
-      attive.find((m) => m.id === this.modalitaAbitualeId()) ?? attive.find((m) => m.predefinita) ?? null;
+      attive.find((m) => m.id === this.modalitaAbitualeId()) ??
+      attive.find((m) => m.id === this.modalitaCategoriaId()) ??
+      attive.find((m) => m.predefinita) ??
+      null;
     this.form.controls.modalitaPagamentoId.setValue(proposta?.id ?? null);
   }
 

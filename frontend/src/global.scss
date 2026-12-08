@@ -35,3 +35,8 @@
 /* @import "@ionic/angular/css/palettes/dark.always.css"; */
 /* @import "@ionic/angular/css/palettes/dark.class.css"; */
 @import '@ionic/angular/css/palettes/dark.system.css';
+
+/* Avvisi soglia: più avvisi nello stesso toast, uno per riga. */
+ion-toast.avvisi-soglia::part(message) {
+  white-space: pre-line;
+}

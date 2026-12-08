@@ -8,6 +8,7 @@ using Casa.Api.Comune;
 using Casa.Api.Dashboard;
 using Casa.Api.Movimenti;
 using Casa.Api.Profilo;
+using Casa.Api.Soglie;
 using Casa.Api.Utenze;
 using Casa.Infrastructure;
 using FluentValidation;
@@ -35,6 +36,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 NomiCampi.UsaNomiJson();
 
 builder.Services.AddScoped<GestioneMembri>();
+builder.Services.AddScoped<IAvvisiSoglia, AvvisiSoglia>();
 
 // Moduli di endpoint sotto /api/v1/abitazioni/{abitazioneId}.
 builder.Services.AddSingleton<IModuloAbitazione, GestioneAbitazioniEndpoints>();

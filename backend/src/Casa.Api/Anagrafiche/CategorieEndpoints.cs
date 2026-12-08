@@ -17,21 +17,60 @@ public sealed record CategoriaDto(
     string? Colore,
     short Ordine,
     bool DiSistema,
-    bool Attiva);
+    bool Attiva,
+    int? ModalitaPagamentoId,
+    string? ModalitaPagamentoNome,
+    List<SogliaSpesaDto> Soglie);
 
-/// <summary>Body di creazione e modifica. <c>Ordine</c> nullo in creazione = in fondo; <c>Attiva</c> si usa solo in modifica.</summary>
+public sealed record SogliaSpesaDto(int Id, PeriodoSoglia Periodo, decimal Importo, short PercentualeAvviso);
+
+/// <summary>Soglia nel body della categoria: con <c>Id</c> aggiorna una soglia esistente, senza la crea.</summary>
+public sealed record SogliaSpesaRichiesta(PeriodoSoglia Periodo, decimal Importo, short PercentualeAvviso, int? Id = null);
+
+/// <summary>
+/// Body di creazione e modifica. <c>Ordine</c> nullo in creazione = in fondo; <c>Attiva</c> si usa solo in modifica.
+/// <c>ModalitaPagamentoId</c> nullo = nessuna modalità abituale. <c>Soglie</c> sostituisce l'elenco delle soglie:
+/// nullo in creazione = nessuna, in modifica = invariate; vuoto = nessuna soglia.
+/// </summary>
 public sealed record CategoriaRichiesta(
     string Nome,
     TipoMovimento Tipo,
     string? Icona = null,
     string? Colore = null,
     short? Ordine = null,
-    bool? Attiva = null);
+    bool? Attiva = null,
+    int? ModalitaPagamentoId = null,
+    List<SogliaSpesaRichiesta>? Soglie = null);
+
+public sealed class SogliaSpesaRichiestaValidator : AbstractValidator<SogliaSpesaRichiesta>
+{
+    public SogliaSpesaRichiestaValidator()
+    {
+        RuleFor(s => s.Periodo).IsInEnum().WithMessage("Il periodo di una soglia è Mensile o Annuale.");
+        RuleFor(s => s.Importo)
+            .GreaterThan(0).WithMessage("L'importo della soglia deve essere maggiore di zero.")
+            .PrecisionScale(12, 2, ignoreTrailingZeros: true);
+        RuleFor(s => s.PercentualeAvviso)
+            .InclusiveBetween((short)1, (short)100).WithMessage("La percentuale di avviso va da 1 a 100.");
+    }
+}
 
 public sealed class CategoriaRichiestaValidator : AbstractValidator<CategoriaRichiesta>
 {
     public CategoriaRichiestaValidator()
     {
+        RuleFor(r => r.Soglie)
+            .Must(s => s!.Count <= SogliaSpesa.MassimoPerCategoria)
+            .WithMessage($"Al massimo {SogliaSpesa.MassimoPerCategoria} soglie per categoria.")
+            .Must(s => s!.Count == 0)
+            .When(r => r.Tipo == TipoMovimento.Entrata, ApplyConditionTo.CurrentValidator)
+            .WithMessage("Le soglie di spesa si definiscono solo per le categorie di uscita.")
+            .Must(s => s!.Where(x => x.Id is not null).Select(x => x.Id).Distinct().Count()
+                       == s!.Count(x => x.Id is not null))
+            .WithMessage("La stessa soglia compare più volte.")
+            .When(r => r.Soglie is not null);
+        RuleForEach(r => r.Soglie).SetValidator(new SogliaSpesaRichiestaValidator());
+
         RuleFor(r => r.Nome)
             .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Il nome è obbligatorio.")
             .MaximumLength(Categoria.LunghezzaNome);
@@ -79,7 +118,7 @@ public sealed class CategorieEndpoints : IModuloAbitazione
         var elenco = await query
             .OrderBy(c => c.Ordine)
             .ThenBy(c => c.Nome)
-            .Select(c => ToDto(c))
+            .Select(Proiezione)
             .ToListAsync(ct);
         return TypedResults.Ok(elenco);
     }
@@ -87,13 +126,18 @@ public sealed class CategorieEndpoints : IModuloAbitazione
     private static async Task<Results<Ok<CategoriaDto>, ProblemHttpResult>> Dettaglio(
         CasaDbContext db, int id, CancellationToken ct)
     {
-        var categoria = await db.Categorie.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, ct);
-        return categoria is null ? NonTrovata() : TypedResults.Ok(ToDto(categoria));
+        var dto = await CaricaDtoAsync(db, id, ct);
+        return dto is null ? NonTrovata() : TypedResults.Ok(dto);
     }
 
-    private static async Task<Results<Created<CategoriaDto>, ProblemHttpResult>> Crea(
+    private static async Task<Results<Created<CategoriaDto>, ProblemHttpResult, ValidationProblem>> Crea(
         CasaDbContext db, int abitazioneId, CategoriaRichiesta richiesta, CancellationToken ct)
     {
+        if (await db.VerificaModalitaAbitualeAsync(richiesta.ModalitaPagamentoId, giaAssociata: null, ct) is { } errore)
+        {
+            return errore;
+        }
+
         var nome = richiesta.Nome.Trim();
         if (await NomeEsistenteAsync(db, nome, richiesta.Tipo, escludiId: null, ct))
         {
@@ -108,7 +152,12 @@ public sealed class CategorieEndpoints : IModuloAbitazione
             Icona = richiesta.Icona,
             Colore = richiesta.Colore?.ToUpperInvariant(),
             Ordine = ordine,
+            ModalitaPagamentoId = richiesta.ModalitaPagamentoId,
         };
+        if (SostituisciSoglie(categoria, richiesta.Soglie ?? []) is { } sogliaEstranea)
+        {
+            return sogliaEstranea;
+        }
         db.Categorie.Add(categoria);
 
         if (!await SalvaAsync(db, ct))
@@ -116,13 +165,14 @@ public sealed class CategorieEndpoints : IModuloAbitazione
             return NomeDuplicato(nome);
         }
 
-        return TypedResults.Created($"/api/v1/abitazioni/{abitazioneId}/categorie/{categoria.Id}", ToDto(categoria));
+        var dto = (await CaricaDtoAsync(db, categoria.Id, ct))!;
+        return TypedResults.Created($"/api/v1/abitazioni/{abitazioneId}/categorie/{categoria.Id}", dto);
     }
 
-    private static async Task<Results<Ok<CategoriaDto>, ProblemHttpResult>> Modifica(
+    private static async Task<Results<Ok<CategoriaDto>, ProblemHttpResult, ValidationProblem>> Modifica(
         CasaDbContext db, IUsoAnagrafiche uso, int id, CategoriaRichiesta richiesta, CancellationToken ct)
     {
-        var categoria = await db.Categorie.SingleOrDefaultAsync(c => c.Id == id, ct);
+        var categoria = await db.Categorie.Include(c => c.Soglie).SingleOrDefaultAsync(c => c.Id == id, ct);
         if (categoria is null)
         {
             return NonTrovata();
@@ -145,10 +195,26 @@ public sealed class CategorieEndpoints : IModuloAbitazione
             return Problemi.Conflitto("Una categoria di sistema non si può disattivare.");
         }
 
+        // Soglie non inviate = invariate: diventando di entrata la categoria non può tenerle.
+        if (richiesta.Soglie is null && richiesta.Tipo == TipoMovimento.Entrata && categoria.Soglie.Count > 0)
+        {
+            return Problemi.NonValido("soglie", "Le soglie di spesa si definiscono solo per le categorie di uscita.");
+        }
+
+        if (await db.VerificaModalitaAbitualeAsync(richiesta.ModalitaPagamentoId, categoria.ModalitaPagamentoId, ct) is { } errore)
+        {
+            return errore;
+        }
+
         var nome = richiesta.Nome.Trim();
         if (await NomeEsistenteAsync(db, nome, richiesta.Tipo, escludiId: id, ct))
         {
             return NomeDuplicato(nome);
+        }
+
+        if (richiesta.Soglie is not null && SostituisciSoglie(categoria, richiesta.Soglie) is { } sogliaEstranea)
+        {
+            return sogliaEstranea;
         }
 
         categoria.Nome = nome;
@@ -157,13 +223,43 @@ public sealed class CategorieEndpoints : IModuloAbitazione
         categoria.Colore = richiesta.Colore?.ToUpperInvariant();
         categoria.Ordine = richiesta.Ordine ?? categoria.Ordine;
         categoria.Attiva = richiesta.Attiva ?? categoria.Attiva;
+        categoria.ModalitaPagamentoId = richiesta.ModalitaPagamentoId;
 
         if (!await SalvaAsync(db, ct))
         {
             return NomeDuplicato(nome);
         }
 
-        return TypedResults.Ok(ToDto(categoria));
+        return TypedResults.Ok((await CaricaDtoAsync(db, id, ct))!);
+    }
+
+    /// <summary>
+    /// Porta le soglie della categoria a quelle richieste: aggiorna quelle con Id, crea quelle senza,
+    /// elimina quelle non più presenti. Errore se un Id non è una soglia della categoria.
+    /// </summary>
+    private static ValidationProblem? SostituisciSoglie(Categoria categoria, List<SogliaSpesaRichiesta> richieste)
+    {
+        var esistenti = categoria.Soglie.ToDictionary(s => s.Id);
+        if (richieste.FirstOrDefault(r => r.Id is { } sogliaId && !esistenti.ContainsKey(sogliaId)) is { } estranea)
+        {
+            return Problemi.NonValido("soglie", $"La soglia {estranea.Id} non appartiene alla categoria.");
+        }
+
+        var mantenute = richieste.Where(r => r.Id is not null).Select(r => r.Id!.Value).ToHashSet();
+        categoria.Soglie.RemoveAll(s => !mantenute.Contains(s.Id));
+
+        foreach (var richiesta in richieste)
+        {
+            var soglia = richiesta.Id is { } sogliaId ? esistenti[sogliaId] : new SogliaSpesa();
+            soglia.Periodo = richiesta.Periodo;
+            soglia.Importo = richiesta.Importo;
+            soglia.PercentualeAvviso = richiesta.PercentualeAvviso;
+            if (richiesta.Id is null)
+            {
+                categoria.Soglie.Add(soglia);
+            }
+        }
+        return null;
     }
 
     /// <summary>Cancella la categoria se mai usata, altrimenti la disattiva.</summary>
@@ -246,6 +342,23 @@ public sealed class CategorieEndpoints : IModuloAbitazione
     private static ProblemHttpResult NomeDuplicato(string nome) =>
         Problemi.Conflitto($"Esiste già una categoria \"{nome}\" di questo tipo.");
 
-    private static CategoriaDto ToDto(Categoria c) =>
-        new(c.Id, c.Nome, c.Tipo, c.Icona, c.Colore, c.Ordine, c.DiSistema, c.Attiva);
+    private static Task<CategoriaDto?> CaricaDtoAsync(CasaDbContext db, int id, CancellationToken ct) =>
+        db.Categorie.AsNoTracking().Where(c => c.Id == id).Select(Proiezione).SingleOrDefaultAsync(ct);
+
+    private static readonly System.Linq.Expressions.Expression<Func<Categoria, CategoriaDto>> Proiezione =
+        c => new CategoriaDto(
+            c.Id,
+            c.Nome,
+            c.Tipo,
+            c.Icona,
+            c.Colore,
+            c.Ordine,
+            c.DiSistema,
+            c.Attiva,
+            c.ModalitaPagamentoId,
+            c.ModalitaPagamento == null ? null : c.ModalitaPagamento.Nome,
+            c.Soglie
+                .OrderBy(s => s.Id)
+                .Select(s => new SogliaSpesaDto(s.Id, s.Periodo, s.Importo, s.PercentualeAvviso))
+                .ToList());
 }
