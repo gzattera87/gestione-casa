@@ -5,13 +5,16 @@
 ```
 openspec/
   config.yaml                     contesto di progetto e regole per l'AI
-  specs/                          vuota: si riempie quando archivi le change
+  specs/                          requisiti in vigore, uno per capability
   changes/
-    setup-fondamenta/             1. soluzione, auth, Utente, Abitazione, MembroAbitazione
-    add-anagrafiche/              2. Categoria, ModalitaPagamento (per abitazione)
-    add-movimenti/                3. entrate, uscite, giroconti, saldi
-    add-utenze-bollette/          4. Utenza, Bolletta, pagamento → movimento
-    add-condivisione-abitazione/  5. nuove abitazioni, inviti, membri, ruoli
+    add-sblocco-biometrico/       in corso
+    archive/                      change completate, con data:
+      setup-fondamenta/           1. soluzione, auth, Utente, Abitazione, MembroAbitazione
+      add-anagrafiche/            2. Categoria, ModalitaPagamento (per abitazione)
+      add-movimenti/              3. entrate, uscite, giroconti, saldi
+      add-utenze-bollette/        4. Utenza, Bolletta, pagamento → movimento
+      add-condivisione-abitazione/ 5. nuove abitazioni, inviti, membri, ruoli
+      add-dashboard/              6. spesa per categoria e membro, utenze per mese, €/kWh e €/Smc
 ```
 Ogni change ha `proposal.md` (perché), `specs/` (cosa: requisiti + scenari),
 `design.md` (come: tabelle, endpoint) e `tasks.md` (checklist).
@@ -56,9 +59,6 @@ prima la spec della change, poi il codice.
 
 ## Prossime change (da creare con `/opsx:propose`)
 
-- `add-dashboard`: spesa mensile per categoria, costo utenze ripartito per mese
-  (usa `RipartizioneMensile`), €/kWh e €/Smc nel tempo, confronto con l'anno
-  precedente, spesa per membro.
 - `add-movimenti-ricorrenti`: affitto, abbonamenti, rate.
 - `add-promemoria-scadenze`: notifica push (FCM) ai membri per bollette in scadenza.
 - `add-allegati-bollette`: PDF/foto della bolletta (Firebase Storage).
