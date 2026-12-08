@@ -57,7 +57,11 @@ const utenza = (id: number, nome: string, pagamentoAutomatico: boolean, attiva =
   attiva,
   pagamentoAutomatico,
 });
-const UTENZE = [utenza(30, 'Fibra casa', false), utenza(31, 'Telefono', true), utenza(32, 'Vecchia fibra', false, false)];
+const UTENZE = [
+  utenza(30, 'Fibra casa', false),
+  utenza(31, 'Telefono', true),
+  utenza(32, 'Vecchia fibra', false, false),
+];
 
 describe('RicorrenzaModaleComponent', () => {
   const servizio = { crea: vi.fn(), modifica: vi.fn() };
@@ -220,7 +224,7 @@ describe('RicorrenzaModaleComponent', () => {
       expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ fornitoreId: 20, utenzaId: null }));
     });
 
-    it('Modulo della ricorrenza: scegliendo un\'utenza nasconde categoria e fornitore e dice che le bollette saranno da pagare', async () => {
+    it("Modulo della ricorrenza: scegliendo un'utenza nasconde categoria e fornitore e dice che le bollette saranno da pagare", async () => {
       const { fixture, c } = crea();
       servizio.crea.mockResolvedValue({ id: 7 });
       c.form.patchValue({ categoriaId: 1, fornitoreId: 20 });
@@ -241,7 +245,7 @@ describe('RicorrenzaModaleComponent', () => {
       );
     });
 
-    it('con il pagamento automatico dell\'utenza le bollette risultano già pagate', () => {
+    it("con il pagamento automatico dell'utenza le bollette risultano già pagate", () => {
       const { fixture, c } = crea();
 
       c.form.controls.utenzaId.setValue(31);
@@ -266,7 +270,7 @@ describe('RicorrenzaModaleComponent', () => {
       expect(fixture.nativeElement.querySelector('ion-select[formcontrolname="categoriaId"]')).not.toBeNull();
     });
 
-    it('in modifica riprende l\'utenza collegata anche se disattivata', () => {
+    it("in modifica riprende l'utenza collegata anche se disattivata", () => {
       const { c } = crea({
         id: 8,
         nome: 'Internet',

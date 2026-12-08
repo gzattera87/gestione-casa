@@ -55,7 +55,7 @@ describe('BollettaModaleComponent', () => {
     return fixture.componentInstance;
   }
 
-  it("Indicazione nell'elenco: nel dettaglio di una bolletta generata compare \"Da ricorrenza: <nome>\"", () => {
+  it('Indicazione nell\'elenco: nel dettaglio di una bolletta generata compare "Da ricorrenza: <nome>"', () => {
     const fixture = TestBed.createComponent(BollettaModaleComponent);
     fixture.componentRef.setInput('utenze', UTENZE);
     fixture.componentRef.setInput('bolletta', {

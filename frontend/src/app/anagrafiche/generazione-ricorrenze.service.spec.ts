@@ -13,7 +13,9 @@ describe('messaggioGenerazione', () => {
     expect(messaggioGenerazione({ movimentiCreati: 2, bolletteCreate: 3 })).toBe(
       'Registrati da ricorrenze: 2 movimenti, 3 bollette',
     );
-    expect(messaggioGenerazione({ movimentiCreati: 0, bolletteCreate: 2 })).toBe('Registrati da ricorrenze: 2 bollette');
+    expect(messaggioGenerazione({ movimentiCreati: 0, bolletteCreate: 2 })).toBe(
+      'Registrati da ricorrenze: 2 bollette',
+    );
   });
 
   it('senza nulla di registrato non dice niente', () => {

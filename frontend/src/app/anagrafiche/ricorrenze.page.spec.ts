@@ -122,7 +122,14 @@ describe('RicorrenzePage', () => {
 
   it("Elenco: la ricorrenza collegata a un'utenza mostra l'icona delle bollette e il nome dell'utenza", async () => {
     servizio.elenco.mockResolvedValue([
-      ricorrenza({ id: 5, nome: 'Internet', categoriaId: null, categoriaNome: null, utenzaId: 30, utenzaNome: 'Fibra casa' }),
+      ricorrenza({
+        id: 5,
+        nome: 'Internet',
+        categoriaId: null,
+        categoriaNome: null,
+        utenzaId: 30,
+        utenzaNome: 'Fibra casa',
+      }),
       ricorrenza({ id: 6, nome: 'Affitto' }),
     ]);
     const fixture = TestBed.createComponent(RicorrenzePage);

@@ -465,7 +465,9 @@ describe('MovimentoModaleComponent', () => {
 
     /** Scelta dell'utente: il select aggiorna il valore ed emette ionChange. */
     function scegliFornitore(fixture: ReturnType<typeof creaF>['fixture'], id: number | null): void {
-      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLIonSelectElement>('ion-select.fornitore')!;
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLIonSelectElement>(
+        'ion-select.fornitore',
+      )!;
       fixture.componentInstance.form.controls.fornitoreId.setValue(id);
       select.dispatchEvent(new CustomEvent('ionChange', { detail: { value: id } }));
     }
@@ -555,7 +557,7 @@ describe('MovimentoModaleComponent', () => {
       expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ categoriaId: 1, fornitoreId: 20 }));
     });
 
-    it('Movimento registrato offline: la coda salva fornitoreId e il nome per l\'elenco', async () => {
+    it("Movimento registrato offline: la coda salva fornitoreId e il nome per l'elenco", async () => {
       onLine.mockReturnValue(false);
       const { c } = creaF();
       c.form.patchValue({ importo: '45,30', categoriaId: 1 });
@@ -590,7 +592,12 @@ describe('MovimentoModaleComponent', () => {
           descrizione: null,
           chiaveClient: 'k-2',
         },
-        anteprima: { categoriaNome: 'Svago', modalitaNome: 'Contanti', modalitaDestinazioneNome: null, abitazioneNome: 'Casa' },
+        anteprima: {
+          categoriaNome: 'Svago',
+          modalitaNome: 'Contanti',
+          modalitaDestinazioneNome: null,
+          abitazioneNome: 'Casa',
+        },
         stato: 'DaCorreggere',
         tentativi: 1,
         creatoIl: '2027-01-10T10:00:00Z',

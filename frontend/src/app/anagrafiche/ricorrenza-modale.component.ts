@@ -129,9 +129,7 @@ export class RicorrenzaModaleComponent implements OnInit {
   /** Uscita collegata a un'utenza: niente categoria né fornitore, si registrano bollette. */
   readonly utenzaCollegata = computed<Utenza | null>(() => {
     const utenzaId = this.valori().utenzaId;
-    return this.tipo() === 'Uscita' && utenzaId != null
-      ? (this.utenze().find((u) => u.id === utenzaId) ?? null)
-      : null;
+    return this.tipo() === 'Uscita' && utenzaId != null ? (this.utenze().find((u) => u.id === utenzaId) ?? null) : null;
   });
   readonly collegata = computed(() => this.tipo() === 'Uscita' && this.valori().utenzaId != null);
 
@@ -287,11 +285,7 @@ export class RicorrenzaModaleComponent implements OnInit {
   }
 
   /** Controlli che dipendono da più campi; null se va tutto bene. */
-  private verifica(
-    v: ReturnType<typeof this.form.getRawValue>,
-    giroconto: boolean,
-    collegata: boolean,
-  ): string | null {
+  private verifica(v: ReturnType<typeof this.form.getRawValue>, giroconto: boolean, collegata: boolean): string | null {
     if (!v.nome?.trim()) {
       return 'Inserisci il nome.';
     }

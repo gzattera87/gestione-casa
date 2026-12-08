@@ -81,8 +81,8 @@
         <ion-icon slot="start" name="cloud-upload-outline" class="nuvola" aria-label="Da sincronizzare"></ion-icon>
         <ion-label>
           <h2>
-            {{ op.richiesta.descrizione || categoriaEFornitore(op.anteprima.categoriaNome, op.anteprima.fornitoreNome) ||
-            'Giroconto' }}
+            {{ op.richiesta.descrizione || categoriaEFornitore(op.anteprima.categoriaNome, op.anteprima.fornitoreNome)
+            || 'Giroconto' }}
           </h2>
           <p>
             {{ op.richiesta.data | date: 'EEEE d MMMM' }} · @if (op.richiesta.tipo === 'Giroconto') { {{
