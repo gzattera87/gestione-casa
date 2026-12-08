@@ -30,7 +30,25 @@
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  @if (spese() && utenze()) { @if (vuota()) {
+  @if (conti(); as c) {
+  <ion-card class="conti" [button]="true" routerLink="/tabs/dashboard/conti">
+    <ion-card-header>
+      <ion-card-subtitle>Conti tra membri</ion-card-subtitle>
+      <ion-card-title>
+        @if (mioSaldo(); as saldo) {
+        <ion-text [color]="saldo > 0 ? 'success' : 'danger'"
+          >{{ saldo > 0 ? 'Devi ricevere' : 'Devi dare' }} {{ (saldo > 0 ? saldo : -saldo) | currency: 'EUR'
+          }}</ion-text
+        >
+        } @else { In pari }
+      </ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      {{ c.trasferimenti.length === 0 ? 'Nessun trasferimento da fare.' : c.trasferimenti.length === 1 ? '1
+      trasferimento per pareggiare' : c.trasferimenti.length + ' trasferimenti per pareggiare' }}
+    </ion-card-content>
+  </ion-card>
+  } @if (spese() && utenze()) { @if (vuota()) {
   <div class="vuota">
     <ion-icon aria-hidden="true" name="pie-chart"></ion-icon>
     <ion-text color="medium">

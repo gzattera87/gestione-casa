@@ -5,7 +5,9 @@
     </ion-buttons>
     <ion-title>{{ movimento() ? 'Modifica movimento' : 'Nuovo movimento' }}</ion-title>
     <ion-buttons slot="end">
-      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+      <ion-button [strong]="true" [disabled]="salvataggio() || divisioneIncompleta()" (click)="salva()"
+        >Salva</ion-button
+      >
     </ion-buttons>
   </ion-toolbar>
   <ion-toolbar>
@@ -83,6 +85,71 @@
       </ion-item>
     </ion-list>
 
+    @if (ripartizioneVisibile()) {
+      <ion-list [inset]="true" class="ripartizione">
+        <ion-item>
+          <ion-select
+            formControlName="pagatoDa"
+            class="pagato-da"
+            label="Pagato da"
+            interface="action-sheet"
+            (ionChange)="pagatoreScelto()"
+          >
+            @for (p of persone(); track p.utenteId) {
+              <ion-select-option [value]="p.utenteId">{{ p.nome }}</ion-select-option>
+            }
+            <ion-select-option [value]="soldiComuni">Soldi comuni</ion-select-option>
+          </ion-select>
+        </ion-item>
+        @if (conPagatore()) {
+          <ion-item lines="none">
+            <ion-segment formControlName="divisione" class="divisione" aria-label="Come si divide">
+              <ion-segment-button value="Quote"><ion-label>In parti</ion-label></ion-segment-button>
+              <ion-segment-button value="Personale"><ion-label>Solo mia</ion-label></ion-segment-button>
+              <ion-segment-button value="Personalizzata"><ion-label>Personalizza</ion-label></ion-segment-button>
+            </ion-segment>
+          </ion-item>
+          @if (personalizzata()) {
+            @for (p of persone(); track p.utenteId) {
+              <ion-item>
+                <ion-input
+                  [formControl]="quote.controls['' + p.utenteId]"
+                  class="quota"
+                  [label]="p.nome"
+                  inputmode="decimal"
+                  placeholder="0,00"
+                ></ion-input>
+              </ion-item>
+            }
+            <ion-item lines="none">
+              <ion-label class="residuo" [color]="residuo() === 0 ? 'success' : 'danger'">
+                @if (residuo(); as r) {
+                  {{ r > 0 ? 'Da assegnare' : 'In eccesso' }}: {{ (r > 0 ? r : -r) / 100 | currency: 'EUR' }}
+                } @else if (residuo() === 0) {
+                  Tutto assegnato
+                } @else {
+                  Controlla gli importi delle quote
+                }
+              </ion-label>
+              @if ((residuo() ?? 0) > 0) {
+                <ion-button slot="end" fill="clear" size="small" class="dividi-resto" (click)="dividiIlResto()"
+                  >Dividi il resto in parti uguali</ion-button
+                >
+              }
+            </ion-item>
+          }
+        }
+      </ion-list>
+      @if (primaDellInizio()) {
+        <ion-note class="ion-padding-horizontal" style="display: block"
+          >Uscita precedente all'inizio della ripartizione: non entra nei conti tra i membri.</ion-note
+        >
+      } @else if (movimento()?.divisione) {
+        <ion-note class="ion-padding-horizontal" style="display: block"
+          >Cambiando importo, data, pagatore o divisione le quote vengono ricalcolate con i pesi attuali.</ion-note
+        >
+      }
+    }
     @if (movimento()?.ricorrenzaNome; as ricorrenza) {
       <ion-note class="ion-padding-horizontal da-ricorrenza" style="display: block"
         >Da ricorrenza: {{ ricorrenza }}. Le modifiche valgono solo per questo movimento.</ion-note

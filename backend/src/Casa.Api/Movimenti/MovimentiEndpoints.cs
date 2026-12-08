@@ -4,6 +4,7 @@ using Casa.Api.Soglie;
 using Casa.Domain;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
+using Casa.Infrastructure.Ripartizione;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -28,13 +29,22 @@ public sealed record MovimentoDto(
     DateTimeOffset ModificatoIl,
     int? BollettaId = null,
     int? MovimentoRicorrenteId = null,
-    string? RicorrenzaNome = null)
+    string? RicorrenzaNome = null,
+    int? PagatoDaUtenteId = null,
+    string? PagatoDaNome = null,
+    DivisioneSpesa? Divisione = null)
 {
+    /// <summary>Quote dei membri se l'uscita è ripartita, in ordine di <c>UtenteId</c>.</summary>
+    public List<QuotaMovimentoDto> Quote { get; init; } = [];
+
     /// <summary>Soglie di spesa raggiunte: valorizzato solo in creazione e modifica.</summary>
     public List<AvvisoSogliaDto> AvvisiSoglia { get; init; } = [];
 }
 
 /// <summary>Movimenti di un mese con i totali (dei soli movimenti filtrati). I giroconti non sono né entrate né uscite.</summary>
+/// <summary>Parte di un'uscita ripartita a carico di un membro.</summary>
+public sealed record QuotaMovimentoDto(int UtenteId, string Nome, decimal Importo);
+
 public sealed record MovimentiMeseDto(
     int Anno,
     int Mese,
@@ -43,7 +53,11 @@ public sealed record MovimentiMeseDto(
     decimal TotaleUscite,
     decimal Saldo);
 
-/// <summary>Body di creazione e modifica. Per il giroconto <c>ModalitaPagamentoId</c> è l'origine.</summary>
+/// <summary>
+/// Body di creazione e modifica. Per il giroconto <c>ModalitaPagamentoId</c> è l'origine.
+/// Ripartizione (solo uscite, con ripartizione attiva): <c>PagatoDa</c> assente = proposta dalla modalità,
+/// <c>{ utenteId: null }</c> = soldi comuni; <c>Quote</c> solo con la divisione personalizzata.
+/// </summary>
 public sealed record MovimentoRichiesta(
     TipoMovimento Tipo,
     DateOnly Data,
@@ -51,7 +65,13 @@ public sealed record MovimentoRichiesta(
     int? CategoriaId,
     int ModalitaPagamentoId,
     int? ModalitaDestinazioneId = null,
-    string? Descrizione = null) : IDatiMovimento;
+    string? Descrizione = null,
+    PagatoDaRichiesta? PagatoDa = null,
+    DivisioneSpesa? Divisione = null,
+    List<QuotaRichiesta>? Quote = null) : IDatiMovimento
+{
+    public DatiRipartizione Ripartizione() => new(PagatoDa, Divisione, Quote);
+}
 
 public sealed class MovimentoRichiestaValidator : AbstractValidator<MovimentoRichiesta>
 {
@@ -59,6 +79,16 @@ public sealed class MovimentoRichiestaValidator : AbstractValidator<MovimentoRic
     {
         RuleFor(r => r.Data).NotEqual(default(DateOnly)).WithMessage("La data è obbligatoria.");
         Include(new DatiMovimentoValidator());
+
+        RuleFor(r => r.Divisione).IsInEnum();
+        RuleFor(r => r.Quote)
+            .Null()
+            .When(r => r.Divisione != DivisioneSpesa.Personalizzata)
+            .WithMessage("Le quote si indicano solo con la divisione personalizzata.");
+        RuleForEach(r => r.Quote).ChildRules(q =>
+            q.RuleFor(x => x.Importo)
+                .GreaterThanOrEqualTo(0).WithMessage("Le quote non possono essere negative.")
+                .PrecisionScale(12, 2, ignoreTrailingZeros: true).WithMessage("Le quote sono al centesimo."));
     }
 }
 
@@ -149,6 +179,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         CasaDbContext db,
         IUtenteCorrente utenteCorrente,
         IAvvisiSoglia avvisiSoglia,
+        RipartizioneMovimenti ripartizione,
         int abitazioneId,
         MovimentoRichiesta richiesta,
         CancellationToken ct)
@@ -161,6 +192,11 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
 
         var movimento = new Movimento { CreatoDaUtenteId = utenteCorrente.Id };
         Applica(movimento, richiesta);
+        errori = await ripartizione.ApplicaAsync(movimento, richiesta.Ripartizione(), ct);
+        if (errori.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errori);
+        }
         db.Movimenti.Add(movimento);
         await db.SaveChangesAsync(ct);
 
@@ -173,9 +209,14 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
 
     /// <summary>Qualsiasi membro modifica qualsiasi movimento dell'abitazione; l'autore resta quello originale.</summary>
     private static async Task<Results<Ok<MovimentoDto>, ProblemHttpResult, ValidationProblem>> Modifica(
-        CasaDbContext db, IAvvisiSoglia avvisiSoglia, int id, MovimentoRichiesta richiesta, CancellationToken ct)
+        CasaDbContext db,
+        IAvvisiSoglia avvisiSoglia,
+        RipartizioneMovimenti ripartizione,
+        int id,
+        MovimentoRichiesta richiesta,
+        CancellationToken ct)
     {
-        var movimento = await db.Movimenti.SingleOrDefaultAsync(x => x.Id == id, ct);
+        var movimento = await db.Movimenti.Include(x => x.Quote).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (movimento is null)
         {
             return NonTrovato();
@@ -192,6 +233,11 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         }
 
         Applica(movimento, richiesta);
+        errori = await ripartizione.ApplicaAsync(movimento, richiesta.Ripartizione(), ct);
+        if (errori.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errori);
+        }
         await db.SaveChangesAsync(ct);
 
         // Si valuta solo la situazione nuova (categoria e data dopo la modifica).
@@ -269,7 +315,16 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             x.ModificatoIl,
             x.Bolletta == null ? null : x.Bolletta.Id,
             x.MovimentoRicorrenteId,
-            x.MovimentoRicorrente == null ? null : x.MovimentoRicorrente.Nome);
+            x.MovimentoRicorrente == null ? null : x.MovimentoRicorrente.Nome,
+            x.PagatoDaUtenteId,
+            x.PagatoDa == null ? null : x.PagatoDa.NomeVisualizzato ?? x.PagatoDa.Email,
+            x.Divisione)
+        {
+            Quote = x.Quote
+                .OrderBy(q => q.UtenteId)
+                .Select(q => new QuotaMovimentoDto(q.UtenteId, q.Utente.NomeVisualizzato ?? q.Utente.Email, q.Importo))
+                .ToList(),
+        };
 
     private static ProblemHttpResult NonTrovato() => Problemi.NonTrovato("Movimento non trovato");
 }

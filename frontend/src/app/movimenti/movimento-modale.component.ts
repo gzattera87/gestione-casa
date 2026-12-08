@@ -1,8 +1,9 @@
+import { CurrencyPipe } from '@angular/common';
 import type { OnInit } from '@angular/core';
 import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import type { AbstractControl, ValidationErrors } from '@angular/forms';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, FormRecord, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   IonButton,
   IonButtons,
@@ -23,10 +24,25 @@ import {
 } from '@ionic/angular';
 
 import { messaggioErrore } from '../core/errori';
-import type { Categoria, ModalitaPagamento, Movimento, MovimentoRichiesta, TipoMovimento } from '../core/modelli';
+import type {
+  Categoria,
+  DivisioneSpesa,
+  ImpostazioniRipartizione,
+  ModalitaPagamento,
+  Movimento,
+  MovimentoRichiesta,
+  TipoMovimento,
+} from '../core/modelli';
+import { SOLDI_COMUNI, centesimi, dividiResto, leggiQuota, propostaPagatore } from '../ripartizione/divisione';
 
 import { leggiImporto, oggiIso, scriviImporto } from './importi';
 import { MovimentiService } from './movimenti.service';
+
+/** Persona a cui si può assegnare il pagamento o una quota. */
+interface Persona {
+  utenteId: number;
+  nome: string;
+}
 
 const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
   leggiImporto(controllo.value) === null ? { importo: true } : null;
@@ -39,6 +55,7 @@ const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
   selector: 'app-movimento-modale',
   templateUrl: 'movimento-modale.component.html',
   imports: [
+    CurrencyPipe,
     ReactiveFormsModule,
     IonHeader,
     IonToolbar,
@@ -65,6 +82,8 @@ export class MovimentoModaleComponent implements OnInit {
   readonly movimento = input<Movimento | null>(null);
   readonly categorie = input<Categoria[]>([]);
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Impostazioni della ripartizione dell'abitazione; null o disattivata = niente "Pagato da" e "Dividi". */
+  readonly ripartizione = input<ImpostazioniRipartizione | null>(null);
 
   private readonly campoImporto = viewChild<IonInput>('importo');
 
@@ -79,13 +98,63 @@ export class MovimentoModaleComponent implements OnInit {
     modalitaPagamentoId: [null as number | null, Validators.required],
     modalitaDestinazioneId: [null as number | null],
     descrizione: ['', Validators.maxLength(200)],
+    /** Utente che ha pagato, o {@link SOLDI_COMUNI}. */
+    pagatoDa: [SOLDI_COMUNI],
+    divisione: ['Quote' as DivisioneSpesa],
   });
+
+  /** Importi della divisione personalizzata, per utenteId. */
+  readonly quote = new FormRecord<FormControl<string>>({});
 
   private readonly tipoForm = toSignal(this.form.controls.tipo.valueChanges, {
     initialValue: 'Uscita' as TipoMovimento,
   });
   readonly tipo = computed(() => this.tipoForm() ?? 'Uscita');
   readonly giroconto = computed(() => this.tipo() === 'Giroconto');
+
+  // Ripartizione delle spese.
+  private readonly valori = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  private readonly valoriQuote = toSignal(this.quote.valueChanges, { initialValue: {} as Record<string, string> });
+
+  /** "Pagato da" e "Dividi" solo per le uscite, con la ripartizione attiva. */
+  readonly ripartizioneVisibile = computed(() => !!this.ripartizione()?.attiva && this.tipo() === 'Uscita');
+
+  /** Membri attuali, più chi compare già nel movimento (es. un ex membro pagatore o con una quota). */
+  readonly persone = computed<Persona[]>(() => {
+    const persone = new Map<number, string>((this.ripartizione()?.quote ?? []).map((q) => [q.utenteId, q.nome]));
+    const m = this.movimento();
+    if (m?.pagatoDaUtenteId != null && m.pagatoDaNome) {
+      persone.set(m.pagatoDaUtenteId, persone.get(m.pagatoDaUtenteId) ?? m.pagatoDaNome);
+    }
+    for (const q of m?.quote ?? []) {
+      persone.set(q.utenteId, persone.get(q.utenteId) ?? q.nome);
+    }
+    return [...persone].map(([utenteId, nome]) => ({ utenteId, nome }));
+  });
+
+  readonly soldiComuni = SOLDI_COMUNI;
+  readonly conPagatore = computed(() => this.valori().pagatoDa !== SOLDI_COMUNI);
+  readonly personalizzata = computed(() => this.valori().divisione === 'Personalizzata');
+
+  /** Centesimi ancora da assegnare nella divisione personalizzata (null se una quota non è valida). */
+  readonly residuo = computed<number | null>(() => {
+    const importo = leggiImporto(this.valori().importo) ?? 0;
+    this.valoriQuote();
+    const assegnato = this.importiQuote();
+    return assegnato === null ? null : centesimi(importo) - assegnato.reduce((s, q) => s + centesimi(q), 0);
+  });
+
+  /** L'uscita è precedente alla data di inizio: non entra nei conti tra i membri. */
+  readonly primaDellInizio = computed(() => {
+    const dal = this.ripartizione()?.dal;
+    const data = this.valori().data;
+    return !!dal && !!data && data < dal;
+  });
+
+  /** Il salvataggio è bloccato finché la divisione personalizzata non assegna tutto l'importo. */
+  readonly divisioneIncompleta = computed(
+    () => this.ripartizioneVisibile() && this.conPagatore() && this.personalizzata() && this.residuo() !== 0,
+  );
 
   /** Categorie attive del tipo scelto, più quella già associata al movimento (anche se disattivata). */
   readonly categorieProposte = computed(() =>
@@ -102,8 +171,16 @@ export class MovimentoModaleComponent implements OnInit {
 
   /** L'utente ha scelto la modalità a mano: la categoria non la cambia più. */
   private modalitaToccata = false;
+  /** L'utente ha scelto il pagatore a mano: la modalità non lo cambia più. */
+  private pagatoreToccato = false;
 
   constructor() {
+    // Nel nuovo movimento la modalità propone il pagatore (il suo titolare).
+    this.form.controls.modalitaPagamentoId.valueChanges.subscribe((modalitaId) => {
+      if (!this.movimento() && !this.pagatoreToccato) {
+        this.form.controls.pagatoDa.setValue(this.pagatoreProposto(modalitaId));
+      }
+    });
     // Nel nuovo movimento la categoria propone la sua modalità abituale (o la predefinita).
     this.form.controls.categoriaId.valueChanges.subscribe((categoriaId) => {
       if (!this.movimento() && !this.modalitaToccata) {
@@ -132,15 +209,57 @@ export class MovimentoModaleComponent implements OnInit {
         modalitaPagamentoId: m.modalitaPagamentoId,
         modalitaDestinazioneId: m.modalitaDestinazioneId,
         descrizione: m.descrizione ?? '',
+        // Un'uscita salvata senza divisione è fuori dai conti: pagatore conservato (se c'è) o soldi comuni.
+        pagatoDa: m.pagatoDaUtenteId ?? (m.divisione ? SOLDI_COMUNI : this.pagatoreProposto(m.modalitaPagamentoId)),
+        divisione: m.divisione ?? 'Quote',
       });
     } else {
       this.form.controls.modalitaPagamentoId.setValue(this.modalitaProposta(null));
+    }
+
+    const salvate = new Map((m?.quote ?? []).map((q) => [q.utenteId, q.importo]));
+    for (const p of this.persone()) {
+      const importo = m?.divisione === 'Personalizzata' ? salvate.get(p.utenteId) : undefined;
+      this.quote.addControl(
+        String(p.utenteId),
+        new FormControl(importo ? scriviImporto(importo) : '', { nonNullable: true }),
+      );
     }
   }
 
   /** Scelta della modalità dall'utente (ionChange non scatta per i valori impostati dal codice). */
   modalitaScelta(): void {
     this.modalitaToccata = true;
+  }
+
+  /** Scelta del pagatore dall'utente: prevale sulla proposta della modalità. */
+  pagatoreScelto(): void {
+    this.pagatoreToccato = true;
+  }
+
+  /** Assegna in parti uguali quanto resta da dividere, a chi non ha ancora una quota (o a tutti). */
+  dividiIlResto(): void {
+    const residuo = this.residuo();
+    const importi = this.importiQuote();
+    if (residuo === null || importi === null || residuo <= 0) {
+      return;
+    }
+    const nuove = dividiResto(importi, residuo);
+    this.persone().forEach((p, i) => this.quote.controls[String(p.utenteId)]?.setValue(scriviImporto(nuove[i])));
+  }
+
+  /** Quote personalizzate nell'ordine di {@link persone}; null se una non è un importo valido. */
+  private importiQuote(): number[] | null {
+    const importi = this.persone().map((p) => leggiQuota(this.quote.controls[String(p.utenteId)]?.value));
+    return importi.some((q) => q === null) ? null : (importi as number[]);
+  }
+
+  private pagatoreProposto(modalitaId: number | null): number {
+    const membri = (this.ripartizione()?.quote ?? []).map((q) => q.utenteId);
+    return propostaPagatore(
+      this.modalita().find((x) => x.id === modalitaId),
+      membri,
+    );
   }
 
   /** Modalità abituale della categoria se attiva, altrimenti la predefinita dell'abitazione. */
@@ -172,6 +291,15 @@ export class MovimentoModaleComponent implements OnInit {
       this.errore.set('Origine e destinazione devono essere diverse.');
       return;
     }
+    if (this.divisioneIncompleta()) {
+      const residuo = this.residuo();
+      this.errore.set(
+        residuo === null
+          ? 'Controlla le quote: ogni importo deve essere positivo, al centesimo.'
+          : 'Assegna tutto l’importo prima di salvare.',
+      );
+      return;
+    }
 
     const richiesta: MovimentoRichiesta = {
       tipo: v.tipo ?? 'Uscita',
@@ -181,6 +309,7 @@ export class MovimentoModaleComponent implements OnInit {
       modalitaPagamentoId: v.modalitaPagamentoId!,
       modalitaDestinazioneId: giroconto ? v.modalitaDestinazioneId : null,
       descrizione: v.descrizione?.trim() || null,
+      ...this.datiRipartizione(),
     };
     const movimento = this.movimento();
 
@@ -196,5 +325,26 @@ export class MovimentoModaleComponent implements OnInit {
     } finally {
       this.salvataggio.set(false);
     }
+  }
+
+  /** Pagatore e divisione da inviare; nulla se la ripartizione non si applica (il server decide). */
+  private datiRipartizione(): Pick<MovimentoRichiesta, 'pagatoDa' | 'divisione' | 'quote'> {
+    if (!this.ripartizioneVisibile()) {
+      return {};
+    }
+    const { pagatoDa, divisione } = this.form.getRawValue();
+    if (pagatoDa === SOLDI_COMUNI || pagatoDa === null) {
+      return { pagatoDa: { utenteId: null } };
+    }
+    const scelta = divisione ?? 'Quote';
+    return {
+      pagatoDa: { utenteId: pagatoDa },
+      divisione: scelta,
+      ...(scelta === 'Personalizzata'
+        ? {
+            quote: this.persone().map((p, i) => ({ utenteId: p.utenteId, importo: this.importiQuote()![i] })),
+          }
+        : {}),
+    };
   }
 }

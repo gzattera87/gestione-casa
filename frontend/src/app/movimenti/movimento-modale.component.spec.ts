@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
-import type { Categoria, ModalitaPagamento, Movimento } from '../core/modelli';
+import type { Categoria, ImpostazioniRipartizione, ModalitaPagamento, Movimento } from '../core/modelli';
 
 import { oggiIso } from './importi';
 import { MovimentiService } from './movimenti.service';
@@ -231,6 +231,160 @@ describe('MovimentoModaleComponent', () => {
       c.form.controls.categoriaId.setValue(5);
 
       expect(c.form.controls.modalitaPagamentoId.value).toBe(11);
+    });
+  });
+
+  describe('ripartizione delle spese', () => {
+    const RIPARTIZIONE: ImpostazioniRipartizione = {
+      attiva: true,
+      dal: '2027-01-01',
+      quote: [
+        { utenteId: 1, nome: 'Mario', peso: 1, percentuale: 50 },
+        { utenteId: 2, nome: 'Anna', peso: 1, percentuale: 50 },
+      ],
+    };
+    const cartaAnna: ModalitaPagamento = { ...modalita(12, 'Carta Anna'), tipo: 'Carta', titolareUtenteId: 2 };
+    const cartaMario: ModalitaPagamento = { ...modalita(13, 'Carta Mario'), tipo: 'Carta', titolareUtenteId: 1 };
+    const MODALITA_RIP = [...MODALITA, cartaAnna, cartaMario];
+
+    function creaRip(ripartizione: ImpostazioniRipartizione | null = RIPARTIZIONE, movimento?: Movimento) {
+      const fixture = TestBed.createComponent(MovimentoModaleComponent);
+      fixture.componentRef.setInput('categorie', CATEGORIE);
+      fixture.componentRef.setInput('modalita', MODALITA_RIP);
+      fixture.componentRef.setInput('ripartizione', ripartizione);
+      if (movimento) fixture.componentRef.setInput('movimento', movimento);
+      fixture.detectChanges();
+      return { fixture, c: fixture.componentInstance };
+    }
+
+    const testo = (fixture: { nativeElement: HTMLElement }) => fixture.nativeElement.textContent ?? '';
+
+    it('Proposta del pagatore nel modulo', () => {
+      const { fixture, c } = creaRip();
+      expect(c.form.controls.pagatoDa.value).toBe(0); // Conto corrente: nessun titolare → soldi comuni
+
+      c.form.controls.modalitaPagamentoId.setValue(12);
+      expect(c.form.controls.pagatoDa.value).toBe(2);
+
+      // Scelta a mano: la modalità non la cambia più.
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLIonSelectElement>(
+        'ion-select.pagato-da',
+      )!;
+      c.form.controls.pagatoDa.setValue(1);
+      select.dispatchEvent(new CustomEvent('ionChange', { detail: { value: 1 } }));
+      c.form.controls.modalitaPagamentoId.setValue(12);
+      expect(c.form.controls.pagatoDa.value).toBe(1);
+    });
+
+    it('invia il pagatore e la divisione scelti', async () => {
+      servizio.crea.mockResolvedValue({ id: 7 });
+      const { c } = creaRip();
+      c.form.patchValue({ importo: '60', categoriaId: 1, modalitaPagamentoId: 12 });
+      c.form.controls.divisione.setValue('Personale');
+
+      await c.salva();
+
+      expect(servizio.crea).toHaveBeenCalledWith(
+        expect.objectContaining({ pagatoDa: { utenteId: 2 }, divisione: 'Personale' }),
+      );
+      expect(servizio.crea.mock.calls[0][0]).not.toHaveProperty('quote');
+    });
+
+    it('i soldi comuni viaggiano come pagatore nullo, senza divisione', async () => {
+      servizio.crea.mockResolvedValue({ id: 8 });
+      const { c } = creaRip();
+      c.form.patchValue({ importo: '60', categoriaId: 1 });
+
+      await c.salva();
+
+      const richiesta = servizio.crea.mock.calls[0][0];
+      expect(richiesta.pagatoDa).toEqual({ utenteId: null });
+      expect(richiesta).not.toHaveProperty('divisione');
+    });
+
+    it('Divisione personalizzata nel modulo', async () => {
+      servizio.crea.mockResolvedValue({ id: 9 });
+      const { fixture, c } = creaRip();
+      c.form.patchValue({ importo: '80', categoriaId: 1, modalitaPagamentoId: 13 });
+      c.form.controls.divisione.setValue('Personalizzata');
+      c.quote.controls['1'].setValue('50');
+      fixture.detectChanges();
+
+      expect(c.residuo()).toBe(3000);
+      expect(testo(fixture)).toContain('Da assegnare');
+      expect(c.divisioneIncompleta()).toBe(true);
+      await c.salva();
+      expect(servizio.crea).not.toHaveBeenCalled();
+
+      c.dividiIlResto();
+      fixture.detectChanges();
+      expect(c.quote.controls['2'].value).toBe('30,00');
+      expect(c.residuo()).toBe(0);
+
+      await c.salva();
+      expect(servizio.crea).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pagatoDa: { utenteId: 1 },
+          divisione: 'Personalizzata',
+          quote: [
+            { utenteId: 1, importo: 50 },
+            { utenteId: 2, importo: 30 },
+          ],
+        }),
+      );
+    });
+
+    it('Ripartizione disattivata', async () => {
+      servizio.crea.mockResolvedValue({ id: 10 });
+      const { fixture, c } = creaRip({ ...RIPARTIZIONE, attiva: false });
+      c.form.patchValue({ importo: '60', categoriaId: 1, modalitaPagamentoId: 12 });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('ion-select.pagato-da')).toBeNull();
+      expect(testo(fixture)).not.toContain('Dividi');
+      await c.salva();
+      expect(servizio.crea.mock.calls[0][0]).not.toHaveProperty('pagatoDa');
+    });
+
+    it("per un'entrata non mostra Pagato da e Dividi", () => {
+      const { fixture, c } = creaRip();
+      c.form.controls.tipo.setValue('Entrata');
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('ion-select.pagato-da')).toBeNull();
+    });
+
+    it('in modifica riprende pagatore, divisione e quote salvati', () => {
+      const { c } = creaRip(RIPARTIZIONE, {
+        id: 3,
+        tipo: 'Uscita',
+        data: '2027-03-01',
+        importo: 80,
+        categoriaId: 1,
+        categoriaNome: 'Spesa',
+        modalitaPagamentoId: 12,
+        modalitaNome: 'Carta Anna',
+        modalitaDestinazioneId: null,
+        modalitaDestinazioneNome: null,
+        creatoDaUtenteId: 1,
+        creatoDaNome: 'Mario',
+        descrizione: null,
+        creatoIl: '',
+        modificatoIl: '',
+        pagatoDaUtenteId: 1,
+        pagatoDaNome: 'Mario',
+        divisione: 'Personalizzata',
+        quote: [
+          { utenteId: 1, nome: 'Mario', importo: 50 },
+          { utenteId: 2, nome: 'Anna', importo: 30 },
+        ],
+      });
+
+      expect(c.form.controls.pagatoDa.value).toBe(1);
+      expect(c.form.controls.divisione.value).toBe('Personalizzata');
+      expect(c.quote.controls['2'].value).toBe('30,00');
+      expect(c.residuo()).toBe(0);
     });
   });
 });

@@ -24,6 +24,9 @@ public class CasaDbContext(
     public DbSet<Utenza> Utenze => Set<Utenza>();
     public DbSet<Bolletta> Bollette => Set<Bolletta>();
     public DbSet<InvitoAbitazione> InvitiAbitazione => Set<InvitoAbitazione>();
+    public DbSet<QuotaMembro> QuoteMembri => Set<QuotaMembro>();
+    public DbSet<QuotaMovimento> QuoteMovimenti => Set<QuotaMovimento>();
+    public DbSet<Regolamento> Regolamenti => Set<Regolamento>();
 
     /// <summary>
     /// Id usato dal filtro globale. Null se nessuna abitazione è impostata: in quel caso

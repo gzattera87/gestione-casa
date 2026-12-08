@@ -148,6 +148,12 @@ export interface Movimento {
   /** Ricorrenza che ha generato il movimento (null per i movimenti inseriti a mano). */
   movimentoRicorrenteId?: number | null;
   ricorrenzaNome?: string | null;
+  /** Ripartizione (solo uscite): pagatore, null = soldi comuni o uscita non ripartita. */
+  pagatoDaUtenteId?: number | null;
+  pagatoDaNome?: string | null;
+  /** Null se l'uscita non entra nei conti tra i membri. */
+  divisione?: DivisioneSpesa | null;
+  quote?: QuotaMovimento[];
 }
 
 /** Body di creazione e modifica di un movimento. */
@@ -159,6 +165,11 @@ export interface MovimentoRichiesta {
   modalitaPagamentoId: number;
   modalitaDestinazioneId: number | null;
   descrizione: string | null;
+  /** Assente = il server propone il titolare della modalità; `{ utenteId: null }` = soldi comuni. */
+  pagatoDa?: PagatoDa;
+  divisione?: DivisioneSpesa;
+  /** Solo con la divisione personalizzata. */
+  quote?: { utenteId: number; importo: number }[];
 }
 
 /** Risposta di GET /movimenti: i totali si riferiscono ai soli movimenti filtrati, giroconti esclusi. */
@@ -471,4 +482,118 @@ export interface PuntoCostoUnitario {
   consumo: number;
   importo: number;
   costoUnitario: number;
+}
+
+/** Come si divide un'uscita ripartita: secondo i pesi, solo del pagatore o con importi indicati. */
+export type DivisioneSpesa = 'Quote' | 'Personale' | 'Personalizzata';
+
+/** Peso di un membro attuale nella divisione predefinita, con la percentuale che ne risulta. */
+export interface QuotaMembro {
+  utenteId: number;
+  nome: string;
+  peso: number;
+  percentuale: number;
+}
+
+/** GET /ripartizione: impostazioni della ripartizione delle spese. */
+export interface ImpostazioniRipartizione {
+  attiva: boolean;
+  /** Data ISO da cui le uscite entrano nella ripartizione. */
+  dal: string | null;
+  /** Membri attuali, in ordine di utenteId. */
+  quote: QuotaMembro[];
+}
+
+/** Body di PUT /ripartizione (solo Amministratore). */
+export interface ImpostazioniRipartizioneRichiesta {
+  attiva: boolean;
+  dal: string | null;
+  quote: { utenteId: number; peso: number }[];
+}
+
+/** Parte di un'uscita ripartita a carico di un membro. */
+export interface QuotaMovimento {
+  utenteId: number;
+  nome: string;
+  importo: number;
+}
+
+/** Pagatore indicato nel body: `utenteId` null = soldi comuni. */
+export interface PagatoDa {
+  utenteId: number | null;
+}
+
+export interface SaldoMembro {
+  utenteId: number;
+  nome: string;
+  exMembro: boolean;
+  pagato: number;
+  dovuto: number;
+  regolatoDato: number;
+  regolatoRicevuto: number;
+  /** Positivo: deve ricevere; negativo: deve dare. */
+  saldo: number;
+}
+
+export interface Trasferimento {
+  daUtenteId: number;
+  daNome: string;
+  aUtenteId: number;
+  aNome: string;
+  importo: number;
+}
+
+/** GET /ripartizione/saldi. */
+export interface SaldiRipartizione {
+  al: string | null;
+  membri: SaldoMembro[];
+  trasferimenti: Trasferimento[];
+}
+
+/** Uscita ripartita vista da una persona: `quota` è la sua parte. */
+export interface UscitaRipartita {
+  movimentoId: number;
+  data: string;
+  importo: number;
+  categoriaNome: string | null;
+  descrizione: string | null;
+  pagatoDaUtenteId: number;
+  pagatoDaNome: string;
+  divisione: DivisioneSpesa;
+  quota: number;
+}
+
+/** GET /ripartizione/dettaglio. */
+export interface DettaglioRipartizione {
+  utenteId: number;
+  nome: string;
+  anno: number;
+  mese: number;
+  uscite: UscitaRipartita[];
+  pagato: number;
+  dovuto: number;
+}
+
+/** Denaro dato da un membro a un altro per pareggiare i conti: non è un movimento. */
+export interface Regolamento {
+  id: number;
+  daUtenteId: number;
+  daNome: string;
+  aUtenteId: number;
+  aNome: string;
+  importo: number;
+  data: string;
+  nota: string | null;
+  creatoDaUtenteId: number;
+  creatoDaNome: string;
+  creatoIl: string;
+  modificatoIl: string;
+}
+
+export interface RegolamentoRichiesta {
+  daUtenteId: number;
+  aUtenteId: number;
+  importo: number;
+  data: string;
+  nota: string | null;
 }

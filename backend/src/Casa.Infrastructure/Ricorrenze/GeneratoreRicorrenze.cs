@@ -1,4 +1,5 @@
 using Casa.Domain;
+using Casa.Infrastructure.Ripartizione;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -28,7 +29,7 @@ public interface IGeneratoreRicorrenze
 /// (MovimentoRicorrenteId, DataOccorrenza) resta l'ultima garanzia contro i doppioni.
 /// Usa il DbContext della richiesta: va chiamato senza modifiche in sospeso.
 /// </summary>
-public sealed class GeneratoreRicorrenze(CasaDbContext db) : IGeneratoreRicorrenze
+public sealed class GeneratoreRicorrenze(CasaDbContext db, RipartizioneMovimenti ripartizione) : IGeneratoreRicorrenze
 {
     /// <summary>Occorrenze generate al massimo per chiamata: le altre alla chiamata successiva.</summary>
     public const int MassimoPerChiamata = 400;
@@ -87,6 +88,7 @@ public sealed class GeneratoreRicorrenze(CasaDbContext db) : IGeneratoreRicorren
             .ToListAsync(ct)).ToHashSet();
 
         var creati = 0;
+        var nonRipartiti = 0;
         while (creati < massimo && ricorrenza.ProssimaData is { } data && data <= oggi)
         {
             if (giaRegistrate.Contains(data))
@@ -94,7 +96,13 @@ public sealed class GeneratoreRicorrenze(CasaDbContext db) : IGeneratoreRicorren
                 ricorrenza.Salta();
                 continue;
             }
-            db.Movimenti.Add(ricorrenza.GeneraProssima());
+            var movimento = ricorrenza.GeneraProssima();
+            // Ripartita come un'uscita inserita a mano senza pagatore indicato (proposta dalla modalità).
+            if ((await ripartizione.ApplicaAsync(movimento, DatiRipartizione.Proposta, ct)).Count > 0)
+            {
+                nonRipartiti++;
+            }
+            db.Movimenti.Add(movimento);
             creati++;
         }
 
@@ -111,7 +119,12 @@ public sealed class GeneratoreRicorrenze(CasaDbContext db) : IGeneratoreRicorren
             return null;
         }
 
-        return new EsitoRicorrenza(ricorrenza.Id, ricorrenza.Nome, creati, await AvvisiAsync(ricorrenza, ct));
+        var avvisi = await AvvisiAsync(ricorrenza, ct);
+        if (nonRipartiti > 0)
+        {
+            avvisi.Add($"\"{ricorrenza.Nome}\" non è stata divisa tra i membri: nessuno ha un peso maggiore di zero.");
+        }
+        return new EsitoRicorrenza(ricorrenza.Id, ricorrenza.Nome, creati, avvisi);
     }
 
     /// <summary>La generazione non si blocca se le anagrafiche sono disattivate, ma lo segnala.</summary>

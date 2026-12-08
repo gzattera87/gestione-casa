@@ -3,6 +3,7 @@ using Casa.Domain;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
 using Casa.Infrastructure.Abitazioni;
+using Casa.Infrastructure.Ripartizione;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -210,6 +211,7 @@ public sealed class InvitiEndpoints : IModuloAbitazione
             // Nel frattempo è diventato membro con un'altra richiesta: l'invito non si consuma.
             return accettato;
         }
+        await PesiMembri.AggiungiMembroAsync(db, invito.AbitazioneId, utenteId, ct);
 
         await transazione.CommitAsync(ct);
         return accettato;

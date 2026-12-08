@@ -3,6 +3,7 @@ using Casa.Infrastructure.Abitazioni;
 using Casa.Infrastructure.Anagrafiche;
 using Casa.Infrastructure.Contesto;
 using Casa.Infrastructure.Ricorrenze;
+using Casa.Infrastructure.Ripartizione;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,6 +28,7 @@ public static class DependencyInjection
 
         services.AddScoped<CreazioneAbitazione>();
         services.AddScoped<IGeneratoreRicorrenze, GeneratoreRicorrenze>();
+        services.AddScoped<RipartizioneMovimenti>();
 
         return services;
     }

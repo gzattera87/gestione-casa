@@ -48,7 +48,15 @@ import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.serv
 import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { Categoria, FiltriMovimenti, ModalitaPagamento, MovimentiMese, Movimento } from '../core/modelli';
+import type {
+  Categoria,
+  FiltriMovimenti,
+  ImpostazioniRipartizione,
+  ModalitaPagamento,
+  MovimentiMese,
+  Movimento,
+} from '../core/modelli';
+import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 
@@ -109,6 +117,7 @@ export class MovimentiPage implements ViewWillEnter {
   private readonly categorieService = inject(CategorieService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
   private readonly ricorrenzeService = inject(RicorrenzeService);
+  private readonly ripartizioneService = inject(RipartizioneService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
   private readonly alert = inject(AlertController);
@@ -121,6 +130,8 @@ export class MovimentiPage implements ViewWillEnter {
   readonly dati = signal<MovimentiMese | null>(null);
   readonly categorie = signal<Categoria[]>([]);
   readonly modalita = signal<ModalitaPagamento[]>([]);
+  /** Impostazioni della ripartizione: il modale mostra "Pagato da" e "Dividi" solo se attiva. */
+  readonly ripartizione = signal<ImpostazioniRipartizione | null>(null);
 
   /** Autori visti nei movimenti caricati, per il filtro "Registrati da". */
   private readonly autoriVisti = signal(new Map<number, string>());
@@ -234,6 +245,15 @@ export class MovimentiPage implements ViewWillEnter {
     return this.categoriePerId().get(m.categoriaId ?? -1)?.icona ?? 'pricetag';
   }
 
+  /** "Pagato da Mario · diviso in 2" per le uscite che entrano nei conti tra i membri. */
+  ripartita(m: Movimento): string | null {
+    if (!m.divisione || !m.pagatoDaNome) {
+      return null;
+    }
+    const divisione = m.divisione === 'Personale' ? 'solo sua' : `diviso in ${m.quote?.length ?? 0}`;
+    return `Pagato da ${m.pagatoDaNome} · ${divisione}`;
+  }
+
   colore(m: Movimento): string {
     if (m.tipo === 'Giroconto') {
       return 'var(--ion-color-medium)';
@@ -254,7 +274,12 @@ export class MovimentiPage implements ViewWillEnter {
     }
     const modale = await this.modali.create({
       component: MovimentoModaleComponent,
-      componentProps: { movimento: movimento ?? null, categorie: this.categorie(), modalita: this.modalita() },
+      componentProps: {
+        movimento: movimento ?? null,
+        categorie: this.categorie(),
+        modalita: this.modalita(),
+        ripartizione: this.ripartizione(),
+      },
     });
     await modale.present();
     const { data, role } = await modale.onWillDismiss<Movimento>();
@@ -341,6 +366,12 @@ export class MovimentiPage implements ViewWillEnter {
       this.modalita.set(modalita);
     } catch (errore) {
       await this.mostraErrore(errore);
+    }
+    try {
+      this.ripartizione.set(await this.ripartizioneService.impostazioni());
+    } catch {
+      // Senza impostazioni il modale funziona come con la ripartizione disattivata.
+      this.ripartizione.set(null);
     }
   }
 

@@ -1,5 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { RefresherCustomEvent, ViewWillEnter } from '@ionic/angular';
 import {
   IonButton,
@@ -29,7 +30,8 @@ import { chevronBack, chevronForward, pieChart, trendingDown, trendingUp } from 
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { CostiUnitari, SpeseAnno, UtenzeAnno } from '../core/modelli';
+import type { CostiUnitari, SaldiRipartizione, SpeseAnno, UtenzeAnno } from '../core/modelli';
+import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { ETICHETTE_MESI, formattaValore } from '../shared/grafici/formati';
 import { GraficoBarreComponent } from '../shared/grafici/grafico-barre.component';
 import { GraficoLineeComponent } from '../shared/grafici/grafico-linee.component';
@@ -72,6 +74,7 @@ const MESI_ESTESI = [
   styleUrls: ['dashboard.page.scss'],
   imports: [
     CurrencyPipe,
+    RouterLink,
     IonHeader,
     IonToolbar,
     IonTitle,
@@ -110,6 +113,15 @@ export class DashboardPage implements ViewWillEnter {
   readonly caricamento = signal(false);
 
   readonly etichetteMesi = ETICHETTE_MESI;
+  private readonly ripartizione = inject(RipartizioneService);
+
+  /** Saldi tra i membri: la card "Conti tra membri" compare solo con la ripartizione attiva. */
+  readonly conti = signal<SaldiRipartizione | null>(null);
+  readonly mioSaldo = computed(() => {
+    const me = this.abitazioneCorrente.me()?.id;
+    return this.conti()?.membri.find((m) => m.utenteId === me)?.saldo ?? null;
+  });
+
   private richiesta = 0;
   private primoIngresso = true;
 
@@ -219,9 +231,20 @@ export class DashboardPage implements ViewWillEnter {
     return massimo > 0 ? Math.round((totale / massimo) * 100) : 0;
   }
 
+  /** Card "Conti tra membri": un errore qui non deve disturbare il resto della dashboard. */
+  private async caricaConti(): Promise<void> {
+    try {
+      const impostazioni = await this.ripartizione.impostazioni();
+      this.conti.set(impostazioni.attiva ? await this.ripartizione.saldi() : null);
+    } catch {
+      this.conti.set(null);
+    }
+  }
+
   private async carica(anno: number): Promise<void> {
     const numero = ++this.richiesta;
     this.caricamento.set(true);
+    void this.caricaConti();
     try {
       const [spese, utenze, costi] = await Promise.all([
         this.servizio.spese(anno),

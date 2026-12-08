@@ -93,6 +93,9 @@
               @if (m.tipo === 'Giroconto') { {{ m.modalitaNome }} → {{ m.modalitaDestinazioneNome }} } @else { @if
               (m.descrizione) { {{ m.categoriaNome }} · }{{ m.modalitaNome }} } · {{ m.creatoDaNome }}
             </p>
+            @if (ripartita(m); as riga) {
+            <p class="ripartita">{{ riga }}</p>
+            }
           </ion-label>
           <ion-note slot="end" class="importo" [class]="m.tipo.toLowerCase()">
             {{ m.tipo === 'Entrata' ? '+' : m.tipo === 'Uscita' ? '−' : '' }}{{ m.importo | currency: 'EUR' }}

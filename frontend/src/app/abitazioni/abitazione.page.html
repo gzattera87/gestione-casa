@@ -46,6 +46,26 @@
       </ion-label>
       <ion-note slot="end">{{ a.numeroMembri }}</ion-note>
     </ion-item>
+    <ion-item
+      [button]="true"
+      class="ripartizione"
+      [routerLink]="['/tabs/impostazioni/abitazioni', a.id, 'ripartizione']"
+    >
+      <ion-icon aria-hidden="true" name="git-compare" slot="start"></ion-icon>
+      <ion-label>
+        <h2>Ripartizione spese</h2>
+        <p>{{ amministratore() ? 'Attiva, data di inizio e quote dei membri' : 'Come si dividono le spese' }}</p>
+      </ion-label>
+    </ion-item>
+    @if (corrente()) {
+    <ion-item [button]="true" class="conti" routerLink="/tabs/dashboard/conti">
+      <ion-icon aria-hidden="true" name="wallet" slot="start"></ion-icon>
+      <ion-label>
+        <h2>Conti tra membri</h2>
+        <p>Saldi, trasferimenti e regolamenti</p>
+      </ion-label>
+    </ion-item>
+    }
   </ion-list>
 
   <ion-list [inset]="true" class="sezione-azioni">

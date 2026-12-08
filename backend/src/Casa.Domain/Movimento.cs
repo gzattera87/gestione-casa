@@ -43,4 +43,14 @@ public class Movimento : Entita, IDiAbitazione
 
     /// <summary>Bolletta pagata con questo movimento: si modifica o elimina solo dalla bolletta.</summary>
     public Bolletta? Bolletta { get; set; }
+
+    /// <summary>Membro che ha pagato l'uscita; null = soldi comuni (o uscita fuori dalla ripartizione).</summary>
+    public int? PagatoDaUtenteId { get; set; }
+    public Utente? PagatoDa { get; set; }
+
+    /// <summary>Null se il movimento non entra nella ripartizione (sempre per entrate e giroconti).</summary>
+    public DivisioneSpesa? Divisione { get; set; }
+
+    /// <summary>Quote dei membri fissate al salvataggio; vuote se <see cref="Divisione"/> è null.</summary>
+    public List<QuotaMovimento> Quote { get; set; } = [];
 }
