@@ -2,6 +2,7 @@
   <ion-toolbar>
     <ion-title>Movimenti</ion-title>
     <ion-buttons slot="end">
+      <app-stato-offline></app-stato-offline>
       <app-selettore-abitazione></app-selettore-abitazione>
     </ion-buttons>
   </ion-toolbar>
@@ -36,8 +37,16 @@
 </ion-header>
 
 <ion-content [fullscreen]="true">
+  @if (salvatoIl(); as il) {
+  <div class="banner-cache" role="status">
+    <ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>
+    Offline · dati del {{ il | date: 'dd/MM' }} alle {{ il | date: 'HH:mm' }}
+  </div>
+  }
   <div class="totali" (touchstart)="inizioTocco($event)" (touchend)="fineTocco($event)">
-    @if (dati(); as d) {
+    @if (nonDisponibile()) {
+    <span class="etichetta non-disponibile">Totali non disponibili offline</span>
+    } @else if (dati(); as d) {
     <div>
       <span class="etichetta">Entrate</span>
       <ion-text color="success"><strong>{{ d.totaleEntrate | currency: 'EUR' }}</strong></ion-text>
@@ -54,8 +63,62 @@
     <ion-skeleton-text [animated]="true" style="width: 100%; height: 2.5rem"></ion-skeleton-text>
     }
   </div>
-
-  @if (dati(); as d) { @if (d.movimenti.length === 0) {
+  @if (notaTotali(); as nota) {
+  <p class="nota-totali">{{ nota }}</p>
+  } @if (inCoda().length > 0) {
+  <ion-list class="da-sincronizzare">
+    <ion-list-header>
+      <ion-label>Da sincronizzare</ion-label>
+    </ion-list-header>
+    @for (op of inCoda(); track op.chiaveClient) {
+    <ion-item-sliding #slidingCoda>
+      <ion-item
+        [button]="op.stato === 'InAttesa'"
+        [detail]="false"
+        [class.da-correggere]="op.stato === 'DaCorreggere'"
+        (click)="op.stato === 'InAttesa' && apriInCoda(op)"
+      >
+        <ion-icon slot="start" name="cloud-upload-outline" class="nuvola" aria-label="Da sincronizzare"></ion-icon>
+        <ion-label>
+          <h2>{{ op.richiesta.descrizione || op.anteprima.categoriaNome || 'Giroconto' }}</h2>
+          <p>
+            {{ op.richiesta.data | date: 'EEEE d MMMM' }} · @if (op.richiesta.tipo === 'Giroconto') { {{
+            op.anteprima.modalitaNome }} → {{ op.anteprima.modalitaDestinazioneNome }} } @else { {{
+            op.anteprima.modalitaNome }} }
+          </p>
+          @if (op.stato === 'DaCorreggere') {
+          <p class="motivo"><ion-text color="danger">Da correggere: {{ op.errore?.messaggio }}</ion-text></p>
+          <div class="azioni-correzione">
+            @if (correggibile(op)) {
+            <ion-button size="small" fill="outline" class="correggi" (click)="apriInCoda(op)">Correggi</ion-button>
+            }
+            <ion-button size="small" fill="clear" color="danger" class="scarta" (click)="scarta(op)">Scarta</ion-button>
+          </div>
+          } @else if (op.stato === 'InInvio') {
+          <p>In invio…</p>
+          }
+        </ion-label>
+        <ion-note slot="end" class="importo" [class]="op.richiesta.tipo.toLowerCase()">
+          {{ op.richiesta.tipo === 'Entrata' ? '+' : op.richiesta.tipo === 'Uscita' ? '−' : '' }}{{ op.richiesta.importo
+          | currency: 'EUR' }}
+        </ion-note>
+      </ion-item>
+      @if (op.stato === 'InAttesa') {
+      <ion-item-options side="end">
+        <ion-item-option color="danger" (click)="scarta(op, slidingCoda)">
+          <ion-icon slot="icon-only" name="trash" aria-label="Scarta"></ion-icon>
+        </ion-item-option>
+      </ion-item-options>
+      }
+    </ion-item-sliding>
+    }
+  </ion-list>
+  } @if (nonDisponibile()) {
+  <div class="vuoto non-disponibile">
+    <ion-icon aria-hidden="true" name="cloud-offline-outline"></ion-icon>
+    <ion-text color="medium"><p>Dati non disponibili offline</p></ion-text>
+  </div>
+  } @else if (dati(); as d) { @if (d.movimenti.length === 0) {
   <div class="vuoto">
     <ion-icon aria-hidden="true" name="swap-vertical"></ion-icon>
     <ion-text color="medium">

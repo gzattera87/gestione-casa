@@ -68,4 +68,21 @@ export class AuthService {
     await this.pronto;
     return this.auth.currentUser ? this.auth.currentUser.getIdToken() : null;
   }
+
+  /**
+   * Forza il rinnovo del token (dopo un 401). Esito 'rete' se manca la connessione,
+   * 'sessione' se la sessione non è più valida e serve un nuovo login.
+   */
+  async rinnovaToken(): Promise<'ok' | 'rete' | 'sessione'> {
+    await this.pronto;
+    if (!this.auth.currentUser) {
+      return 'sessione';
+    }
+    try {
+      await this.auth.currentUser.getIdToken(true);
+      return 'ok';
+    } catch (errore) {
+      return errore instanceof FirebaseError && errore.code === 'auth/network-request-failed' ? 'rete' : 'sessione';
+    }
+  }
 }

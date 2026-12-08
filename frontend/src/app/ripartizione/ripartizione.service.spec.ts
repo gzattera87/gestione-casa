@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { MovimentoRichiesta } from '../core/modelli';
+import { provideCacheSoloServer } from '../core/offline/testing';
 import { MovimentiService } from '../movimenti/movimenti.service';
 
 import { RipartizioneService } from './ripartizione.service';
@@ -20,7 +21,11 @@ describe('RipartizioneService', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AbitazioneCorrenteService, useValue: { urlApi: (r: string) => `${BASE}/${r}` } },
+        provideCacheSoloServer(),
+        {
+          provide: AbitazioneCorrenteService,
+          useValue: { abitazioneId: () => 7, urlApi: (r: string) => `${BASE}/${r}` },
+        },
       ],
     });
     servizio = TestBed.inject(RipartizioneService);
@@ -120,7 +125,11 @@ describe('MovimentiService con la ripartizione', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AbitazioneCorrenteService, useValue: { urlApi: (r: string) => `${BASE}/${r}` } },
+        provideCacheSoloServer(),
+        {
+          provide: AbitazioneCorrenteService,
+          useValue: { abitazioneId: () => 7, urlApi: (r: string) => `${BASE}/${r}` },
+        },
       ],
     });
     servizio = TestBed.inject(MovimentiService);

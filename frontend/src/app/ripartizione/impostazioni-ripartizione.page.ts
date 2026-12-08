@@ -25,6 +25,7 @@ import { AbitazioniService } from '../abitazioni/abitazioni.service';
 import { messaggioErrore } from '../core/errori';
 import type { ImpostazioniRipartizione } from '../core/modelli';
 import { oggiIso } from '../movimenti/importi';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import { RipartizioneService } from './ripartizione.service';
 
@@ -124,6 +125,9 @@ export class ImpostazioniRipartizionePage {
   }
 
   async salva(): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const { attiva, dal } = this.form.getRawValue();
     const quote = (this.impostazioni()?.quote ?? []).map((q) => ({
       utenteId: q.utenteId,

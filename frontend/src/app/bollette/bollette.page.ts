@@ -38,6 +38,8 @@ import { messaggioErrore } from '../core/errori';
 import type { Bolletta, Categoria, FiltriBollette, ModalitaPagamento, Utenza } from '../core/modelli';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
+import { serveConnessione } from '../shared/serve-connessione';
+import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
 import { BollettaModaleComponent } from './bolletta-modale.component';
 import { BolletteService } from './bollette.service';
@@ -77,6 +79,7 @@ import { COLORE_STATO, ETICHETTE_STATO } from './stato';
     IonFab,
     IonFabButton,
     SelettoreAbitazioneComponent,
+    StatoOfflineComponent,
   ],
 })
 export class BollettePage implements ViewWillEnter {
@@ -147,6 +150,9 @@ export class BollettePage implements ViewWillEnter {
   }
 
   async apri(bolletta?: Bolletta): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const modale = await this.modali.create({
       component: BollettaModaleComponent,
       componentProps: { bolletta: bolletta ?? null, utenze: this.utenze() },
@@ -162,6 +168,9 @@ export class BollettePage implements ViewWillEnter {
   }
 
   async paga(bolletta: Bolletta, sliding?: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding?.close();
     const modale = await this.modali.create({
       component: PagamentoModaleComponent,
@@ -183,6 +192,9 @@ export class BollettePage implements ViewWillEnter {
   }
 
   async annullaPagamento(bolletta: Bolletta, sliding: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding.close();
     if (
       !(await this.conferma('Annullare il pagamento?', 'Il movimento collegato verrà eliminato.', 'Annulla pagamento'))
@@ -198,6 +210,9 @@ export class BollettePage implements ViewWillEnter {
   }
 
   async elimina(bolletta: Bolletta, sliding: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding.close();
     const messaggio = bolletta.dataPagamento
       ? 'La bolletta è pagata: verrà eliminato anche il movimento collegato.'

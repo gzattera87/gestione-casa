@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { UtenzeService } from '../anagrafiche/utenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import { provideCacheSoloServer } from '../core/offline/testing';
 
 import { BolletteService } from './bollette.service';
 
@@ -19,9 +20,10 @@ describe('BolletteService e UtenzeService', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideCacheSoloServer(),
         {
           provide: AbitazioneCorrenteService,
-          useValue: { urlApi: (r: string) => `${BASE}/${r}` },
+          useValue: { abitazioneId: () => 7, urlApi: (r: string) => `${BASE}/${r}` },
         },
       ],
     });

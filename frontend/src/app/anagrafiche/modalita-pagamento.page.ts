@@ -31,6 +31,7 @@ import { add, star, starOutline, trash } from 'ionicons/icons';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { ModalitaPagamento, Saldi } from '../core/modelli';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import { ETICHETTE_TIPO_MODALITA, ICONA_TIPO_MODALITA, registraIconeAnagrafiche } from './icone';
 import { ModalitaModaleComponent } from './modalita-modale.component';
@@ -127,6 +128,9 @@ export class ModalitaPagamentoPage implements ViewWillEnter {
   }
 
   async apri(modalita?: ModalitaPagamento): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const modale = await this.modali.create({
       component: ModalitaModaleComponent,
       componentProps: { modalita: modalita ?? null, tutte: this.modalita() ?? [] },
@@ -139,6 +143,9 @@ export class ModalitaPagamentoPage implements ViewWillEnter {
   }
 
   async impostaPredefinita(modalita: ModalitaPagamento, sliding: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding.close();
     try {
       await this.servizio.impostaPredefinita(modalita.id);
@@ -149,6 +156,9 @@ export class ModalitaPagamentoPage implements ViewWillEnter {
   }
 
   async elimina(modalita: ModalitaPagamento, sliding: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding.close();
     try {
       await this.servizio.elimina(modalita.id);
@@ -163,6 +173,11 @@ export class ModalitaPagamentoPage implements ViewWillEnter {
   }
 
   async riordina(evento: ReorderEndCustomEvent): Promise<void> {
+    if (!navigator.onLine) {
+      evento.detail.complete(false); // L'ordine torna quello di prima.
+      await serveConnessione(this.toast);
+      return;
+    }
     const riordinate: ModalitaPagamento[] = evento.detail.complete(this.modalita() ?? []);
     const voci = riordinate.map((m, indice) => ({ id: m.id, ordine: indice }));
     this.modalita.set(riordinate.map((m, indice) => ({ ...m, ordine: indice })));

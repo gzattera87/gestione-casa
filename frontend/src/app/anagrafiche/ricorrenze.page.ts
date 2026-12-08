@@ -30,6 +30,7 @@ import { messaggioErrore } from '../core/errori';
 import type { ArretratiRiattivazione, Categoria, ModalitaPagamento, Ricorrenza } from '../core/modelli';
 import { scriviImporto } from '../movimenti/importi';
 import { dataBreve, testoRipetizione } from '../shared/calendario-ricorrenza';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import { CategorieService } from './categorie.service';
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
@@ -133,6 +134,9 @@ export class RicorrenzePage {
   }
 
   async apri(ricorrenza?: Ricorrenza): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const modale = await this.modali.create({
       component: RicorrenzaModaleComponent,
       componentProps: { ricorrenza: ricorrenza ?? null, categorie: this.categorie(), modalita: this.modalita() },
@@ -145,6 +149,9 @@ export class RicorrenzePage {
   }
 
   async salta(r: Ricorrenza, sliding?: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding?.close();
     await this.esegui(async () => {
       const dopo = await this.servizio.salta(r.id);
@@ -155,6 +162,9 @@ export class RicorrenzePage {
   }
 
   async sospendi(r: Ricorrenza, sliding?: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding?.close();
     await this.esegui(async () => {
       await this.servizio.sospendi(r.id);
@@ -164,6 +174,9 @@ export class RicorrenzePage {
 
   /** Con occorrenze arretrate chiede se registrarle o ripartire da oggi. */
   async riattiva(r: Ricorrenza, sliding?: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding?.close();
     const arretrati = r.arretrati > 0 ? await this.sceltaArretrati(r) : 'Registra';
     if (!arretrati) {
@@ -179,6 +192,9 @@ export class RicorrenzePage {
   }
 
   async elimina(r: Ricorrenza, sliding?: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding?.close();
     await this.esegui(async () => {
       const disattivata = await this.servizio.elimina(r.id);

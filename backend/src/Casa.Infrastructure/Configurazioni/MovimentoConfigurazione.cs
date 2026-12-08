@@ -88,6 +88,11 @@ internal sealed class MovimentoConfigurazione : IEntityTypeConfiguration<Movimen
             .IsUnique()
             .HasFilter("\"MovimentoRicorrenteId\" IS NOT NULL");
 
+        // Idempotenza della creazione: al più un movimento per chiave del client nell'abitazione.
+        builder.HasIndex(m => new { m.AbitazioneId, m.ChiaveClient })
+            .IsUnique()
+            .HasFilter("\"ChiaveClient\" IS NOT NULL");
+
         builder.HasOne(m => m.CreatoDa)
             .WithMany()
             .HasForeignKey(m => m.CreatoDaUtenteId)

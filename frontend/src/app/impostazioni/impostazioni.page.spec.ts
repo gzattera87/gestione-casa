@@ -1,11 +1,14 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { ToastController, type ToggleCustomEvent } from '@ionic/angular';
+import { Router, provideRouter } from '@angular/router';
+import { AlertController, ToastController, type ToggleCustomEvent } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { AuthService } from '../core/auth.service';
+import { ArchivioUtenteService } from '../core/offline/archivio-locale';
+import { CodaMovimentiService } from '../core/offline/coda-movimenti.service';
+import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 import { SbloccoBiometricoService } from '../core/sblocco-biometrico.service';
 
 import { ImpostazioniPage } from './impostazioni.page';
@@ -43,6 +46,7 @@ describe('ImpostazioniPage: sblocco biometrico', () => {
         },
         { provide: SbloccoBiometricoService, useValue: sblocco },
         { provide: ToastController, useValue: toast },
+        { provide: AlertController, useValue: { create: vi.fn() } },
       ],
     }).compileComponents();
   });
@@ -92,5 +96,120 @@ describe('ImpostazioniPage: sblocco biometrico', () => {
   it('spegnere l interruttore disattiva lo sblocco', async () => {
     await crea().pagina.cambiaSblocco(evento(false).evento);
     expect(sblocco.disattiva).toHaveBeenCalled();
+  });
+});
+
+describe('ImpostazioniPage: logout con movimenti non sincronizzati', () => {
+  const numero = signal(0);
+  const ordine: string[] = [];
+  const auth = { esci: vi.fn(async () => void ordine.push('logout')) };
+  const coda = { numero, svuotaMemoria: vi.fn(() => ordine.push('svuota')) };
+  const archivio = { eliminaDatiUtente: vi.fn(async () => void ordine.push('elimina-db')) };
+  const sincronizzazione = { ferma: vi.fn(), sincronizza: vi.fn() };
+  const alert = { create: vi.fn() };
+  let ruoli: string[];
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    ordine.length = 0;
+    numero.set(0);
+    ruoli = [];
+    alert.create.mockImplementation(async () => ({
+      present: vi.fn(),
+      onDidDismiss: vi.fn(async () => ({ role: ruoli.shift() })),
+    }));
+    await TestBed.configureTestingModule({
+      imports: [ImpostazioniPage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        {
+          provide: AbitazioneCorrenteService,
+          useValue: {
+            me: signal(null),
+            abitazione: signal(null),
+            abitazioni: signal([]),
+            abitazioneId: signal(null),
+            reimposta: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: SbloccoBiometricoService,
+          useValue: {
+            disponibile: signal(false),
+            attivo: signal(false),
+            inizializza: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        { provide: ToastController, useValue: { create: vi.fn() } },
+        { provide: AlertController, useValue: alert },
+        { provide: CodaMovimentiService, useValue: coda },
+        { provide: ArchivioUtenteService, useValue: archivio },
+        { provide: SincronizzazioneService, useValue: sincronizzazione },
+      ],
+    }).compileComponents();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  const pagina = () => TestBed.createComponent(ImpostazioniPage).componentInstance;
+  const pulsanti = () =>
+    (alert.create.mock.calls.at(-1) as unknown as [{ buttons: { text: string }[] }])[0].buttons.map((b) => b.text);
+
+  it('Logout con coda: avvisa che andranno persi e offre le tre scelte', async () => {
+    numero.set(2);
+    ruoli = ['cancel'];
+
+    await pagina().esci();
+
+    expect(alert.create).toHaveBeenCalledWith(
+      expect.objectContaining({ header: 'Hai 2 movimenti non sincronizzati', message: 'Uscendo verranno persi.' }),
+    );
+    expect(pulsanti()).toEqual(['Sincronizza e esci', 'Esci comunque', 'Annulla']);
+    // Annulla: si resta dentro, nulla viene cancellato.
+    expect(auth.esci).not.toHaveBeenCalled();
+    expect(archivio.eliminaDatiUtente).not.toHaveBeenCalled();
+  });
+
+  it('offline non propone "Sincronizza e esci"', async () => {
+    numero.set(1);
+    ruoli = ['cancel'];
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
+    try {
+      await pagina().esci();
+    } finally {
+      onLine.mockRestore();
+    }
+
+    expect(pulsanti()).toEqual(['Esci comunque', 'Annulla']);
+  });
+
+  it('Altro account sullo stesso telefono: "Esci comunque" elimina coda e dati salvati prima del logout', async () => {
+    numero.set(2);
+    ruoli = ['destructive'];
+
+    await pagina().esci();
+
+    expect(sincronizzazione.ferma).toHaveBeenCalled();
+    expect(ordine).toEqual(['svuota', 'elimina-db', 'logout']);
+  });
+
+  it('"Sincronizza e esci": invia la coda e, se si svuota, esce', async () => {
+    numero.set(2);
+    ruoli = ['sincronizza'];
+    sincronizzazione.sincronizza.mockImplementation(async () => numero.set(0));
+
+    await pagina().esci();
+
+    expect(sincronizzazione.sincronizza).toHaveBeenCalledTimes(1);
+    expect(alert.create).toHaveBeenCalledTimes(1);
+    expect(auth.esci).toHaveBeenCalled();
+  });
+
+  it('senza coda esce subito, eliminando comunque i dati salvati', async () => {
+    await pagina().esci();
+
+    expect(alert.create).not.toHaveBeenCalled();
+    expect(ordine).toEqual(['svuota', 'elimina-db', 'logout']);
   });
 });

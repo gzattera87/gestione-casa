@@ -21,8 +21,10 @@ import {
   IonTitle,
   IonToolbar,
   ModalController,
+  ToastController,
 } from '@ionic/angular';
 
+import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type {
   Categoria,
@@ -33,7 +35,15 @@ import type {
   MovimentoRichiesta,
   TipoMovimento,
 } from '../core/modelli';
+import {
+  type AnteprimaMovimento,
+  CodaMovimentiService,
+  type OperazioneInCoda,
+  nuovaChiaveClient,
+} from '../core/offline/coda-movimenti.service';
+import { ConnettivitaService, erroreDiRete } from '../core/offline/connettivita.service';
 import { SOLDI_COMUNI, centesimi, dividiResto, leggiQuota, propostaPagatore } from '../ripartizione/divisione';
+import { SERVE_CONNESSIONE } from '../shared/serve-connessione';
 
 import { leggiImporto, oggiIso, scriviImporto } from './importi';
 import { MovimentiService } from './movimenti.service';
@@ -47,9 +57,12 @@ interface Persona {
 const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
   leggiImporto(controllo.value) === null ? { importo: true } : null;
 
+export const MESSAGGIO_IN_CODA = 'Salvato sul dispositivo, verrà inviato appena possibile';
+
 /**
  * Inserimento rapido e modifica di un movimento. In creazione propone tipo Uscita,
- * data di oggi e modalità predefinita, con il focus sull'importo. Chiude con ruolo 'salvato'.
+ * data di oggi e modalità predefinita, con il focus sull'importo. Chiude con ruolo 'salvato'
+ * o, se il movimento resta sul dispositivo (offline o rete caduta), con ruolo 'inCoda'.
  */
 @Component({
   selector: 'app-movimento-modale',
@@ -77,9 +90,21 @@ const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
 export class MovimentoModaleComponent implements OnInit {
   private readonly modale = inject(ModalController);
   private readonly servizio = inject(MovimentiService);
+  private readonly coda = inject(CodaMovimentiService);
+  private readonly connettivita = inject(ConnettivitaService);
+  private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
+  private readonly toast = inject(ToastController);
 
   /** Movimento da modificare; assente in creazione. */
   readonly movimento = input<Movimento | null>(null);
+  /** Movimento ancora da sincronizzare da correggere sul dispositivo. */
+  readonly inCoda = input<OperazioneInCoda | null>(null);
+
+  /**
+   * Identifica questo inserimento: stabile tra i tentativi (doppio tocco, rete caduta, coda),
+   * così il server non lo registra due volte.
+   */
+  private chiaveClient = '';
   readonly categorie = input<Categoria[]>([]);
   readonly modalita = input<ModalitaPagamento[]>([]);
   /** Impostazioni della ripartizione dell'abitazione; null o disattivata = niente "Pagato da" e "Dividi". */
@@ -200,7 +225,25 @@ export class MovimentoModaleComponent implements OnInit {
 
   ngOnInit(): void {
     const m = this.movimento();
-    if (m) {
+    const q = this.inCoda();
+    this.chiaveClient = q?.chiaveClient ?? nuovaChiaveClient();
+    if (q) {
+      // Le scelte fatte all'inserimento restano: nessuna nuova proposta da categoria o modalità.
+      const r = q.richiesta;
+      this.modalitaToccata = true;
+      this.pagatoreToccato = !!r.pagatoDa;
+      this.form.setValue({
+        tipo: r.tipo,
+        importo: scriviImporto(r.importo),
+        data: r.data,
+        categoriaId: r.categoriaId,
+        modalitaPagamentoId: r.modalitaPagamentoId,
+        modalitaDestinazioneId: r.modalitaDestinazioneId,
+        descrizione: r.descrizione ?? '',
+        pagatoDa: r.pagatoDa ? (r.pagatoDa.utenteId ?? SOLDI_COMUNI) : this.pagatoreProposto(r.modalitaPagamentoId),
+        divisione: r.divisione ?? 'Quote',
+      });
+    } else if (m) {
       this.form.setValue({
         tipo: m.tipo,
         importo: scriviImporto(m.importo),
@@ -217,9 +260,10 @@ export class MovimentoModaleComponent implements OnInit {
       this.form.controls.modalitaPagamentoId.setValue(this.modalitaProposta(null));
     }
 
-    const salvate = new Map((m?.quote ?? []).map((q) => [q.utenteId, q.importo]));
+    const salvate = new Map((m?.quote ?? q?.richiesta.quote ?? []).map((x) => [x.utenteId, x.importo]));
+    const personalizzata = (m?.divisione ?? q?.richiesta.divisione) === 'Personalizzata';
     for (const p of this.persone()) {
-      const importo = m?.divisione === 'Personalizzata' ? salvate.get(p.utenteId) : undefined;
+      const importo = personalizzata ? salvate.get(p.utenteId) : undefined;
       this.quote.addControl(
         String(p.utenteId),
         new FormControl(importo ? scriviImporto(importo) : '', { nonNullable: true }),
@@ -312,19 +356,68 @@ export class MovimentoModaleComponent implements OnInit {
       ...this.datiRipartizione(),
     };
     const movimento = this.movimento();
+    const inCoda = this.inCoda();
+
+    // Modificare un movimento già sul server richiede il server.
+    if (movimento && !navigator.onLine) {
+      this.errore.set(SERVE_CONNESSIONE);
+      return;
+    }
 
     this.salvataggio.set(true);
     this.errore.set(null);
     try {
-      const salvato = movimento
-        ? await this.servizio.modifica(movimento.id, richiesta)
-        : await this.servizio.crea(richiesta);
-      await this.modale.dismiss(salvato, 'salvato');
+      if (inCoda) {
+        const aggiornata = await this.coda.aggiorna(inCoda.chiaveClient, richiesta, this.anteprima(richiesta, inCoda));
+        await this.modale.dismiss(aggiornata, 'inCoda');
+      } else if (movimento) {
+        await this.modale.dismiss(await this.servizio.modifica(movimento.id, richiesta), 'salvato');
+      } else {
+        await this.crea({ ...richiesta, chiaveClient: this.chiaveClient });
+      }
     } catch (errore) {
-      this.errore.set(messaggioErrore(errore));
+      // Errori del dispositivo (coda) col loro messaggio; HttpErrorResponse non è un Error.
+      this.errore.set(errore instanceof Error ? errore.message : messaggioErrore(errore));
     } finally {
       this.salvataggio.set(false);
     }
+  }
+
+  /**
+   * Nuovo movimento: offline va direttamente in coda; online si invia e, se la rete cade
+   * (errore di rete o timeout), va in coda con la stessa chiave invece di mostrare un errore.
+   */
+  private async crea(richiesta: MovimentoRichiesta & { chiaveClient: string }): Promise<void> {
+    if (navigator.onLine) {
+      try {
+        await this.modale.dismiss(await this.servizio.crea(richiesta), 'salvato');
+        return;
+      } catch (errore) {
+        if (!erroreDiRete(errore)) {
+          throw errore;
+        }
+        this.connettivita.segnalaErroreRete();
+      }
+    }
+    const abitazioneId = this.abitazioneCorrente.abitazioneId();
+    if (abitazioneId === null) {
+      throw new Error('Nessuna abitazione corrente.');
+    }
+    const operazione = await this.coda.accoda(abitazioneId, richiesta, this.anteprima(richiesta));
+    const avviso = await this.toast.create({ message: MESSAGGIO_IN_CODA, duration: 3000, position: 'bottom' });
+    await avviso.present();
+    await this.modale.dismiss(operazione, 'inCoda');
+  }
+
+  /** Nomi per l'elenco offline; l'abitazione resta quella in cui il movimento è stato inserito. */
+  private anteprima(richiesta: MovimentoRichiesta, inCoda?: OperazioneInCoda): AnteprimaMovimento {
+    const nome = (id: number | null) => this.modalita().find((x) => x.id === id)?.nome ?? null;
+    return {
+      categoriaNome: this.categorie().find((c) => c.id === richiesta.categoriaId)?.nome ?? null,
+      modalitaNome: nome(richiesta.modalitaPagamentoId) ?? '',
+      modalitaDestinazioneNome: nome(richiesta.modalitaDestinazioneId),
+      abitazioneNome: inCoda?.anteprima.abitazioneNome ?? this.abitazioneCorrente.abitazione()?.nome ?? '',
+    };
   }
 
   /** Pagatore e divisione da inviare; nulla se la ripartizione non si applica (il server decide). */

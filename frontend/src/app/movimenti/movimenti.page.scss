@@ -78,3 +78,38 @@ ion-content {
   margin-left: 4px;
   color: var(--ion-color-medium);
 }
+
+.banner-cache {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 16px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ion-color-warning-tint);
+  color: var(--ion-color-warning-contrast);
+  font-size: 0.85rem;
+}
+
+.nota-totali {
+  margin: -4px 16px 8px;
+  font-size: 0.75rem;
+  color: var(--ion-color-medium);
+  text-align: center;
+}
+
+.da-sincronizzare {
+  .nuvola {
+    color: var(--ion-color-medium);
+  }
+
+  .da-correggere {
+    --background: rgba(var(--ion-color-danger-rgb), 0.06);
+  }
+
+  .azioni-correzione {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+}

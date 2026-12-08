@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 
 import { TabsPage } from './tabs.page';
 
@@ -16,6 +17,7 @@ describe('TabsPage', () => {
       providers: [
         provideRouter([]),
         { provide: AbitazioneCorrenteService, useValue: { inizializza: () => Promise.resolve() } },
+        { provide: SincronizzazioneService, useValue: { avvia: () => Promise.resolve() } },
       ],
     }).compileComponents();
   });

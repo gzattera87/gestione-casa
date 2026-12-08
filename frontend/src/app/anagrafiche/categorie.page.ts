@@ -32,6 +32,7 @@ import { add, pricetag, speedometerOutline, trash } from 'ionicons/icons';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { Categoria, ModalitaPagamento, TipoCategoria } from '../core/modelli';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import { CategoriaModaleComponent } from './categoria-modale.component';
 import { CategorieService } from './categorie.service';
@@ -107,6 +108,9 @@ export class CategoriePage {
   }
 
   async apri(categoria?: Categoria): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     // Anche le disattivate: il modale mostra quella già associata alla categoria.
     let modalita: ModalitaPagamento[] = [];
     try {
@@ -126,6 +130,9 @@ export class CategoriePage {
   }
 
   async elimina(categoria: Categoria, sliding: IonItemSliding): Promise<void> {
+    if (await serveConnessione(this.toast, sliding)) {
+      return;
+    }
     await sliding.close();
     try {
       await this.servizio.elimina(categoria.id);
@@ -142,6 +149,11 @@ export class CategoriePage {
   }
 
   async riordina(evento: ReorderEndCustomEvent): Promise<void> {
+    if (!navigator.onLine) {
+      evento.detail.complete(false); // L'ordine torna quello di prima.
+      await serveConnessione(this.toast);
+      return;
+    }
     const riordinate: Categoria[] = evento.detail.complete(this.visibili());
     const voci = riordinate.map((c, indice) => ({ id: c.id, ordine: indice }));
     const ordini = new Map(voci.map((v) => [v.id, v.ordine]));

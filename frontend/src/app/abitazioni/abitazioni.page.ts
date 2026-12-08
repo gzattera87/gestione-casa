@@ -24,6 +24,7 @@ import { add, checkmarkCircle, home } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
+import { serveConnessione } from '../shared/serve-connessione';
 
 import { AbitazioniService } from './abitazioni.service';
 import { chiediDatiAbitazione } from './conferma-nome';
@@ -76,6 +77,9 @@ export class AbitazioniPage {
   }
 
   async nuova(): Promise<void> {
+    if (await serveConnessione(this.toast)) {
+      return;
+    }
     const dati = await chiediDatiAbitazione(this.alerts, { titolo: 'Nuova abitazione', azione: 'Crea' });
     if (!dati) {
       return;

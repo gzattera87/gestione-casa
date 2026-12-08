@@ -57,6 +57,7 @@ public sealed record MovimentiMeseDto(
 /// Body di creazione e modifica. Per il giroconto <c>ModalitaPagamentoId</c> è l'origine.
 /// Ripartizione (solo uscite, con ripartizione attiva): <c>PagatoDa</c> assente = proposta dalla modalità,
 /// <c>{ utenteId: null }</c> = soldi comuni; <c>Quote</c> solo con la divisione personalizzata.
+/// <c>ChiaveClient</c> rende la creazione idempotente; in modifica è ignorata.
 /// </summary>
 public sealed record MovimentoRichiesta(
     TipoMovimento Tipo,
@@ -68,7 +69,8 @@ public sealed record MovimentoRichiesta(
     string? Descrizione = null,
     PagatoDaRichiesta? PagatoDa = null,
     DivisioneSpesa? Divisione = null,
-    List<QuotaRichiesta>? Quote = null) : IDatiMovimento
+    List<QuotaRichiesta>? Quote = null,
+    Guid? ChiaveClient = null) : IDatiMovimento
 {
     public DatiRipartizione Ripartizione() => new(PagatoDa, Divisione, Quote);
 }
@@ -175,7 +177,11 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         return dto is null ? NonTrovato() : TypedResults.Ok(dto);
     }
 
-    private static async Task<Results<Created<MovimentoDto>, ValidationProblem>> Crea(
+    /// <summary>
+    /// Con <c>ChiaveClient</c> la creazione è idempotente: se l'abitazione ha già un movimento con quella chiave
+    /// risponde 200 con quel movimento, senza confrontare il body (la chiave identifica il tentativo).
+    /// </summary>
+    private static async Task<Results<Created<MovimentoDto>, Ok<MovimentoDto>, ValidationProblem>> Crea(
         CasaDbContext db,
         IUtenteCorrente utenteCorrente,
         IAvvisiSoglia avvisiSoglia,
@@ -184,6 +190,11 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         MovimentoRichiesta richiesta,
         CancellationToken ct)
     {
+        if (await GiaRegistratoAsync(db, richiesta.ChiaveClient, ct) is { } esistente)
+        {
+            return TypedResults.Ok(esistente);
+        }
+
         var errori = await VerificaRiferimentiAsync(db, richiesta, esistente: null, ct);
         if (errori.Count > 0)
         {
@@ -197,8 +208,22 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         {
             return TypedResults.ValidationProblem(errori);
         }
+        movimento.ChiaveClient = richiesta.ChiaveClient;
         db.Movimenti.Add(movimento);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (richiesta.ChiaveClient is not null && ex.IsViolazioneUnicita())
+        {
+            // Invio concorrente con la stessa chiave: l'ha registrato l'altra richiesta.
+            db.ChangeTracker.Clear();
+            if (await GiaRegistratoAsync(db, richiesta.ChiaveClient, ct) is { } concorrente)
+            {
+                return TypedResults.Ok(concorrente);
+            }
+            throw;
+        }
 
         var dto = (await CaricaDtoAsync(db, movimento.Id, ct))! with
         {
@@ -292,6 +317,12 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
     /// <summary>Rende letterali i caratteri speciali di LIKE (%, _ e il carattere di escape).</summary>
     private static string EscapeLike(string testo) =>
         testo.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    /// <summary>Movimento dell'abitazione corrente (filtro globale) già creato con la chiave del client.</summary>
+    private static async Task<MovimentoDto?> GiaRegistratoAsync(CasaDbContext db, Guid? chiaveClient, CancellationToken ct) =>
+        chiaveClient is null
+            ? null
+            : await db.Movimenti.AsNoTracking().Where(x => x.ChiaveClient == chiaveClient).Select(Proiezione).SingleOrDefaultAsync(ct);
 
     private static Task<MovimentoDto?> CaricaDtoAsync(CasaDbContext db, int id, CancellationToken ct) =>
         db.Movimenti.AsNoTracking().Where(x => x.Id == id).Select(Proiezione).SingleOrDefaultAsync(ct);

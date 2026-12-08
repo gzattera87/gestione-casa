@@ -31,6 +31,12 @@ public class Movimento : Entita, IDiAbitazione
 
     public string? Descrizione { get; set; }
 
+    /// <summary>
+    /// Chiave generata dal client per il tentativo di creazione (idempotenza, anche offline):
+    /// identificativo esterno UNIQUE per abitazione, mai usato come chiave o nelle rotte.
+    /// </summary>
+    public Guid? ChiaveClient { get; set; }
+
     /// <summary>Ricorrenza che ha generato il movimento (null per i movimenti inseriti a mano).</summary>
     public int? MovimentoRicorrenteId { get; set; }
     public MovimentoRicorrente? MovimentoRicorrente { get; set; }
