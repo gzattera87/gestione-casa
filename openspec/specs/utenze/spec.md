@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-utenze-bollette. Update Purpose after archive.
+Censire le utenze dell'abitazione (luce, gas, acqua, internet, ecc.) con fornitore, codice di fornitura, unità di misura del consumo e modalità di pagamento abituale, come base a cui collegare le bollette.
 
 ## Requirements
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-utenze-bollette. Update Purpose after archive.
+Registrare le bollette di ciascuna utenza con periodo di competenza, consumo, importo e scadenza, seguirne lo stato fino al pagamento e, al pagamento, generare automaticamente il movimento collegato, così che le spese per le utenze confluiscano nei movimenti dell'abitazione.
 
 ## Requirements
 
@@ -55,6 +55,14 @@ assoluto e descrizione
 - **WHEN** l'utente apre il pagamento di una bolletta la cui utenza ha una modalità abituale
 - **THEN** il modulo propone quella modalità e la data di oggi
 
+#### Scenario: Modalità proposta dalla categoria
+- **WHEN** l'utente apre il pagamento di una bolletta la cui utenza non ha una modalità abituale
+  e la categoria della bolletta ("Utenze", o "Rimborsi utenze" se a credito) ha come modalità
+  abituale "Conto BancaX", attiva
+- **THEN** il modulo propone "Conto BancaX"
+- **AND** se nemmeno la categoria ha una modalità abituale attiva, propone la predefinita
+  dell'abitazione
+
 #### Scenario: Annullamento pagamento
 - **WHEN** l'utente annulla il pagamento di una bolletta pagata
 - **THEN** il movimento collegato viene eliminato e la bolletta torna "Da pagare"
@@ -66,11 +74,22 @@ assoluto e descrizione
 ### Requirement: Stato e scadenze
 Il sistema SHALL esporre per ogni bolletta lo stato: Pagata, Da pagare,
 In scadenza (scadenza entro 7 giorni), Scaduta (scadenza passata e non pagata).
+L'app SHALL aprire la scheda Bollette con il filtro anno impostato sull'anno corrente.
 
 #### Scenario: Elenco bollette
 - **WHEN** l'utente apre la scheda Bollette
 - **THEN** vede in cima le bollette scadute e in scadenza, poi le altre per scadenza decrescente
 - **AND** può filtrare per utenza e per anno
+
+#### Scenario: Anno corrente preselezionato
+- **WHEN** l'utente apre la scheda Bollette l'08/12/2026
+- **THEN** il filtro anno vale 2026 e l'elenco contiene solo le bollette il cui periodo di
+  competenza tocca il 2026
+- **AND** l'utente può scegliere un altro anno oppure "Tutti gli anni"
+
+#### Scenario: Filtro mantenuto nella sessione
+- **WHEN** l'utente sceglie "Tutti gli anni", passa alla scheda Movimenti e torna su Bollette
+- **THEN** il filtro resta "Tutti gli anni" finché l'app non viene riaperta
 
 ### Requirement: Modifica bolletta pagata
 Se l'utente modifica importo di una bolletta pagata, il sistema SHALL aggiornare

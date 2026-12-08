@@ -44,7 +44,7 @@
 ## 7. Verifica integrata
 
 - [x] 7.1 Eseguire `dotnet test backend/Casa.sln`, `npm test` e `npm run lint` nel frontend e i test e2e; tutti verdi
-- [ ] 7.2 Prova manuale end-to-end: definire soglia mensile 100 € avviso 80% su una categoria con modalità abituale, registrare uscite fino a superarla verificando modalità proposta e toast; pagare una bolletta e verificare avviso su "Utenze"
+- [x] 7.2 Prova manuale end-to-end: definire soglia mensile 100 € avviso 80% su una categoria con modalità abituale, registrare uscite fino a superarla verificando modalità proposta e toast; pagare una bolletta e verificare avviso su "Utenze"
 - [x] 7.3 `openspec validate modifica-features --strict` senza errori
 
 ## Workflow follow-up
