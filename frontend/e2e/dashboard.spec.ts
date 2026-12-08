@@ -37,7 +37,10 @@ const CATEGORIE = [
 function spese(anno: number, vuoto: boolean) {
   const mesi = Array.from({ length: 12 }, (_, i) => {
     const fattore = vuoto ? 0 : 0.8 + ((i * 7) % 5) / 10;
-    const categorie = CATEGORIE.map((c) => ({ categoriaId: c.id, importo: Math.round(c.importo * fattore * 100) / 100 }));
+    const categorie = CATEGORIE.map((c) => ({
+      categoriaId: c.id,
+      importo: Math.round(c.importo * fattore * 100) / 100,
+    }));
     return {
       mese: i + 1,
       totale: categorie.reduce((s, c) => s + c.importo, 0),
@@ -53,7 +56,14 @@ function spese(anno: number, vuoto: boolean) {
     totaleAnnoPrecedente: mesi.reduce((s, m) => s + m.totaleAnnoPrecedente, 0),
     categorie: vuoto
       ? []
-      : CATEGORIE.map((c) => ({ id: c.id, nome: c.nome, colore: c.colore, icona: c.icona, attiva: true, totale: c.importo * 12 })),
+      : CATEGORIE.map((c) => ({
+          id: c.id,
+          nome: c.nome,
+          colore: c.colore,
+          icona: c.icona,
+          attiva: true,
+          totale: c.importo * 12,
+        })),
     membri: vuoto
       ? []
       : [
@@ -124,17 +134,20 @@ function costi(vuoto: boolean) {
             nome: 'Gas',
             tipo: 'Gas',
             unitaMisura: 'Smc',
-            punti: [punto(`${ANNO - 1}-01-01`, `${ANNO - 1}-02-28`, 1.2), punto(`${ANNO - 1}-11-01`, `${ANNO - 1}-12-31`, 1.1)],
+            punti: [
+              punto(`${ANNO - 1}-01-01`, `${ANNO - 1}-02-28`, 1.2),
+              punto(`${ANNO - 1}-11-01`, `${ANNO - 1}-12-31`, 1.1),
+            ],
           },
         ],
   };
 }
 
 async function prepara(page: Page, { vuoto = false } = {}): Promise<string[]> {
-  await page.addInitScript(
-    ({ chiave, utente }) => localStorage.setItem(chiave, JSON.stringify(utente)),
-    { chiave: `firebase:authUser:${API_KEY}:[DEFAULT]`, utente: utenteFirebase },
-  );
+  await page.addInitScript(({ chiave, utente }) => localStorage.setItem(chiave, JSON.stringify(utente)), {
+    chiave: `firebase:authUser:${API_KEY}:[DEFAULT]`,
+    utente: utenteFirebase,
+  });
   await page.route(/googleapis\.com/, (route) => route.abort());
 
   const chiamate: string[] = [];
