@@ -12,6 +12,10 @@ export const routes: Routes = [
         loadComponent: () => import('../movimenti/movimenti.page').then((m) => m.MovimentiPage),
       },
       {
+        path: 'movimenti/importazione',
+        loadComponent: () => import('../movimenti/importazione/importazione.page').then((m) => m.ImportazionePage),
+      },
+      {
         path: 'bollette',
         loadComponent: () => import('../bollette/bollette.page').then((m) => m.BollettePage),
       },

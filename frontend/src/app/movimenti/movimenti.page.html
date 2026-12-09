@@ -2,6 +2,9 @@
   <ion-toolbar>
     <ion-title>Movimenti</ion-title>
     <ion-buttons slot="end">
+      <ion-button (click)="apriImportazione()" aria-label="Importa da Excel">
+        <ion-icon slot="icon-only" name="document-attach-outline"></ion-icon>
+      </ion-button>
       <app-stato-offline></app-stato-offline>
       <app-selettore-abitazione></app-selettore-abitazione>
     </ion-buttons>

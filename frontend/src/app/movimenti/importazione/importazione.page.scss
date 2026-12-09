@@ -1,0 +1,53 @@
+section {
+  margin-bottom: 24px;
+}
+
+.nascosto {
+  display: none;
+}
+
+.nome-file {
+  margin-left: 12px;
+}
+
+.avviso-offline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  background: var(--ion-color-light);
+}
+
+.esito {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 48px;
+  text-align: center;
+
+  ion-icon {
+    font-size: 64px;
+  }
+}
+
+.riga.PossibileDuplicato {
+  --background: color-mix(in srgb, var(--ion-color-warning) 10%, transparent);
+}
+
+.riga.Errore {
+  --background: color-mix(in srgb, var(--ion-color-danger) 8%, transparent);
+}
+
+.fine {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.riepilogo {
+  font-weight: 600;
+}

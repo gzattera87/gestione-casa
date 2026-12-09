@@ -37,6 +37,7 @@ import {
   chevronForward,
   cloudOfflineOutline,
   cloudUploadOutline,
+  documentAttachOutline,
   eyeOffOutline,
   eyeOutline,
   funnel,
@@ -221,6 +222,7 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
       chevronForward,
       cloudOfflineOutline,
       cloudUploadOutline,
+      documentAttachOutline,
       eyeOffOutline,
       eyeOutline,
       funnel,
@@ -277,8 +279,30 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
     });
   }
 
+  /** Voce "Importa da Excel": pagina dell'importazione guidata. */
+  apriImportazione(): void {
+    void this.router.navigateByUrl('/tabs/movimenti/importazione');
+  }
+
+  /** Dopo un'importazione la pagina si apre sul mese indicato nell'indirizzo (?anno=&mese=). */
+  private meseDaIndirizzo(): boolean {
+    const { anno, mese } = this.router.parseUrl(this.router.url).queryParams as Record<string, string | undefined>;
+    const a = Number(anno);
+    const m = Number(mese);
+    if (!Number.isInteger(a) || !Number.isInteger(m) || m < 1 || m > 12 || a < 1900 || a > 9999) {
+      return false;
+    }
+    this.mese.set({ anno: a, mese: m });
+    return true;
+  }
+
   /** Al ritorno sulla scheda: anagrafiche e movimenti possono essere cambiati altrove. */
   ionViewWillEnter(): void {
+    if (this.meseDaIndirizzo()) {
+      this.primoIngresso = false;
+      void this.ricarica();
+      return;
+    }
     if (this.primoIngresso) {
       this.primoIngresso = false;
       return;

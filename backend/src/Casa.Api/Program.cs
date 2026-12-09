@@ -6,6 +6,7 @@ using Casa.Api.Autenticazione;
 using Casa.Api.Bollette;
 using Casa.Api.Comune;
 using Casa.Api.Dashboard;
+using Casa.Api.Importazioni;
 using Casa.Api.Movimenti;
 using Casa.Api.Profilo;
 using Casa.Api.Ricorrenze;
@@ -56,6 +57,14 @@ builder.Services.AddSingleton<IModuloAbitazione, RicorrenzeEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, ImpostazioniEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, ContiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, RegolamentiEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, ImportazioneEndpoints>();
+
+// Importazione Excel: i file (max 1 MB) restano in memoria, senza file temporanei su disco.
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+{
+    options.MemoryBufferThreshold = (int)ImportazioneEndpoints.LimiteRichiesta;
+    options.MultipartBodyLengthLimit = ImportazioneEndpoints.LimiteRichiesta;
+});
 
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>

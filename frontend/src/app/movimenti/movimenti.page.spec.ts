@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { AlertController, ModalController, ToastController } from '@ionic/angular';
 import { vi } from 'vitest';
 
@@ -312,6 +312,21 @@ describe('MovimentiPage', () => {
     );
     expect(movimenti.mese).toHaveBeenLastCalledWith(2027, 2, expect.objectContaining({ fornitoreId: 20 }));
     expect(fixture.componentInstance.filtriAttivi()).toBe(1);
+  });
+
+  it('ha la voce "Importa da Excel" che porta alla pagina di importazione', async () => {
+    const fixture = TestBed.createComponent(MovimentiPage);
+    await stabilizza(fixture);
+    const router = TestBed.inject(Router);
+    const naviga = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const voce = (fixture.nativeElement as HTMLElement)
+      .querySelector('ion-icon[name="document-attach-outline"]')
+      ?.closest<HTMLElement>('ion-button');
+    expect(voce).not.toBeNull();
+    voce!.click();
+
+    expect(naviga).toHaveBeenCalledWith('/tabs/movimenti/importazione');
   });
 
   it('passa al modale le impostazioni della ripartizione', async () => {
