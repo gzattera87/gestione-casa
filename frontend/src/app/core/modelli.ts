@@ -649,3 +649,22 @@ export interface RegolamentoRichiesta {
   data: string;
   nota: string | null;
 }
+
+/** Dispositivo registrato per le notifiche (il token non viene mai restituito). */
+export interface DispositivoNotifiche {
+  id: number;
+  piattaforma: 'Web' | 'Android' | 'Ios';
+  descrizione: string | null;
+  ultimoUsoIl: string;
+}
+
+export interface EsitoProva {
+  inviati: number;
+  falliti: number;
+}
+
+/** Preferenze di promemoria del membro corrente in un'abitazione. */
+export interface PreferenzeNotifiche {
+  promemoriaBollette: boolean;
+  giorniPreavviso: 1 | 3 | 7;
+}

@@ -3,6 +3,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "./out-tsc/spec",
+    // Gli spec possono leggere i package.json delle dipendenze (es. la versione di firebase).
+    "resolveJsonModule": true,
     "types": [
       "vitest/globals"
     ]

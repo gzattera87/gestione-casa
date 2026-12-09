@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { FirebaseError, initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
@@ -14,6 +14,8 @@ import {
 
 import { environment } from '../../environments/environment';
 
+import { NotificheService } from './notifiche.service';
+
 /** Codici Firebase che indicano un login annullato dall'utente, non un errore. */
 const LOGIN_ANNULLATO = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled']);
 
@@ -25,6 +27,7 @@ export type EsitoLogin = 'ok' | 'annullato';
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly injector = inject(Injector);
   private readonly auth = initializeAuth(initializeApp(environment.firebase), {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence],
     popupRedirectResolver: browserPopupRedirectResolver,
@@ -59,7 +62,22 @@ export class AuthService {
     }
   }
 
+  /**
+   * Logout. Prima del signOut toglie il dispositivo dalle notifiche dell'utente: dopo non ci sarebbe
+   * più il token Firebase per chiamare l'API. La rimozione non fallisce e non blocca se si è offline.
+   */
   async esci(): Promise<void> {
+    // Risolta solo qui: NotificheService usa HttpClient, il cui interceptor dipende da AuthService.
+    try {
+      await this.injector.get(NotificheService).rimuoviPerLogout();
+    } catch {
+      // L'uscita non dipende dalle notifiche.
+    }
+    await this.chiudiSessione();
+  }
+
+  /** signOut di Firebase (separato per i test). */
+  protected async chiudiSessione(): Promise<void> {
     await signOut(this.auth);
   }
 

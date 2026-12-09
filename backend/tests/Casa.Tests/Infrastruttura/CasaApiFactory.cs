@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Casa.Api.Abitazioni;
+using Casa.Api.Notifiche;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -30,16 +31,24 @@ public sealed class CasaApiFactory(DatabaseFixture database, Action<IServiceColl
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Casa", database.ConnectionString);
         builder.UseSetting("Firebase:ProjectId", TokenDiProva.ProjectId);
+        builder.UseSetting("Notifiche:Modalita", "Finta");
+        builder.UseSetting("Scheduler:Audience", TokenDiProva.AudienceScheduler);
+        builder.UseSetting("Scheduler:ServiceAccount", TokenDiProva.ServiceAccountScheduler);
 
         builder.ConfigureTestServices(services =>
         {
-            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+            // Stessa chiave di prova per i due schemi: i test sul token Firebase verso l'endpoint
+            // interno verificano davvero issuer e audience, non solo la firma.
+            foreach (var schema in new[] { JwtBearerDefaults.AuthenticationScheme, NotificheExtensions.SchemaScheduler })
             {
-                options.Authority = null;
-                options.ConfigurationManager = null;
-                options.Configuration = new OpenIdConnectConfiguration();
-                options.TokenValidationParameters.IssuerSigningKey = TokenDiProva.Chiave;
-            });
+                services.PostConfigure<JwtBearerOptions>(schema, options =>
+                {
+                    options.Authority = null;
+                    options.ConfigurationManager = null;
+                    options.Configuration = new OpenIdConnectConfiguration();
+                    options.TokenValidationParameters.IssuerSigningKey = TokenDiProva.Chiave;
+                });
+            }
 
             services.AddSingleton<IModuloAbitazione, ModuloDiProva>();
             servizi?.Invoke(services);
@@ -61,6 +70,9 @@ public sealed class CasaApiFactory(DatabaseFixture database, Action<IServiceColl
             MigrazioneLock.Release();
         }
     }
+
+    /// <summary>Le notifiche "inviate" dall'API (Notifiche:Modalita = Finta).</summary>
+    public NotificatoreFinto Notifiche => Services.GetRequiredService<NotificatoreFinto>();
 
     public HttpClient ClientPer(string uid, string? nome = "Mario Rossi")
     {

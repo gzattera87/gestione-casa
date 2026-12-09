@@ -1,0 +1,134 @@
+<ion-list [inset]="true" class="notifiche">
+  <ion-list-header>
+    <ion-label>Notifiche</ion-label>
+  </ion-list-header>
+
+  @switch (stato()) {
+    @case ('verifica') {
+      <ion-item>
+        <ion-skeleton-text [animated]="true" style="width: 70%"></ion-skeleton-text>
+      </ion-item>
+    }
+    @case ('attive') {
+      <ion-item class="stato-notifiche">
+        <ion-icon aria-hidden="true" name="notifications" slot="start" color="success"></ion-icon>
+        <ion-label>
+          <h2>Notifiche attive su questo dispositivo</h2>
+          <p>Ricevi i promemoria delle bollette in scadenza</p>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-button class="prova" fill="clear" (click)="prova()">Invia notifica di prova</ion-button>
+        <ion-button
+          class="disattiva"
+          fill="clear"
+          color="medium"
+          slot="end"
+          [disabled]="inCorso()"
+          (click)="disattiva()"
+        >
+          Disattiva
+        </ion-button>
+      </ion-item>
+    }
+    @case ('disattive') {
+      <ion-item class="stato-notifiche">
+        <ion-icon aria-hidden="true" name="notifications-off" slot="start"></ion-icon>
+        <ion-label>
+          <h2>Notifiche disattivate</h2>
+          <p>Attivale per ricevere i promemoria delle bollette su questo dispositivo</p>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-button class="attiva" expand="block" [disabled]="inCorso()" (click)="attiva()"
+          >Attiva notifiche</ion-button
+        >
+      </ion-item>
+    }
+    @case ('bloccate') {
+      <ion-item class="stato-notifiche">
+        <ion-icon aria-hidden="true" name="notifications-off" slot="start" color="warning"></ion-icon>
+        <ion-label class="ion-text-wrap">
+          <h2>Bloccate dal browser</h2>
+          <p>Abilitale dalle impostazioni del sito nel browser, poi torna qui.</p>
+        </ion-label>
+      </ion-item>
+    }
+    @case ('installa-app') {
+      <ion-item class="stato-notifiche">
+        <ion-icon aria-hidden="true" name="phone-portrait" slot="start"></ion-icon>
+        <ion-label class="ion-text-wrap">
+          <h2>Installa l'app per ricevere le notifiche</h2>
+          <p>Su iPhone tocca Condividi → "Aggiungi alla schermata Home" e apri Casa da lì.</p>
+        </ion-label>
+      </ion-item>
+    }
+    @case ('non-supportate') {
+      <ion-item class="stato-notifiche">
+        <ion-icon aria-hidden="true" name="notifications-off" slot="start"></ion-icon>
+        <ion-label class="ion-text-wrap">
+          <p>Questo browser non supporta le notifiche push.</p>
+        </ion-label>
+      </ion-item>
+    }
+    @case ('non-configurate') {
+      <ion-item class="stato-notifiche">
+        <ion-icon aria-hidden="true" name="notifications-off" slot="start"></ion-icon>
+        <ion-label class="ion-text-wrap">
+          <p>Le notifiche non sono ancora disponibili.</p>
+        </ion-label>
+      </ion-item>
+    }
+  }
+
+  @if (preferenze(); as p) {
+    <ion-item>
+      <ion-toggle class="promemoria-bollette" [checked]="p.promemoriaBollette" (ionChange)="cambiaPromemoria($event)">
+        <ion-label>
+          <h2>Promemoria bollette</h2>
+          @if (abitazione(); as a) {
+            <p>{{ a.nome }}</p>
+          }
+        </ion-label>
+      </ion-toggle>
+    </ion-item>
+    @if (p.promemoriaBollette) {
+      <ion-item>
+        <ion-select
+          class="preavviso"
+          label="Preavviso"
+          interface="popover"
+          [value]="p.giorniPreavviso"
+          (ionChange)="cambiaPreavviso($event)"
+        >
+          @for (giorni of giorniPreavviso; track giorni) {
+            <ion-select-option [value]="giorni">{{
+              giorni === 1 ? '1 giorno prima' : giorni + ' giorni prima'
+            }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+    }
+  }
+</ion-list>
+
+@if (dispositivi(); as elenco) {
+  @if (elenco.length > 0) {
+    <ion-list [inset]="true" class="dispositivi">
+      <ion-list-header>
+        <ion-label>I tuoi dispositivi con notifiche</ion-label>
+      </ion-list-header>
+      @for (d of elenco; track d.id) {
+        <ion-item>
+          <ion-label>
+            <h3>{{ d.descrizione ?? 'Dispositivo' }}</h3>
+            <ion-note>Ultimo accesso {{ d.ultimoUsoIl | date: 'dd/MM/yyyy' }}</ion-note>
+          </ion-label>
+          <ion-button fill="clear" color="danger" slot="end" aria-label="Rimuovi dispositivo" (click)="elimina(d)">
+            <ion-icon slot="icon-only" name="trash"></ion-icon>
+          </ion-button>
+        </ion-item>
+      }
+    </ion-list>
+  }
+}

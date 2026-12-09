@@ -4,6 +4,8 @@
 #   Variables (Settings → Secrets and variables → Actions → Variables)
 #     GCP_PROJECT_ID            id del progetto GCP che ospita Cloud Run (può differire da Firebase)
 #     FIREBASE_PROJECT_ID       id del progetto Firebase (audience dei token)
+#     SCHEDULER_AUDIENCE        URL del servizio Cloud Run (audience del token OIDC di Cloud Scheduler,
+#                               es. https://casa-api-xxxxxxxxxx.europe-west1.run.app)
 #   Secrets
 #     GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<n>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
 #     GCP_SERVICE_ACCOUNT             service account di deploy (Cloud Run Admin, Artifact Registry Writer,
@@ -119,5 +121,8 @@ jobs:
             Cors__Origini__0=https://${{ vars.FIREBASE_PROJECT_ID }}.web.app
             Cors__Origini__1=https://${{ vars.FIREBASE_PROJECT_ID }}.firebaseapp.com
             App__Ambiente=${{ env.AMBIENTE }}
+            Notifiche__Modalita=Fcm
+            Scheduler__Audience=${{ vars.SCHEDULER_AUDIENCE }}
+            Scheduler__ServiceAccount=casa-scheduler@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
           secrets: |
             ConnectionStrings__Casa=${{ env.AMBIENTE == 'dev' && 'casa-connection-string-dev' || 'casa-connection-string' }}:latest

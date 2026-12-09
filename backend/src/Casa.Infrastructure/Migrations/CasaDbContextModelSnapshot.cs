@@ -225,6 +225,48 @@ namespace Casa.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Casa.Domain.DispositivoNotifiche", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("Descrizione")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset>("ModificatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<short>("Piattaforma")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateTimeOffset>("UltimoUsoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("UtenteId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UtenteId");
+
+                    b.ToTable("DispositivoNotifiche");
+                });
+
             modelBuilder.Entity("Casa.Domain.Fornitore", b =>
                 {
                     b.Property<int>("Id")
@@ -334,8 +376,16 @@ namespace Casa.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("CreatoIl")
                         .HasColumnType("timestamptz");
 
+                    b.Property<short>("GiorniPreavvisoBollette")
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)3);
+
                     b.Property<DateTimeOffset>("ModificatoIl")
                         .HasColumnType("timestamptz");
+
+                    b.Property<bool>("PromemoriaBollette")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<short>("Ruolo")
                         .HasColumnType("smallint");
@@ -350,7 +400,10 @@ namespace Casa.Infrastructure.Migrations
                     b.HasIndex("AbitazioneId", "UtenteId")
                         .IsUnique();
 
-                    b.ToTable("MembroAbitazione");
+                    b.ToTable("MembroAbitazione", t =>
+                        {
+                            t.HasCheckConstraint("CK_MembroAbitazione_GiorniPreavvisoBollette", "\"GiorniPreavvisoBollette\" IN (1, 3, 7)");
+                        });
                 });
 
             modelBuilder.Entity("Casa.Domain.ModalitaPagamento", b =>
@@ -645,6 +698,47 @@ namespace Casa.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_MovimentoRicorrente_Utenza", "\"UtenzaId\" IS NULL OR (\"Tipo\" = 2 AND \"CategoriaId\" IS NULL AND \"FornitoreId\" IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Casa.Domain.PromemoriaInviato", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AbitazioneId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BollettaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateTimeOffset>("InviatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateTimeOffset>("ModificatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<short>("Tipo")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("UtenteId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UtenteId");
+
+                    b.HasIndex("AbitazioneId", "BollettaId");
+
+                    b.HasIndex("BollettaId", "UtenteId", "Tipo")
+                        .IsUnique();
+
+                    b.ToTable("PromemoriaInviato");
                 });
 
             modelBuilder.Entity("Casa.Domain.QuotaMembro", b =>
@@ -987,6 +1081,17 @@ namespace Casa.Infrastructure.Migrations
                     b.Navigation("ModalitaPagamento");
                 });
 
+            modelBuilder.Entity("Casa.Domain.DispositivoNotifiche", b =>
+                {
+                    b.HasOne("Casa.Domain.Utente", "Utente")
+                        .WithMany()
+                        .HasForeignKey("UtenteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Utente");
+                });
+
             modelBuilder.Entity("Casa.Domain.Fornitore", b =>
                 {
                     b.HasOne("Casa.Domain.Abitazione", null)
@@ -1186,6 +1291,30 @@ namespace Casa.Infrastructure.Migrations
                     b.Navigation("ModalitaPagamento");
 
                     b.Navigation("Utenza");
+                });
+
+            modelBuilder.Entity("Casa.Domain.PromemoriaInviato", b =>
+                {
+                    b.HasOne("Casa.Domain.Abitazione", null)
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Utente", null)
+                        .WithMany()
+                        .HasForeignKey("UtenteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Bolletta", "Bolletta")
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId", "BollettaId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Bolletta");
                 });
 
             modelBuilder.Entity("Casa.Domain.QuotaMembro", b =>

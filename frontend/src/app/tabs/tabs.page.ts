@@ -5,6 +5,7 @@ import { addIcons } from 'ionicons';
 import { pieChart, receipt, settings, swapVertical } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import { NotificheService } from '../core/notifiche.service';
 import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 
 @Component({
@@ -17,6 +18,7 @@ export class TabsPage implements OnInit {
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly router = inject(Router);
   private readonly sincronizzazione = inject(SincronizzazioneService);
+  private readonly notifiche = inject(NotificheService);
 
   readonly errore = signal<string | null>(null);
 
@@ -28,6 +30,8 @@ export class TabsPage implements OnInit {
     void this.carica();
     // Le rotte /tabs si aprono dopo login e sblocco: si inviano i movimenti rimasti in coda.
     void this.sincronizzazione.avvia();
+    // Notifiche: stato del dispositivo, rinnovo del token FCM, messaggi in primo piano.
+    void this.notifiche.inizializza();
   }
 
   readonly riprova = (): void => {

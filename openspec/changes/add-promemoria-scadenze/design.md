@@ -91,10 +91,16 @@ della scadenza riceve solo "Scadenza". Bollette a credito escluse.
 ### D5. Composizione dei messaggi
 
 Una notifica per (membro, abitazione) per esecuzione:
-- 1 bolletta: titolo "Bolletta in scadenza · Casa Milano", testo "Luce casa: 118,60 € entro
-  lunedì 20/01" (oppure "scade oggi", "scaduta ieri").
-- più bollette: titolo "3 bollette da pagare · Casa Milano", testo con la prima e "e altre 2".
-- Dati: `{ tipo: "bollette", abitazioneId, url: "/tabs/bollette?abitazione={id}" }`.
+- 1 bolletta: titolo "Bolletta in scadenza · Casa Milano" ("Bolletta scaduta · Casa Milano"
+  se è scaduta), testo "Luce casa: 118,60 € entro mercoledì 20/01" (oppure "scade oggi",
+  "scaduta ieri"; se il promemoria di scaduta arriva più tardi, ad esempio dopo un giorno
+  saltato, "scaduta mercoledì 20/01").
+- più bollette: titolo "3 bollette da pagare · Casa Milano", testo con la più urgente
+  (scadenza più vicina) e "e altre 2" ("e un'altra" con due bollette).
+- Date e importi formattati a mano in italiano (`ComposizionePromemoria`): il backend gira
+  con `InvariantGlobalization`, senza le culture ICU.
+- Dati: `{ tipo: "bollette", abitazioneId, url: "/tabs/bollette?abitazione={id}" }`, più
+  `titolo` e `testo` (vedi D9: il messaggio FCM è solo "data", senza campo `notification`).
 - Inviata a tutti i dispositivi del membro con `SendEachForMulticastAsync`; registrata in
   `PromemoriaInviato` solo se almeno un invio è riuscito.
 - Nessun dato sensibile oltre nome utenza, importo e data (appaiono sulla schermata di
@@ -153,18 +159,40 @@ già uno (`ngsw-worker.js`) e una pagina può averne uno solo per scope. Si crea
 
 ```js
 importScripts('./ngsw-worker.js');
-importScripts('https://www.gstatic.com/firebasejs/<versione>/firebase-app-compat.js',
-              'https://www.gstatic.com/firebasejs/<versione>/firebase-messaging-compat.js');
-firebase.initializeApp({ ...config pubblica });
-firebase.messaging();            // mostra le notifiche in background
-self.addEventListener('notificationclick', …) // apre/porta in primo piano data.url
+const p = new URL(self.location.href).searchParams;       // versione e config dalla query
+importScripts(`https://www.gstatic.com/firebasejs/${p.get('firebase')}/firebase-app-compat.js`,
+              `https://www.gstatic.com/firebasejs/${p.get('firebase')}/firebase-messaging-compat.js`);
+firebase.initializeApp({ apiKey, projectId, messagingSenderId, appId });  // da p
+firebase.messaging().onBackgroundMessage((m) =>            // messaggi solo "data"
+  self.registration.showNotification(m.data.titolo, { body: m.data.testo, tag, data: { url } }));
+self.addEventListener('notificationclick', …) // postMessage all'app aperta + focus, o apre data.url
 ```
 
-e `provideServiceWorker('casa-sw.js', …)`. `getToken(messaging, { vapidKey,
-serviceWorkerRegistration })` usa la registrazione esistente. La versione compat deve
-coincidere con quella del pacchetto `firebase`: uno script di build la legge da
-`package.json` (o si fissa con un test che confronta le due). Il primo task è uno
-**spike** che verifica la combinazione su Android Chrome e iPhone (PWA installata).
+**Messaggi solo "data".** `ngsw-worker.js`, importato nello stesso worker, mostra già una
+notifica per ogni evento `push` con `notification.title`. Il payload web di FCM ha
+proprio quel campo, quindi con un messaggio FCM con `notification` ogni promemoria
+arriverebbe due volte (una da ngsw, una dall'SDK Firebase). Il backend invia quindi solo
+`data` (con `titolo` e `testo`, vedi D5), e la notifica la mostra `onBackgroundMessage`,
+che ngsw ignora. Con l'app in primo piano `onMessage` riceve gli stessi dati (toast di D10).
+Al tocco, se l'app è già aperta il worker le manda `{ tipo: 'casa-apri', url }` e la porta
+in primo piano: l'app naviga senza ricaricarsi. Altrimenti apre una nuova finestra su `url`.
+
+**Versione degli script compat.** Deve coincidere con quella del pacchetto `firebase`.
+Invece di uno script di build, `provideServiceWorker(urlServiceWorker(), …)` registra
+`casa-sw.js?firebase=<SDK_VERSION>&apiKey=…&projectId=…&messagingSenderId=…&appId=…`.
+`SDK_VERSION` (da `firebase/app`) è la versione dell'SDK incluso nell'app. Così:
+- la versione compat è sempre allineata;
+- un aggiornamento del pacchetto cambia l'URL e quindi aggiorna il worker;
+- la configurazione pubblica segue l'ambiente (`environment*.ts`) senza duplicarla nel file.
+
+Uno spec Vitest confronta il parametro con `firebase/package.json`.
+
+`getToken(messaging, { vapidKey, serviceWorkerRegistration })` usa la registrazione
+esistente. Il primo task è uno **spike** che verifica su Android Chrome e su iPhone (PWA
+installata) tre cose:
+- la combinazione dei due worker;
+- che la notifica arrivi una volta sola;
+- che i messaggi solo "data" arrivino in background.
 
 *Alternativa*: `SwPush` di Angular con Web Push "puro" e VAPID nostro (scartata: dovremmo
 implementare cifratura e invio Web Push nel backend; FCM lo fa e servirà anche per le

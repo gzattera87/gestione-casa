@@ -1,5 +1,7 @@
 import type { Routes } from '@angular/router';
 
+import { abitazioneDaNotificaGuard } from '../core/abitazione-da-notifica.guard';
+
 import { TabsPage } from './tabs.page';
 
 export const routes: Routes = [
@@ -18,6 +20,10 @@ export const routes: Routes = [
       {
         path: 'bollette',
         loadComponent: () => import('../bollette/bollette.page').then((m) => m.BollettePage),
+        // Dalle notifiche: ?abitazione=ID. "always" perché arrivano anche con la scheda già aperta
+        // (cambia solo la query, che di norma non riesegue le guard).
+        canActivate: [abitazioneDaNotificaGuard],
+        runGuardsAndResolvers: 'always',
       },
       {
         path: 'dashboard',

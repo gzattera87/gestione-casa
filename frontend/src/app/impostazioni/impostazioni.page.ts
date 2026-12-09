@@ -29,6 +29,8 @@ import { SbloccoBiometricoService } from '../core/sblocco-biometrico.service';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
+import { NotificheImpostazioniComponent } from './notifiche-impostazioni.component';
+
 @Component({
   selector: 'app-impostazioni',
   templateUrl: 'impostazioni.page.html',
@@ -48,6 +50,7 @@ import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.com
     RouterLink,
     SelettoreAbitazioneComponent,
     StatoOfflineComponent,
+    NotificheImpostazioniComponent,
   ],
 })
 export class ImpostazioniPage {
