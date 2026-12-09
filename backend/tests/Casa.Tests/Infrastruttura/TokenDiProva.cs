@@ -46,5 +46,35 @@ public static class TokenDiProva
         return new JsonWebTokenHandler().CreateToken(descrittore);
     }
 
+    public const string AudienceScheduler = "https://casa-api-test.a.run.app";
+    public const string ServiceAccountScheduler = "casa-scheduler@casa-test.iam.gserviceaccount.com";
+
+    /// <summary>ID token OIDC come quelli che Google emette per Cloud Scheduler.</summary>
+    public static string CreaScheduler(
+        string email = ServiceAccountScheduler,
+        string audience = AudienceScheduler,
+        bool emailVerificata = true,
+        string issuer = "https://accounts.google.com")
+    {
+        var adesso = DateTime.UtcNow;
+        var descrittore = new SecurityTokenDescriptor
+        {
+            Issuer = issuer,
+            Audience = audience,
+            Claims = new Dictionary<string, object>
+            {
+                ["sub"] = "123456789012345678901",
+                ["email"] = email,
+                ["email_verified"] = emailVerificata,
+            },
+            NotBefore = adesso.AddMinutes(-1),
+            IssuedAt = adesso.AddMinutes(-1),
+            Expires = adesso.AddHours(1),
+            SigningCredentials = new SigningCredentials(Chiave, SecurityAlgorithms.HmacSha256),
+        };
+
+        return new JsonWebTokenHandler().CreateToken(descrittore);
+    }
+
     public static string NuovoUid() => "uid-" + Guid.NewGuid().ToString("N");
 }

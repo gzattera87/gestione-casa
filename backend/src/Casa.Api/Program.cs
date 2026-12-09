@@ -8,6 +8,7 @@ using Casa.Api.Comune;
 using Casa.Api.Dashboard;
 using Casa.Api.Importazioni;
 using Casa.Api.Movimenti;
+using Casa.Api.Notifiche;
 using Casa.Api.Profilo;
 using Casa.Api.Ricorrenze;
 using Casa.Api.Ripartizione;
@@ -32,6 +33,8 @@ if (string.IsNullOrWhiteSpace(firebaseProjectId))
 
 builder.Services.AddInfrastruttura(connectionString);
 builder.Services.AddAutenticazioneFirebase(firebaseProjectId);
+builder.Services.AddAuthentication().AddSchedulerOidc(builder.Configuration);
+builder.Services.AddNotifiche(builder.Configuration, firebaseProjectId);
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ProvisioningUtente>();
 builder.Services.AddSingleton<CacheAppartenenza>();
@@ -58,6 +61,7 @@ builder.Services.AddSingleton<IModuloAbitazione, ImpostazioniEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, ContiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, RegolamentiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, ImportazioneEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, PreferenzeNotificheEndpoints>();
 
 // Importazione Excel: i file (max 1 MB) restano in memoria, senza file temporanei su disco.
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
@@ -124,9 +128,13 @@ app.MapGet("/health", () => TypedResults.Ok(new { status = "ok", ambiente }))
 
 var v1 = app.MapGroup("/api/v1").RequireAuthorization();
 v1.MapMe();
+v1.MapDispositivi();
 GestioneAbitazioniEndpoints.MapCreaAbitazione(v1);
 InvitiEndpoints.MapInvitiPubblici(v1);
 v1.MapAbitazione(app.Services);
+
+// Esecuzione giornaliera dei promemoria: solo Cloud Scheduler (OIDC), mai i token degli utenti.
+app.MapEsecuzionePromemoria();
 
 app.Run();
 

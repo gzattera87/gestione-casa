@@ -10,4 +10,7 @@ export const environment = {
     messagingSenderId: '74594314757',
     appId: '1:74594314757:web:81f6097fb67095519f4a6c',
   },
+  // Chiave pubblica Web Push (VAPID) di Firebase Cloud Messaging: console Firebase →
+  // Impostazioni progetto → Cloud Messaging → Certificati push web. Vuota = notifiche non disponibili.
+  vapidKey: '',
 };

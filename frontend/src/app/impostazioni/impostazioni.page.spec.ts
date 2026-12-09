@@ -6,12 +6,23 @@ import { vi } from 'vitest';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { AuthService } from '../core/auth.service';
+import { NotificheService } from '../core/notifiche.service';
 import { ArchivioUtenteService } from '../core/offline/archivio-locale';
 import { CodaMovimentiService } from '../core/offline/coda-movimenti.service';
 import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 import { SbloccoBiometricoService } from '../core/sblocco-biometrico.service';
 
 import { ImpostazioniPage } from './impostazioni.page';
+
+/** Sezione Notifiche inerte: le sue prove sono in notifiche-impostazioni.component.spec.ts. */
+function notificheFinte(): Partial<Record<keyof NotificheService, unknown>> {
+  return {
+    stato: signal('verifica'),
+    inizializza: vi.fn().mockResolvedValue(undefined),
+    dispositivi: vi.fn().mockResolvedValue([]),
+    preferenze: vi.fn().mockResolvedValue({ promemoriaBollette: true, giorniPreavviso: 3 }),
+  };
+}
 
 describe('ImpostazioniPage: sblocco biometrico', () => {
   const disponibile = signal(false);
@@ -35,6 +46,7 @@ describe('ImpostazioniPage: sblocco biometrico', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: { esci: vi.fn() } },
+        { provide: NotificheService, useValue: notificheFinte() },
         {
           provide: AbitazioneCorrenteService,
           useValue: {
@@ -123,6 +135,7 @@ describe('ImpostazioniPage: logout con movimenti non sincronizzati', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: auth },
+        { provide: NotificheService, useValue: notificheFinte() },
         {
           provide: AbitazioneCorrenteService,
           useValue: {
