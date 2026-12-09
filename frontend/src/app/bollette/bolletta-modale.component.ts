@@ -1,5 +1,5 @@
-import { DecimalPipe } from '@angular/common';
-import type { OnInit } from '@angular/core';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import type { OnDestroy, OnInit } from '@angular/core';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import type { AbstractControl, ValidationErrors } from '@angular/forms';
@@ -9,12 +9,14 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
+  IonIcon,
   IonInput,
   IonItem,
   IonLabel,
   IonList,
   IonListHeader,
   IonNote,
+  IonProgressBar,
   IonSelect,
   IonSelectOption,
   IonTextarea,
@@ -22,6 +24,8 @@ import {
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { cameraOutline, documentAttachOutline, scanOutline } from 'ionicons/icons';
 
 import { SIMBOLO_UNITA } from '../anagrafiche/utenze';
 import { messaggioErrore } from '../core/errori';
@@ -29,6 +33,9 @@ import type { Bolletta, BollettaRichiesta, Utenza } from '../core/modelli';
 import { leggiConsumo, leggiImportoConSegno, scriviImporto } from '../movimenti/importi';
 
 import { BolletteService } from './bollette.service';
+import type { NomeCampoLetto } from './lettura/estrai-dati-bolletta';
+import type { EsitoLettura } from './lettura/lettura-bolletta.service';
+import { LetturaBollettaService } from './lettura/lettura-bolletta.service';
 import { costoUnitario } from './stato';
 
 const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
@@ -41,12 +48,36 @@ const consumoValido = (controllo: AbstractControl): ValidationErrors | null =>
  * Registrazione e modifica di una bolletta. Il consumo ha il suffisso dell'unità dell'utenza
  * e il costo unitario si aggiorna mentre si scrive. Chiude con ruolo 'salvata' e la bolletta salvata
  * (che può contenere avvisi, es. periodo sovrapposto).
+ *
+ * In creazione si può acquisire la bolletta da foto o PDF: il documento è letto sul dispositivo e
+ * i dati trovati precompilano solo i campi ancora vuoti, evidenziati finché non vengono modificati.
+ * Nulla è salvato finché l'utente non preme Salva.
  */
 @Component({
   selector: 'app-bolletta-modale',
   templateUrl: 'bolletta-modale.component.html',
+  styles: `
+    .letto {
+      --background: var(--ion-color-success-tint, #e8f5e9);
+      --color: var(--ion-color-success-contrast-shade, #000);
+    }
+    .lettura-azioni {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .solo-lettori {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  `,
   imports: [
     DecimalPipe,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     IonHeader,
     IonToolbar,
@@ -63,16 +94,26 @@ const consumoValido = (controllo: AbstractControl): ValidationErrors | null =>
     IonSelectOption,
     IonTextarea,
     IonNote,
+    IonIcon,
+    IonProgressBar,
   ],
 })
-export class BollettaModaleComponent implements OnInit {
+export class BollettaModaleComponent implements OnInit, OnDestroy {
   private readonly modale = inject(ModalController);
   private readonly servizio = inject(BolletteService);
+  protected readonly lettura = inject(LetturaBollettaService);
 
   /** Bolletta da modificare; assente in creazione. */
   readonly bolletta = input<Bolletta | null>(null);
   /** Utenze dell'abitazione (anche disattivate, per la bolletta in modifica). */
   readonly utenze = input<Utenza[]>([]);
+
+  /** Valori inseriti dalla lettura del documento, per nome di campo: evidenziati finché non cambiano. */
+  private readonly letti = signal<Record<string, unknown>>({});
+  /** Quanti campi ha compilato l'ultima lettura. */
+  readonly campiCompilati = signal(0);
+  /** Avviso quando la fotocamera non ha prodotto alcun file (permesso negato o scatto annullato). */
+  readonly avvisoFotocamera = signal<string | null>(null);
 
   readonly salvataggio = signal(false);
   readonly errore = signal<string | null>(null);
@@ -107,6 +148,101 @@ export class BollettaModaleComponent implements OnInit {
   );
 
   readonly aCredito = computed(() => (leggiImportoConSegno(this.valori().importo) ?? 0) < 0);
+
+  /** Messaggio sull'esito dell'ultima lettura, o null. */
+  readonly esitoLettura = computed(() => {
+    switch (this.lettura.stato()) {
+      case 'ok': {
+        const n = this.campiCompilati();
+        return n === 0
+          ? 'Ho letto il documento ma i campi erano già compilati: nulla è stato sostituito.'
+          : `${n === 1 ? 'Letto 1 campo' : `Letti ${n} campi`}: controlla prima di salvare.`;
+      }
+      case 'vuoto':
+        return 'Non ho trovato dati utili nel documento: compila il modulo a mano.';
+      case 'errore':
+        return this.lettura.messaggio();
+      default:
+        return this.avvisoFotocamera();
+    }
+  });
+
+  readonly percentuale = computed(() => Math.round(this.lettura.avanzamento() * 100));
+
+  constructor() {
+    addIcons({ cameraOutline, documentAttachOutline, scanOutline });
+  }
+
+  ngOnDestroy(): void {
+    this.lettura.azzera();
+  }
+
+  /** Il campo è stato compilato dalla lettura e l'utente non l'ha ancora cambiato. */
+  letto(campo: string): boolean {
+    const inserito = this.letti()[campo];
+    return inserito !== undefined && inserito === (this.valori() as Record<string, unknown>)[campo];
+  }
+
+  fotoAnnullata(): void {
+    this.avvisoFotocamera.set(
+      'Nessuna foto acquisita. Se la fotocamera non si apre controlla il permesso, oppure usa «Carica PDF».',
+    );
+  }
+
+  async documentoScelto(evento: Event): Promise<void> {
+    const input = evento.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    this.avvisoFotocamera.set(null);
+    if (!file) {
+      this.fotoAnnullata();
+      return;
+    }
+    const esito = await this.lettura.leggi(file, this.utenze());
+    if (esito) {
+      this.applica(esito);
+    }
+  }
+
+  annullaLettura(): void {
+    this.lettura.annulla();
+  }
+
+  /** Compila solo i campi ancora vuoti: ciò che l'utente ha già inserito non si tocca. */
+  private applica(esito: EsitoLettura): void {
+    const vuoto = (valore: unknown): boolean => valore === null || valore === undefined || valore === '';
+    const applicati: Record<string, unknown> = {};
+    const c = this.form.controls;
+
+    if (esito.utenza && vuoto(c.utenzaId.value) && this.utenzeProposte().some((u) => u.id === esito.utenza?.id)) {
+      c.utenzaId.setValue(esito.utenza.id);
+      applicati['utenzaId'] = esito.utenza.id;
+    }
+
+    const d = esito.dati;
+    const proposte: Record<NomeCampoLetto, string | null> = {
+      numeroDocumento: d.numeroDocumento?.valore ?? null,
+      dataEmissione: d.dataEmissione?.valore ?? null,
+      periodoDal: d.periodoDal?.valore ?? null,
+      periodoAl: d.periodoAl?.valore ?? null,
+      consumo: d.consumo ? String(d.consumo.valore).replace('.', ',') : null,
+      importo: d.importo
+        ? d.importo.valore < 0
+          ? `-${scriviImporto(-d.importo.valore)}`
+          : scriviImporto(d.importo.valore)
+        : null,
+      dataScadenza: d.dataScadenza?.valore ?? null,
+    };
+    for (const [nome, valore] of Object.entries(proposte) as [NomeCampoLetto, string | null][]) {
+      if (valore !== null && vuoto(c[nome].value)) {
+        c[nome].setValue(valore);
+        applicati[nome] = valore;
+      }
+    }
+
+    this.letti.update((prima) => ({ ...prima, ...applicati }));
+    this.campiCompilati.set(Object.keys(applicati).length);
+  }
 
   ngOnInit(): void {
     const b = this.bolletta();

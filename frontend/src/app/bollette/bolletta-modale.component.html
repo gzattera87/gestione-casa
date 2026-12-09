@@ -11,19 +11,72 @@
 </ion-header>
 
 <ion-content>
+  @if (!bolletta()) {
+    <section class="ion-padding-horizontal ion-padding-top" aria-label="Lettura da documento">
+      <div class="lettura-azioni">
+        <ion-button fill="outline" size="small" [disabled]="lettura.stato() === 'lettura'" (click)="fotocamera.click()">
+          <ion-icon slot="start" name="camera-outline"></ion-icon>
+          Scansiona con la fotocamera
+        </ion-button>
+        <ion-button fill="outline" size="small" [disabled]="lettura.stato() === 'lettura'" (click)="documento.click()">
+          <ion-icon slot="start" name="document-attach-outline"></ion-icon>
+          Carica PDF
+        </ion-button>
+      </div>
+      <input
+        #fotocamera
+        type="file"
+        hidden
+        accept="image/*"
+        capture="environment"
+        (change)="documentoScelto($event)"
+        (cancel)="fotoAnnullata()"
+      />
+      <input #documento type="file" hidden accept="application/pdf,image/*" (change)="documentoScelto($event)" />
+
+      @if (lettura.stato() === 'lettura') {
+        <div class="ion-padding-top" role="status">
+          <ion-progress-bar [value]="lettura.avanzamento()"></ion-progress-bar>
+          <ion-note style="display: block">Lettura in corso… {{ percentuale() }}%</ion-note>
+          <ion-button fill="clear" size="small" (click)="annullaLettura()">Annulla lettura</ion-button>
+        </div>
+      } @else if (esitoLettura(); as messaggio) {
+        <ion-note
+          class="ion-padding-top esito-lettura"
+          style="display: block"
+          [color]="lettura.stato() === 'ok' ? 'success' : lettura.stato() === 'inattivo' ? 'medium' : 'warning'"
+          role="status"
+          >{{ messaggio }}</ion-note
+        >
+      }
+      <ion-note class="ion-padding-top" style="display: block"
+        >Il documento resta sul tuo dispositivo e non viene salvato. Per una foto: luce uniforme, documento piano,
+        inquadra tutta la pagina.</ion-note
+      >
+    </section>
+  }
+
+  <ng-template #badgeLetto>
+    <ion-icon slot="end" name="scan-outline" color="success" aria-hidden="true"></ion-icon>
+    <span class="solo-lettori">letto dal documento</span>
+  </ng-template>
+
   <form [formGroup]="form" (ngSubmit)="salva()">
     <ion-list [inset]="true">
-      <ion-item>
+      <ion-item [class.letto]="letto('utenzaId')">
         <ion-select formControlName="utenzaId" label="Utenza" interface="action-sheet" placeholder="Scegli">
           @for (u of utenzeProposte(); track u.id) {
             <ion-select-option [value]="u.id">{{ u.nome }}</ion-select-option>
           }
         </ion-select>
+        @if (letto('utenzaId')) {
+          <ng-container [ngTemplateOutlet]="badgeLetto" />
+        }
       </ion-item>
       @if (utenzeProposte().length === 0) {
         <ion-note class="ion-padding-horizontal">Crea prima un'utenza da Impostazioni → Utenze.</ion-note>
       }
-      <ion-item>
+      <ion-item [class.letto]="letto('importo')">
         <ion-input
           formControlName="importo"
           label="Importo (€)"
@@ -33,22 +86,34 @@
           helperText="Negativo per un conguaglio a credito."
           errorText="Inserisci un importo diverso da zero, con al massimo due decimali."
         ></ion-input>
+        @if (letto('importo')) {
+          <ng-container [ngTemplateOutlet]="badgeLetto" />
+        }
       </ion-item>
-      <ion-item>
+      <ion-item [class.letto]="letto('dataScadenza')">
         <ion-input formControlName="dataScadenza" type="date" label="Scadenza" labelPlacement="stacked"></ion-input>
+        @if (letto('dataScadenza')) {
+          <ng-container [ngTemplateOutlet]="badgeLetto" />
+        }
       </ion-item>
     </ion-list>
 
     <ion-list [inset]="true">
       <ion-list-header><ion-label>Periodo di competenza</ion-label></ion-list-header>
-      <ion-item>
+      <ion-item [class.letto]="letto('periodoDal')">
         <ion-input formControlName="periodoDal" type="date" label="Dal" labelPlacement="stacked"></ion-input>
+        @if (letto('periodoDal')) {
+          <ng-container [ngTemplateOutlet]="badgeLetto" />
+        }
       </ion-item>
-      <ion-item>
+      <ion-item [class.letto]="letto('periodoAl')">
         <ion-input formControlName="periodoAl" type="date" label="Al" labelPlacement="stacked"></ion-input>
+        @if (letto('periodoAl')) {
+          <ng-container [ngTemplateOutlet]="badgeLetto" />
+        }
       </ion-item>
       @if (unita()) {
-        <ion-item>
+        <ion-item [class.letto]="letto('consumo')">
           <ion-input
             formControlName="consumo"
             [label]="'Consumo (' + unita() + ')'"
@@ -59,6 +124,9 @@
           >
             <span slot="end">{{ unita() }}</span>
           </ion-input>
+          @if (letto('consumo')) {
+            <ng-container [ngTemplateOutlet]="badgeLetto" />
+          }
         </ion-item>
         <ion-item lines="none">
           <ion-label color="medium">Costo unitario</ion-label>
@@ -74,7 +142,7 @@
     </ion-list>
 
     <ion-list [inset]="true">
-      <ion-item>
+      <ion-item [class.letto]="letto('numeroDocumento')">
         <ion-input
           formControlName="numeroDocumento"
           label="Numero documento"
@@ -82,9 +150,15 @@
           placeholder="Facoltativo"
           [maxlength]="40"
         ></ion-input>
+        @if (letto('numeroDocumento')) {
+          <ng-container [ngTemplateOutlet]="badgeLetto" />
+        }
       </ion-item>
-      <ion-item>
+      <ion-item [class.letto]="letto('dataEmissione')">
         <ion-input formControlName="dataEmissione" type="date" label="Emessa il" labelPlacement="stacked"></ion-input>
+        @if (letto('dataEmissione')) {
+          <ng-container [ngTemplateOutlet]="badgeLetto" />
+        }
       </ion-item>
       <ion-item>
         <ion-textarea

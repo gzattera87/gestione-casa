@@ -1,3 +1,7 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
@@ -6,6 +10,9 @@ import type { Utenza } from '../core/modelli';
 
 import { BollettaModaleComponent } from './bolletta-modale.component';
 import { BolletteService } from './bollette.service';
+import type { CampoLetto, DatiLetti } from './lettura/estrai-dati-bolletta';
+import type { StatoLettura } from './lettura/lettura-bolletta.service';
+import { CARICA_PDFJS, LetturaBollettaService } from './lettura/lettura-bolletta.service';
 
 const utenza = (
   id: number,
@@ -141,5 +148,333 @@ describe('BollettaModaleComponent', () => {
 
     expect(c.errore()).toContain('periodo');
     expect(servizio.crea).not.toHaveBeenCalled();
+  });
+});
+
+describe('BollettaModaleComponent: lettura da documento', () => {
+  const servizio = { crea: vi.fn(), modifica: vi.fn() };
+  const modale = { dismiss: vi.fn().mockResolvedValue(true) };
+
+  const campo = <T>(valore: T): CampoLetto<T> => ({ valore, affidabilita: 'alta' });
+  const nessuno = (): DatiLetti => ({
+    numeroDocumento: null,
+    dataEmissione: null,
+    periodoDal: null,
+    periodoAl: null,
+    consumo: null,
+    importo: null,
+    dataScadenza: null,
+  });
+  const completo = (): DatiLetti => ({
+    numeroDocumento: campo('2026/123456'),
+    dataEmissione: campo('2027-01-10'),
+    periodoDal: campo('2026-11-01'),
+    periodoAl: campo('2026-12-31'),
+    consumo: campo(420),
+    importo: campo(118.6),
+    dataScadenza: campo('2027-01-20'),
+  });
+
+  /** Servizio di lettura simulato, con gli stessi segnali di quello vero. */
+  const lettura = {
+    stato: signal<StatoLettura>('inattivo'),
+    avanzamento: signal(0),
+    messaggio: signal<string | null>(null),
+    leggi: vi.fn(),
+    annulla: vi.fn(),
+    azzera: vi.fn(),
+  };
+
+  const pdf = new File(['%PDF'], 'bolletta.pdf', { type: 'application/pdf' });
+  const eventoFile = (file: File | null) =>
+    ({ target: { files: file ? [file] : [], value: 'C:\\fakepath\\x' } }) as unknown as Event;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    lettura.stato.set('inattivo');
+    lettura.avanzamento.set(0);
+    lettura.messaggio.set(null);
+    lettura.leggi.mockImplementation(async () => {
+      lettura.stato.set('ok');
+      return { dati: completo(), utenza: UTENZE[0] };
+    });
+    TestBed.configureTestingModule({
+      imports: [BollettaModaleComponent],
+      providers: [
+        { provide: BolletteService, useValue: servizio },
+        { provide: ModalController, useValue: modale },
+        { provide: LetturaBollettaService, useValue: lettura },
+      ],
+    });
+  });
+
+  function crea(bolletta: unknown = null) {
+    const fixture = TestBed.createComponent(BollettaModaleComponent);
+    fixture.componentRef.setInput('utenze', UTENZE);
+    if (bolletta) {
+      fixture.componentRef.setInput('bolletta', bolletta);
+    }
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const testo = (fixture: ComponentFixture<BollettaModaleComponent>) =>
+    (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  it('in creazione mostra le azioni "Scansiona con la fotocamera" e "Carica PDF" con i due selettori file', () => {
+    const fixture = crea();
+    const pagina = fixture.nativeElement as HTMLElement;
+
+    expect(testo(fixture)).toContain('Scansiona con la fotocamera');
+    expect(testo(fixture)).toContain('Carica PDF');
+    const [fotocamera, documento] = Array.from(pagina.querySelectorAll<HTMLInputElement>('input[type=file]'));
+    expect(fotocamera.getAttribute('capture')).toBe('environment');
+    expect(fotocamera.accept).toBe('image/*');
+    expect(documento.accept).toBe('application/pdf,image/*');
+    expect(testo(fixture)).toContain('luce uniforme');
+  });
+
+  it('in modifica di una bolletta esistente le azioni di lettura sono nascoste', () => {
+    const fixture = crea({
+      id: 9,
+      utenzaId: 1,
+      numeroDocumento: null,
+      dataEmissione: null,
+      periodoDal: '2027-02-01',
+      periodoAl: '2027-02-28',
+      consumo: null,
+      importo: 29.9,
+      dataScadenza: '2027-02-01',
+      dataPagamento: null,
+      note: null,
+    });
+
+    expect(testo(fixture)).not.toContain('Scansiona con la fotocamera');
+    expect(testo(fixture)).not.toContain('Carica PDF');
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[type=file]')).toBeNull();
+  });
+
+  it('precompila il modulo, evidenzia i campi letti e riassume quanti ne ha compilati', async () => {
+    const fixture = crea();
+    const c = fixture.componentInstance;
+    await c.documentoScelto(eventoFile(pdf));
+    fixture.detectChanges();
+
+    expect(lettura.leggi).toHaveBeenCalledWith(pdf, UTENZE);
+    expect(c.form.getRawValue()).toEqual(
+      expect.objectContaining({
+        utenzaId: 1,
+        importo: '118,60',
+        dataScadenza: '2027-01-20',
+        periodoDal: '2026-11-01',
+        periodoAl: '2026-12-31',
+        consumo: '420',
+        numeroDocumento: '2026/123456',
+        dataEmissione: '2027-01-10',
+      }),
+    );
+    expect(c.letto('importo')).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('ion-item.letto').length).toBe(8);
+    // L'evidenziazione non è solo colore: icona e testo per i lettori di schermo.
+    expect(testo(fixture)).toContain('letto dal documento');
+    expect(testo(fixture)).toContain('Letti 8 campi: controlla prima di salvare.');
+    expect(servizio.crea).not.toHaveBeenCalled();
+  });
+
+  it('non sostituisce i valori già inseriti dall’utente', async () => {
+    const fixture = crea();
+    const c = fixture.componentInstance;
+    c.form.patchValue({ utenzaId: 2, importo: '50' });
+
+    await c.documentoScelto(eventoFile(pdf));
+
+    expect(c.form.controls.importo.value).toBe('50');
+    expect(c.form.controls.utenzaId.value).toBe(2);
+    expect(c.letto('importo')).toBe(false);
+    expect(c.letto('utenzaId')).toBe(false);
+    expect(c.form.controls.dataScadenza.value).toBe('2027-01-20');
+  });
+
+  it('un conguaglio a credito letto diventa un importo negativo', async () => {
+    lettura.leggi.mockResolvedValue({ dati: { ...nessuno(), importo: campo(-45.2) }, utenza: null });
+    const c = crea().componentInstance;
+    await c.documentoScelto(eventoFile(pdf));
+
+    expect(c.form.controls.importo.value).toBe('-45,20');
+  });
+
+  it('se l’utente corregge un valore letto, il campo perde l’evidenziazione', async () => {
+    const fixture = crea();
+    const c = fixture.componentInstance;
+    await c.documentoScelto(eventoFile(pdf));
+    expect(c.letto('importo')).toBe(true);
+
+    c.form.controls.importo.setValue('120,00');
+    fixture.detectChanges();
+
+    expect(c.letto('importo')).toBe(false);
+    expect(c.letto('dataScadenza')).toBe(true);
+  });
+
+  it('le stesse validazioni di una compilazione manuale restano attive sui dati letti', async () => {
+    lettura.leggi.mockResolvedValue({
+      dati: { ...nessuno(), periodoDal: campo('2026-12-31'), periodoAl: campo('2026-11-01'), importo: campo(10) },
+      utenza: UTENZE[0],
+    });
+    const c = crea().componentInstance;
+    c.form.patchValue({ dataScadenza: '2027-01-20' });
+    await c.documentoScelto(eventoFile(pdf));
+
+    await c.salva();
+
+    expect(c.errore()).toContain('periodo');
+    expect(servizio.crea).not.toHaveBeenCalled();
+  });
+
+  it('il salvataggio contiene solo i campi del modulo, mai il documento né il testo letto', async () => {
+    servizio.crea.mockResolvedValue({ id: 1, avvisi: [] });
+    const c = crea().componentInstance;
+    await c.documentoScelto(eventoFile(pdf));
+
+    await c.salva();
+
+    const richiesta = servizio.crea.mock.calls[0][0] as Record<string, unknown>;
+    expect(Object.keys(richiesta).sort()).toEqual(
+      [
+        'utenzaId',
+        'periodoDal',
+        'periodoAl',
+        'importo',
+        'dataScadenza',
+        'consumo',
+        'numeroDocumento',
+        'dataEmissione',
+        'note',
+      ].sort(),
+    );
+    expect(richiesta['importo']).toBe(118.6);
+  });
+
+  it('durante la lettura mostra avanzamento e "Annulla lettura", che interrompe la lettura', () => {
+    lettura.stato.set('lettura');
+    lettura.avanzamento.set(0.4);
+    const fixture = crea();
+    const pagina = fixture.nativeElement as HTMLElement;
+
+    expect(pagina.querySelector('ion-progress-bar')).not.toBeNull();
+    expect(testo(fixture)).toContain('Lettura in corso… 40%');
+    const annulla = Array.from(pagina.querySelectorAll('ion-button')).find((b) =>
+      b.textContent?.includes('Annulla lettura'),
+    );
+    annulla?.dispatchEvent(new Event('click'));
+
+    expect(lettura.annulla).toHaveBeenCalled();
+  });
+
+  describe('messaggi', () => {
+    it('file non supportato o troppo grande: mostra il motivo e lascia il modulo invariato', async () => {
+      lettura.leggi.mockImplementation(async () => {
+        lettura.stato.set('errore');
+        lettura.messaggio.set('Il file è troppo grande: il limite è 20 MB.');
+        return null;
+      });
+      const fixture = crea();
+      await fixture.componentInstance.documentoScelto(eventoFile(pdf));
+      fixture.detectChanges();
+
+      expect(testo(fixture)).toContain('Il file è troppo grande: il limite è 20 MB.');
+      expect(fixture.componentInstance.form.controls.importo.value).toBe('');
+    });
+
+    it('lettura fallita: mostra il messaggio e il modulo resta utilizzabile', async () => {
+      lettura.leggi.mockImplementation(async () => {
+        lettura.stato.set('errore');
+        lettura.messaggio.set('Il PDF è protetto da password: non posso leggerlo. Compila i dati a mano.');
+        return null;
+      });
+      const fixture = crea();
+      await fixture.componentInstance.documentoScelto(eventoFile(pdf));
+      fixture.detectChanges();
+
+      expect(testo(fixture)).toContain('protetto da password');
+      fixture.componentInstance.form.patchValue({ importo: '10' });
+      expect(fixture.componentInstance.form.controls.importo.value).toBe('10');
+    });
+
+    it('nessun dato letto: avvisa e lascia il modulo invariato', async () => {
+      lettura.leggi.mockImplementation(async () => {
+        lettura.stato.set('vuoto');
+        return { dati: nessuno(), utenza: null };
+      });
+      const fixture = crea();
+      await fixture.componentInstance.documentoScelto(eventoFile(pdf));
+      fixture.detectChanges();
+
+      expect(testo(fixture)).toContain('Non ho trovato dati utili nel documento');
+      expect(fixture.componentInstance.form.controls.importo.value).toBe('');
+    });
+
+    it('permesso della fotocamera negato o nessun file: suggerisce "Carica PDF"', async () => {
+      const fixture = crea();
+      await fixture.componentInstance.documentoScelto(eventoFile(null));
+      fixture.detectChanges();
+
+      expect(lettura.leggi).not.toHaveBeenCalled();
+      expect(testo(fixture)).toContain('controlla il permesso');
+      expect(testo(fixture)).toContain('«Carica PDF»');
+    });
+
+    it('alla chiusura del modale scarta la lettura in corso', () => {
+      const fixture = crea();
+      fixture.destroy();
+
+      expect(lettura.azzera).toHaveBeenCalled();
+    });
+  });
+});
+
+describe('BollettaModaleComponent: privacy della lettura', () => {
+  it('con il servizio vero, durante la lettura non parte alcuna richiesta HTTP', async () => {
+    const documentoFinto = {
+      numPages: 1,
+      getPage: async () => ({
+        getTextContent: async () => ({
+          items: [
+            {
+              str: 'Fattura n. 2026/123456 Periodo dal 01/11/2026 al 31/12/2026 Consumo 420 kWh Totale da pagare € 118,60 Scadenza 20/01/2027',
+              hasEOL: false,
+            },
+          ],
+        }),
+        cleanup: () => undefined,
+      }),
+    };
+    TestBed.configureTestingModule({
+      imports: [BollettaModaleComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: BolletteService, useValue: { crea: vi.fn(), modifica: vi.fn() } },
+        { provide: ModalController, useValue: { dismiss: vi.fn() } },
+        {
+          provide: CARICA_PDFJS,
+          useValue: async () => ({
+            GlobalWorkerOptions: {},
+            getDocument: () => ({ promise: Promise.resolve(documentoFinto), destroy: async () => undefined }),
+          }),
+        },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(BollettaModaleComponent);
+    fixture.componentRef.setInput('utenze', UTENZE);
+    fixture.detectChanges();
+
+    await fixture.componentInstance.documentoScelto({
+      target: { files: [new File(['%PDF'], 'b.pdf', { type: 'application/pdf' })], value: '' },
+    } as unknown as Event);
+
+    expect(fixture.componentInstance.form.controls.importo.value).toBe('118,60');
+    http.expectNone(() => true);
   });
 });
