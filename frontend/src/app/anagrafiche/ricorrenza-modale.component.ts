@@ -186,7 +186,9 @@ export class RicorrenzaModaleComponent implements OnInit {
 
   /** Categorie attive del tipo scelto, più quella già associata alla ricorrenza. */
   readonly categorieProposte = computed(() =>
-    this.categorieTutte().filter((c) => c.tipo === this.tipo() && (c.attiva || c.id === this.ricorrenza()?.categoriaId)),
+    this.categorieTutte().filter(
+      (c) => c.tipo === this.tipo() && (c.attiva || c.id === this.ricorrenza()?.categoriaId),
+    ),
   );
 
   /** Fornitori attivi, più quello già indicato nella ricorrenza. */

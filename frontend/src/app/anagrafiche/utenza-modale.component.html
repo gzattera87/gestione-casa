@@ -47,7 +47,10 @@
           label="Fornitore"
           interface="popover"
           placeholder="Nessuno"
-          class="fornitore" appLookupNuovo="fornitore" (creata)="fornitoriNuovi.update((l) => [...l, $any($event)])">
+          class="fornitore"
+          appLookupNuovo="fornitore"
+          (creata)="fornitoriNuovi.update((l) => [...l, $any($event)])"
+        >
           <ion-select-option [value]="null">Nessuno</ion-select-option>
           @for (f of fornitoriProposti(); track f.id) {
             <ion-select-option [value]="f.id">{{ f.nome }}</ion-select-option>
@@ -69,7 +72,11 @@
           formControlName="modalitaPagamentoId"
           label="Pagata di solito con"
           interface="popover"
-          placeholder="Nessuna" appLookupNuovo="modalita" [lookupProprieta]="proprietaModalita()" (creata)="modalitaNuove.update((l) => [...l, $any($event)])">
+          placeholder="Nessuna"
+          appLookupNuovo="modalita"
+          [lookupProprieta]="proprietaModalita()"
+          (creata)="modalitaNuove.update((l) => [...l, $any($event)])"
+        >
           <ion-select-option [value]="null">Nessuna</ion-select-option>
           @for (m of modalitaProposte(); track m.id) {
             <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>

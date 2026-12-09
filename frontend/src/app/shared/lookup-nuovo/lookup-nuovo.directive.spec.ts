@@ -11,7 +11,11 @@ import { LookupNuovoDirective, NUOVO, conAggiunte } from './lookup-nuovo.directi
 @Component({
   imports: [ReactiveFormsModule, IonSelect, IonSelectOption, LookupNuovoDirective],
   template: `
-    <ion-select [formControl]="controllo" appLookupNuovo="fornitore" (creata)="create.update((l) => [...l, $any($event)])">
+    <ion-select
+      [formControl]="controllo"
+      appLookupNuovo="fornitore"
+      (creata)="create.update((l) => [...l, $any($event)])"
+    >
       <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
     </ion-select>
   `,
@@ -79,7 +83,15 @@ describe('LookupNuovoDirective', () => {
 
 describe('conAggiunte', () => {
   it('unisce per nome senza duplicati', () => {
-    const base = [{ id: 1, nome: 'B' }, { id: 2, nome: 'D' }];
-    expect(conAggiunte(base, [{ id: 3, nome: 'A' }, { id: 1, nome: 'B' }]).map((x) => x.id)).toEqual([3, 1, 2]);
+    const base = [
+      { id: 1, nome: 'B' },
+      { id: 2, nome: 'D' },
+    ];
+    expect(
+      conAggiunte(base, [
+        { id: 3, nome: 'A' },
+        { id: 1, nome: 'B' },
+      ]).map((x) => x.id),
+    ).toEqual([3, 1, 2]);
   });
 });
