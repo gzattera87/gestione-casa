@@ -1,0 +1,106 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/movimenti" text="Movimenti"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Importa da Excel</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  @if (!online()) {
+  <div class="avviso-offline" role="status">
+    <ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>
+    L'importazione richiede la connessione.
+  </div>
+  } @if (esito(); as e) {
+  <div class="esito" role="status">
+    <ion-icon name="checkmark-circle-outline" color="success" aria-hidden="true"></ion-icon>
+    <h2>{{ e.creati }} {{ e.creati === 1 ? 'movimento importato' : 'movimenti importati' }}</h2>
+    <ion-button (click)="vaiAiMovimenti()">Vai ai movimenti</ion-button>
+    <ion-button fill="outline" (click)="nuovaImportazione()">Importa un altro file</ion-button>
+  </div>
+  } @else {
+  <section>
+    <h3>1. Scarica il modello</h3>
+    <p>Compila il file con una riga per movimento: i menu a tendina propongono le anagrafiche dell'abitazione.</p>
+    <ion-button fill="outline" [disabled]="!online() || occupato()" (click)="scaricaModello()">
+      <ion-icon slot="start" name="download-outline"></ion-icon>
+      Scarica il modello
+    </ion-button>
+  </section>
+
+  <section>
+    <h3>2. Carica il file compilato</h3>
+    <p>Solo file .xlsx, fino a 1 MB e 500 righe. Nulla viene registrato finché non confermi.</p>
+    <input
+      #campo
+      type="file"
+      class="nascosto"
+      accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      (change)="fileScelto($event)"
+    />
+    <ion-button [disabled]="!online() || occupato()" (click)="campo.click()">
+      <ion-icon slot="start" name="document-outline"></ion-icon>
+      Scegli il file
+    </ion-button>
+    @if (nomeFile(); as nome) {
+    <ion-note class="nome-file">{{ nome }}</ion-note>
+    } @if (occupato()) {
+    <ion-spinner name="dots"></ion-spinner>
+    } @if (errore(); as messaggio) {
+    <p class="errore" role="alert"><ion-text color="danger">{{ messaggio }}</ion-text></p>
+    }
+  </section>
+
+  @if (anteprima(); as a) {
+  <section>
+    <h3>3. Controlla e importa</h3>
+    @if (a.righeErrore > 0) {
+    <p class="errore" role="alert">
+      <ion-text color="danger"
+        >{{ a.righeErrore }} {{ a.righeErrore === 1 ? 'riga contiene errori' : 'righe contengono errori' }}: correggi il
+        file e ricaricalo.</ion-text
+      >
+    </p>
+    }
+    <ion-list>
+      @for (r of a.righe; track r.riga) {
+      <ion-item [class]="'riga ' + r.stato">
+        @if (r.dati) {
+        <ion-checkbox
+          slot="start"
+          [checked]="selezionata(r)"
+          (ionChange)="alterna(r, $event.detail.checked)"
+          [attr.aria-label]="'Importa la riga ' + r.riga"
+        ></ion-checkbox>
+        }
+        <ion-label class="ion-text-wrap">
+          <h3>Riga {{ r.riga }} · {{ r.tipo ?? '?' }} @if (r.data) { · {{ r.data | date: 'dd/MM/yyyy' }} }</h3>
+          <p>{{ r.categoria ?? '—' }} · {{ r.modalita ?? '—' }} @if (r.fornitore) { · {{ r.fornitore }} }</p>
+          @if (r.descrizione) {
+          <p>{{ r.descrizione }}</p>
+          } @for (motivo of r.errori; track motivo) {
+          <p class="motivo"><ion-text color="danger">{{ motivo }}</ion-text></p>
+          }
+        </ion-label>
+        <div slot="end" class="fine">
+          @if (r.importo !== null) {
+          <strong>{{ r.importo | currency: 'EUR' }}</strong>
+          }
+          <ion-badge [color]="r.stato === 'Errore' ? 'danger' : r.stato === 'Valida' ? 'success' : 'warning'"
+            >{{ etichettaStato(r.stato) }}</ion-badge
+          >
+        </div>
+      </ion-item>
+      }
+    </ion-list>
+
+    <p class="riepilogo">
+      {{ riepilogo().numero }} da importare · entrate {{ riepilogo().entrate | currency: 'EUR' }} · uscite {{
+      riepilogo().uscite | currency: 'EUR' }}
+    </p>
+    <ion-button expand="block" [disabled]="!puoImportare()" (click)="importa()">Importa</ion-button>
+  </section>
+  } }
+</ion-content>

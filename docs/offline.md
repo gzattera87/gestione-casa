@@ -36,6 +36,7 @@ Le azioni sotto mostrano **"Serve la connessione"** e non salvano nulla:
 - categorie, modalità, utenze, ricorrenze, soglie;
 - abitazioni, membri e inviti;
 - regolamenti e impostazioni di ripartizione.
+- importazione di movimenti da Excel (vedi [Importare spese da Excel](importare-spese-da-excel.md)).
 
 Altre differenze offline:
 
