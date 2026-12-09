@@ -22,6 +22,7 @@ import {
 import { messaggioErrore } from '../core/errori';
 import type { Bolletta, ModalitaPagamento } from '../core/modelli';
 import { oggiIso } from '../movimenti/importi';
+import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
 
 import { BolletteService } from './bollette.service';
 
@@ -34,6 +35,7 @@ import { BolletteService } from './bollette.service';
   selector: 'app-pagamento-modale',
   templateUrl: 'pagamento-modale.component.html',
   imports: [
+    LookupNuovoDirective,
     CurrencyPipe,
     ReactiveFormsModule,
     IonHeader,
@@ -57,6 +59,13 @@ export class PagamentoModaleComponent implements OnInit {
 
   readonly bolletta = input.required<Bolletta>();
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly modalitaNuove = signal<ModalitaPagamento[]>([]);
+  readonly modalitaTutte = computed(() => conAggiunte(this.modalita(), this.modalitaNuove()));
+
+  /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
+  readonly nuovo = NUOVO;
+  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
   /** Modalità abituale dell'utenza della bolletta, se indicata. */
   readonly modalitaAbitualeId = input<number | null>(null);
   /** Modalità abituale della categoria in cui finirà il movimento ("Utenze" o "Rimborsi utenze"). */
@@ -70,7 +79,7 @@ export class PagamentoModaleComponent implements OnInit {
     modalitaPagamentoId: [null as number | null, Validators.required],
   });
 
-  readonly modalitaProposte = computed(() => this.modalita().filter((m) => m.attiva));
+  readonly modalitaProposte = computed(() => this.modalitaTutte().filter((m) => m.attiva));
 
   ngOnInit(): void {
     const attive = this.modalitaProposte();

@@ -516,7 +516,7 @@ describe('MovimentoModaleComponent', () => {
       const opzioni = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('ion-select.fornitore ion-select-option'),
       ).map((o) => o.textContent?.trim());
-      expect(opzioni).toEqual(['Nessuno', 'Esselunga', 'Lidl']);
+      expect(opzioni).toEqual(['Nessuno', 'Esselunga', 'Lidl', '+ Nuovo…']);
     });
 
     it('Fornitore proposto dalla categoria', () => {

@@ -42,11 +42,15 @@
           interface="popover"
           placeholder="Nessuna"
           class="modalita-abituale"
+          appLookupNuovo="modalita"
+          [lookupProprieta]="proprietaModalita()"
+          (creata)="modalitaNuove.update((l) => [...l, $any($event)])"
         >
           <ion-select-option [value]="null">Nessuna</ion-select-option>
           @for (m of modalitaProposte(); track m.id) {
             <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
           }
+          <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
         </ion-select>
       </ion-item>
       <ion-item>
@@ -56,11 +60,14 @@
           interface="popover"
           placeholder="Nessuno"
           class="fornitore-abituale"
+          appLookupNuovo="fornitore"
+          (creata)="fornitoriNuovi.update((l) => [...l, $any($event)])"
         >
           <ion-select-option [value]="null">Nessuno</ion-select-option>
           @for (f of fornitoriProposti(); track f.id) {
             <ion-select-option [value]="f.id">{{ f.nome }}</ion-select-option>
           }
+          <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
         </ion-select>
       </ion-item>
       <ion-item>

@@ -44,6 +44,7 @@ import {
 } from '../core/offline/coda-movimenti.service';
 import { ConnettivitaService, erroreDiRete } from '../core/offline/connettivita.service';
 import { SOLDI_COMUNI, centesimi, dividiResto, leggiQuota, propostaPagatore } from '../ripartizione/divisione';
+import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
 import { SERVE_CONNESSIONE } from '../shared/serve-connessione';
 
 import { leggiImporto, oggiIso, scriviImporto } from './importi';
@@ -69,6 +70,7 @@ export const MESSAGGIO_IN_CODA = 'Salvato sul dispositivo, verrà inviato appena
   selector: 'app-movimento-modale',
   templateUrl: 'movimento-modale.component.html',
   imports: [
+    LookupNuovoDirective,
     CurrencyPipe,
     ReactiveFormsModule,
     IonHeader,
@@ -107,9 +109,27 @@ export class MovimentoModaleComponent implements OnInit {
    */
   private chiaveClient = '';
   readonly categorie = input<Categoria[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly categorieNuove = signal<Categoria[]>([]);
+  readonly categorieTutte = computed(() => conAggiunte(this.categorie(), this.categorieNuove()));
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly modalitaNuove = signal<ModalitaPagamento[]>([]);
+  readonly modalitaTutte = computed(() => conAggiunte(this.modalita(), this.modalitaNuove()));
   /** Fornitori dell'abitazione, anche disattivati (per mostrare quello già indicato). */
   readonly fornitori = input<Fornitore[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly fornitoriNuovi = signal<Fornitore[]>([]);
+  readonly fornitoriTutti = computed(() => conAggiunte(this.fornitori(), this.fornitoriNuovi()));
+
+  /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
+  readonly nuovo = NUOVO;
+  readonly proprietaCategoria = computed(() => ({
+    tipo: this.tipo(),
+    modalita: this.modalitaTutte(),
+    fornitori: this.fornitoriTutti(),
+  }));
+  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
   /** Impostazioni della ripartizione dell'abitazione; null o disattivata = niente "Pagato da" e "Dividi". */
   readonly ripartizione = input<ImpostazioniRipartizione | null>(null);
 
@@ -187,13 +207,13 @@ export class MovimentoModaleComponent implements OnInit {
 
   /** Categorie attive del tipo scelto, più quella già associata al movimento (anche se disattivata). */
   readonly categorieProposte = computed(() =>
-    this.categorie().filter((c) => c.tipo === this.tipo() && (c.attiva || c.id === this.movimento()?.categoriaId)),
+    this.categorieTutte().filter((c) => c.tipo === this.tipo() && (c.attiva || c.id === this.movimento()?.categoriaId)),
   );
 
   /** Modalità attive, più quelle già associate al movimento. */
   readonly modalitaProposte = computed(() => {
     const m = this.movimento();
-    return this.modalita().filter(
+    return this.modalitaTutte().filter(
       (x) => x.attiva || x.id === m?.modalitaPagamentoId || x.id === m?.modalitaDestinazioneId,
     );
   });
@@ -201,7 +221,7 @@ export class MovimentoModaleComponent implements OnInit {
   /** Fornitori attivi, più quello già indicato nel movimento (anche se disattivato). */
   readonly fornitoriProposti = computed(() => {
     const giaIndicato = this.movimento()?.fornitoreId ?? this.inCoda()?.richiesta.fornitoreId;
-    return this.fornitori().filter((f) => f.attiva || f.id === giaIndicato);
+    return this.fornitoriTutti().filter((f) => f.attiva || f.id === giaIndicato);
   });
 
   /** L'utente ha scelto la modalità a mano: la categoria non la cambia più. */
@@ -232,7 +252,7 @@ export class MovimentoModaleComponent implements OnInit {
       }
     });
     this.form.controls.tipo.valueChanges.subscribe((tipo) => {
-      const categoria = this.categorie().find((c) => c.id === this.form.controls.categoriaId.value);
+      const categoria = this.categorieTutte().find((c) => c.id === this.form.controls.categoriaId.value);
       if (tipo === 'Giroconto' || (categoria && categoria.tipo !== tipo)) {
         this.form.controls.categoriaId.setValue(null);
       }
@@ -331,22 +351,22 @@ export class MovimentoModaleComponent implements OnInit {
   private pagatoreProposto(modalitaId: number | null): number {
     const membri = (this.ripartizione()?.quote ?? []).map((q) => q.utenteId);
     return propostaPagatore(
-      this.modalita().find((x) => x.id === modalitaId),
+      this.modalitaTutte().find((x) => x.id === modalitaId),
       membri,
     );
   }
 
   /** Modalità abituale della categoria se attiva, altrimenti la predefinita dell'abitazione. */
   private modalitaProposta(categoriaId: number | null): number | null {
-    const abituale = this.categorie().find((c) => c.id === categoriaId)?.modalitaPagamentoId;
-    const attive = this.modalita().filter((x) => x.attiva);
+    const abituale = this.categorieTutte().find((c) => c.id === categoriaId)?.modalitaPagamentoId;
+    const attive = this.modalitaTutte().filter((x) => x.attiva);
     return (attive.find((x) => x.id === abituale) ?? attive.find((x) => x.predefinita))?.id ?? null;
   }
 
   /** Fornitore abituale della categoria se attivo, altrimenti nessuno. */
   private fornitoreProposto(categoriaId: number | null): number | null {
-    const abituale = this.categorie().find((c) => c.id === categoriaId)?.fornitoreId;
-    return this.fornitori().find((f) => f.id === abituale && f.attiva)?.id ?? null;
+    const abituale = this.categorieTutte().find((c) => c.id === categoriaId)?.fornitoreId;
+    return this.fornitoriTutti().find((f) => f.id === abituale && f.attiva)?.id ?? null;
   }
 
   /** Lifecycle Ionic: la modale è visibile, il focus va sull'importo. */
@@ -448,12 +468,12 @@ export class MovimentoModaleComponent implements OnInit {
 
   /** Nomi per l'elenco offline; l'abitazione resta quella in cui il movimento è stato inserito. */
   private anteprima(richiesta: MovimentoRichiesta, inCoda?: OperazioneInCoda): AnteprimaMovimento {
-    const nome = (id: number | null) => this.modalita().find((x) => x.id === id)?.nome ?? null;
+    const nome = (id: number | null) => this.modalitaTutte().find((x) => x.id === id)?.nome ?? null;
     return {
-      categoriaNome: this.categorie().find((c) => c.id === richiesta.categoriaId)?.nome ?? null,
+      categoriaNome: this.categorieTutte().find((c) => c.id === richiesta.categoriaId)?.nome ?? null,
       modalitaNome: nome(richiesta.modalitaPagamentoId) ?? '',
       modalitaDestinazioneNome: nome(richiesta.modalitaDestinazioneId),
-      fornitoreNome: this.fornitori().find((f) => f.id === richiesta.fornitoreId)?.nome ?? null,
+      fornitoreNome: this.fornitoriTutti().find((f) => f.id === richiesta.fornitoreId)?.nome ?? null,
       abitazioneNome: inCoda?.anteprima.abitazioneNome ?? this.abitazioneCorrente.abitazione()?.nome ?? '',
     };
   }

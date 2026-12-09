@@ -217,7 +217,7 @@ describe('RicorrenzaModaleComponent', () => {
       const opzioni = Array.from(fixture.nativeElement.querySelectorAll('ion-select.fornitore ion-select-option')).map(
         (o) => testo(o as Element),
       );
-      expect(opzioni).toEqual(['Nessuno', 'FitClub']);
+      expect(opzioni).toEqual(['Nessuno', 'FitClub', '+ Nuovo…']);
 
       c.form.patchValue({ nome: 'Palestra', importo: '40', categoriaId: 1, fornitoreId: 20, dataInizio: '2027-01-01' });
       await c.salva();
