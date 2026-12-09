@@ -37,6 +37,7 @@ import type {
 } from '../core/modelli';
 import { leggiImporto, oggiIso, scriviImporto } from '../movimenti/importi';
 import { dataBreve, primeDate, testoRipetizione } from '../shared/calendario-ricorrenza';
+import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
 
 import { RicorrenzeService } from './ricorrenze.service';
 
@@ -61,6 +62,7 @@ const UNITA: Record<FrequenzaRicorrenza, [string, string]> = {
   templateUrl: 'ricorrenza-modale.component.html',
   styleUrls: ['anagrafica-modale.scss'],
   imports: [
+    LookupNuovoDirective,
     ReactiveFormsModule,
     IonHeader,
     IonToolbar,
@@ -87,9 +89,27 @@ export class RicorrenzaModaleComponent implements OnInit {
   /** Ricorrenza da modificare; assente in creazione. */
   readonly ricorrenza = input<Ricorrenza | null>(null);
   readonly categorie = input<Categoria[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly categorieNuove = signal<Categoria[]>([]);
+  readonly categorieTutte = computed(() => conAggiunte(this.categorie(), this.categorieNuove()));
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly modalitaNuove = signal<ModalitaPagamento[]>([]);
+  readonly modalitaTutte = computed(() => conAggiunte(this.modalita(), this.modalitaNuove()));
   /** Anche i disattivati: il modale mostra quello già indicato nella ricorrenza. */
   readonly fornitori = input<Fornitore[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly fornitoriNuovi = signal<Fornitore[]>([]);
+  readonly fornitoriTutti = computed(() => conAggiunte(this.fornitori(), this.fornitoriNuovi()));
+
+  /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
+  readonly nuovo = NUOVO;
+  readonly proprietaCategoria = computed(() => ({
+    tipo: this.tipo(),
+    modalita: this.modalitaTutte(),
+    fornitori: this.fornitoriTutti(),
+  }));
+  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
   /** Anche le disattivate: il modale mostra quella già collegata alla ricorrenza. */
   readonly utenze = input<Utenza[]>([]);
 
@@ -166,12 +186,12 @@ export class RicorrenzaModaleComponent implements OnInit {
 
   /** Categorie attive del tipo scelto, più quella già associata alla ricorrenza. */
   readonly categorieProposte = computed(() =>
-    this.categorie().filter((c) => c.tipo === this.tipo() && (c.attiva || c.id === this.ricorrenza()?.categoriaId)),
+    this.categorieTutte().filter((c) => c.tipo === this.tipo() && (c.attiva || c.id === this.ricorrenza()?.categoriaId)),
   );
 
   /** Fornitori attivi, più quello già indicato nella ricorrenza. */
   readonly fornitoriProposti = computed(() =>
-    this.fornitori().filter((f) => f.attiva || f.id === this.ricorrenza()?.fornitoreId),
+    this.fornitoriTutti().filter((f) => f.attiva || f.id === this.ricorrenza()?.fornitoreId),
   );
 
   /** Utenze attive, più quella già collegata alla ricorrenza. */
@@ -182,14 +202,14 @@ export class RicorrenzaModaleComponent implements OnInit {
   /** Modalità attive, più quelle già associate alla ricorrenza. */
   readonly modalitaProposte = computed(() => {
     const r = this.ricorrenza();
-    return this.modalita().filter(
+    return this.modalitaTutte().filter(
       (x) => x.attiva || x.id === r?.modalitaPagamentoId || x.id === r?.modalitaDestinazioneId,
     );
   });
 
   constructor() {
     this.form.controls.tipo.valueChanges.subscribe((tipo) => {
-      const categoria = this.categorie().find((c) => c.id === this.form.controls.categoriaId.value);
+      const categoria = this.categorieTutte().find((c) => c.id === this.form.controls.categoriaId.value);
       if (tipo === 'Giroconto' || (categoria && categoria.tipo !== tipo)) {
         this.form.controls.categoriaId.setValue(null);
       }
@@ -232,7 +252,7 @@ export class RicorrenzaModaleComponent implements OnInit {
         numeroOccorrenze: r.numeroOccorrenze,
       });
     } else {
-      const attive = this.modalita().filter((x) => x.attiva);
+      const attive = this.modalitaTutte().filter((x) => x.attiva);
       this.form.controls.modalitaPagamentoId.setValue(attive.find((x) => x.predefinita)?.id ?? null);
     }
   }

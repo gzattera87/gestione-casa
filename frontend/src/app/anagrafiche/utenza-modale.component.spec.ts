@@ -61,7 +61,7 @@ describe('UtenzaModaleComponent', () => {
     const opzioni = Array.from(el.querySelectorAll('ion-select.fornitore ion-select-option')).map((o) =>
       o.textContent?.trim(),
     );
-    expect(opzioni).toEqual(['Nessuno', 'FibraNet']);
+    expect(opzioni).toEqual(['Nessuno', 'FibraNet', '+ Nuovo…']);
     expect(el.querySelector('ion-input[formcontrolname="fornitore"]')).toBeNull();
     expect(fixture.componentInstance.form.controls.fornitoreId.value).toBeNull();
     expect(fixture.componentInstance.form.controls.pagamentoAutomatico.value).toBe(false);

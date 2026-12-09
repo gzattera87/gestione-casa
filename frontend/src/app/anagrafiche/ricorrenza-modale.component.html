@@ -71,11 +71,12 @@
         </ion-item>
       } @else if (!giroconto()) {
         <ion-item>
-          <ion-select formControlName="categoriaId" label="Categoria" interface="action-sheet" placeholder="Scegli">
+          <ion-select formControlName="categoriaId" label="Categoria" interface="action-sheet" placeholder="Scegli" appLookupNuovo="categoria" [lookupProprieta]="proprietaCategoria()" (creata)="categorieNuove.update((l) => [...l, $any($event)])">
             @for (c of categorieProposte(); track c.id) {
               <ion-select-option [value]="c.id">{{ c.nome }}</ion-select-option>
             }
-          </ion-select>
+            <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
+        </ion-select>
         </ion-item>
         <ion-item>
           <ion-select
@@ -83,13 +84,13 @@
             class="fornitore"
             label="Fornitore"
             interface="action-sheet"
-            placeholder="Nessuno"
-          >
+            placeholder="Nessuno" appLookupNuovo="fornitore" (creata)="fornitoriNuovi.update((l) => [...l, $any($event)])">
             <ion-select-option [value]="null">Nessuno</ion-select-option>
             @for (f of fornitoriProposti(); track f.id) {
               <ion-select-option [value]="f.id">{{ f.nome }}</ion-select-option>
             }
-          </ion-select>
+            <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
+        </ion-select>
         </ion-item>
       }
       <ion-item>
@@ -98,20 +99,21 @@
           class="modalita-pagamento"
           [label]="giroconto() ? 'Da' : 'Pagato con'"
           interface="action-sheet"
-          placeholder="Scegli"
-        >
+          placeholder="Scegli" appLookupNuovo="modalita" [lookupProprieta]="proprietaModalita()" (creata)="modalitaNuove.update((l) => [...l, $any($event)])">
           @for (m of modalitaProposte(); track m.id) {
             <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
           }
+          <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
         </ion-select>
       </ion-item>
       @if (giroconto()) {
         <ion-item class="destinazione">
-          <ion-select formControlName="modalitaDestinazioneId" label="A" interface="action-sheet" placeholder="Scegli">
+          <ion-select formControlName="modalitaDestinazioneId" label="A" interface="action-sheet" placeholder="Scegli" appLookupNuovo="modalita" [lookupProprieta]="proprietaModalita()" (creata)="modalitaNuove.update((l) => [...l, $any($event)])">
             @for (m of modalitaProposte(); track m.id) {
               <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
             }
-          </ion-select>
+            <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
+        </ion-select>
         </ion-item>
       }
       <ion-item>

@@ -184,7 +184,7 @@ describe('CategoriaModaleComponent', () => {
       const opzioni = Array.from(el.querySelectorAll('ion-select.fornitore-abituale ion-select-option')).map((o) =>
         o.textContent?.trim(),
       );
-      expect(opzioni).toEqual(['Nessuno', 'Lidl']);
+      expect(opzioni).toEqual(['Nessuno', 'Lidl', '+ Nuovo…']);
       expect(fixture.componentInstance.form.controls.fornitoreId.value).toBeNull();
     });
 

@@ -38,6 +38,7 @@ import type {
   TipoCategoria,
 } from '../core/modelli';
 import { leggiImporto, scriviImporto } from '../movimenti/importi';
+import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
 
 import { CategorieService } from './categorie.service';
 import { COLORI, NOMI_ICONE, registraIconeAnagrafiche } from './icone';
@@ -65,6 +66,7 @@ const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
   templateUrl: 'categoria-modale.component.html',
   styleUrls: ['anagrafica-modale.scss'],
   imports: [
+    LookupNuovoDirective,
     ReactiveFormsModule,
     IonHeader,
     IonToolbar,
@@ -97,8 +99,18 @@ export class CategoriaModaleComponent implements OnInit {
   readonly tipo = input<TipoCategoria>('Uscita');
   /** Modalità dell'abitazione, anche disattivate (per mostrare quella già associata). */
   readonly modalita = input<ModalitaPagamento[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly modalitaNuove = signal<ModalitaPagamento[]>([]);
+  readonly modalitaTutte = computed(() => conAggiunte(this.modalita(), this.modalitaNuove()));
   /** Fornitori dell'abitazione, anche disattivati (per mostrare quello già associato). */
   readonly fornitori = input<Fornitore[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly fornitoriNuovi = signal<Fornitore[]>([]);
+  readonly fornitoriTutti = computed(() => conAggiunte(this.fornitori(), this.fornitoriNuovi()));
+
+  /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
+  readonly nuovo = NUOVO;
+  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
 
   readonly icone = NOMI_ICONE;
   readonly colori = COLORI;
@@ -126,12 +138,12 @@ export class CategoriaModaleComponent implements OnInit {
 
   /** Modalità attive, più quella già associata alla categoria (anche se disattivata). */
   readonly modalitaProposte = computed(() =>
-    this.modalita().filter((m) => m.attiva || m.id === this.categoria()?.modalitaPagamentoId),
+    this.modalitaTutte().filter((m) => m.attiva || m.id === this.categoria()?.modalitaPagamentoId),
   );
 
   /** Fornitori attivi, più quello già associato alla categoria (anche se disattivato). */
   readonly fornitoriProposti = computed(() =>
-    this.fornitori().filter((f) => f.attiva || f.id === this.categoria()?.fornitoreId),
+    this.fornitoriTutti().filter((f) => f.attiva || f.id === this.categoria()?.fornitoreId),
   );
 
   constructor() {
