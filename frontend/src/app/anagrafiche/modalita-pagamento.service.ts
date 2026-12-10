@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
-import type { ModalitaPagamento, ModalitaPagamentoRichiesta, Saldi, VoceOrdine } from '../core/modelli';
+import type { ModalitaPagamento, ModalitaPagamentoRichiesta, VoceOrdine } from '../core/modelli';
 import { CacheDatiService, chiaveCache } from '../core/offline/cache-dati.service';
 
 /** Modalità di pagamento dell'abitazione corrente: /api/v1/abitazioni/{id}/modalita-pagamento. */
@@ -36,11 +36,6 @@ export class ModalitaPagamentoService {
 
   impostaPredefinita(id: number): Promise<void> {
     return firstValueFrom(this.http.post<void>(this.url(`${id}/predefinita`), null));
-  }
-
-  /** Saldo corrente delle modalità attive e totale complessivo. */
-  saldi(): Promise<Saldi> {
-    return firstValueFrom(this.http.get<Saldi>(this.url('saldi')));
   }
 
   riordina(voci: VoceOrdine[]): Promise<void> {

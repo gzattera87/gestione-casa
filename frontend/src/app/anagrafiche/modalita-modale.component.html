@@ -31,21 +31,23 @@
           }
         </ion-select>
       </ion-item>
-      @if (tipoCorrente() === 'Carta') {
-        <ion-item>
-          <ion-select
-            formControlName="contoAddebitoId"
-            label="Addebitata su"
-            interface="popover"
-            placeholder="Nessun conto"
-          >
-            <ion-select-option [value]="null">Nessun conto</ion-select-option>
-            @for (c of conti(); track c.id) {
-              <ion-select-option [value]="c.id">{{ c.nome }}</ion-select-option>
-            }
-          </ion-select>
-        </ion-item>
-      }
+      <ion-item>
+        <ion-select
+          class="conto"
+          formControlName="contoId"
+          label="Conto"
+          interface="popover"
+          placeholder="Nessun conto"
+          appLookupNuovo="conto"
+          (creata)="contoCreato($any($event))"
+        >
+          <ion-select-option [value]="null">Nessun conto</ion-select-option>
+          @for (c of contiProposti(); track c.id) {
+            <ion-select-option [value]="c.id">{{ c.nome }}</ion-select-option>
+          }
+          <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
+        </ion-select>
+      </ion-item>
       <ion-item>
         <ion-select formControlName="titolareUtenteId" label="Titolare" interface="popover" placeholder="Nessuno">
           <ion-select-option [value]="null">Nessuno (dell'abitazione)</ion-select-option>
@@ -60,30 +62,9 @@
         </ion-item>
       }
     </ion-list>
-
-    <ion-list [inset]="true">
-      <ion-list-header><ion-label>Saldo iniziale</ion-label></ion-list-header>
-      <ion-item>
-        <ion-input
-          formControlName="saldoIniziale"
-          type="number"
-          inputmode="decimal"
-          step="0.01"
-          label="Importo (€)"
-          labelPlacement="stacked"
-          helperText="Può essere negativo, es. conto in rosso."
-          errorText="Importo non valido."
-        ></ion-input>
-      </ion-item>
-      <ion-item>
-        <ion-input
-          formControlName="dataSaldoIniziale"
-          type="date"
-          label="Alla data"
-          labelPlacement="stacked"
-        ></ion-input>
-      </ion-item>
-    </ion-list>
+    <ion-note class="nota"
+      >Il saldo è del conto collegato: saldo iniziale e saldo corrente si vedono in Impostazioni → Conti.</ion-note
+    >
 
     <ion-list-header><ion-label>Icona</ion-label></ion-list-header>
     <ion-note class="nota">Senza scelta si usa l'icona del tipo.</ion-note>

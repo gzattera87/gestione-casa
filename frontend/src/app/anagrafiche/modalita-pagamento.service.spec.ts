@@ -40,6 +40,28 @@ describe('ModalitaPagamentoService', () => {
     await risposta;
   });
 
+  it('il saldo non è più della modalità: niente /saldi, il conto collegato arriva con la modalità', async () => {
+    expect('saldi' in servizio).toBe(false);
+
+    const crea = servizio.crea({
+      nome: 'Bancomat Mario',
+      tipo: 'Carta',
+      titolareUtenteId: null,
+      contoId: 3,
+      icona: null,
+    });
+    const req = http.expectOne(BASE);
+    expect(req.request.body).toEqual({
+      nome: 'Bancomat Mario',
+      tipo: 'Carta',
+      titolareUtenteId: null,
+      contoId: 3,
+      icona: null,
+    });
+    req.flush({ id: 5, contoId: 3, contoNome: 'Conto BancaX' });
+    expect(await crea).toEqual(expect.objectContaining({ contoNome: 'Conto BancaX' }));
+  });
+
   it('imposta la predefinita con POST su /{id}/predefinita', async () => {
     const imposta = servizio.impostaPredefinita(4);
 

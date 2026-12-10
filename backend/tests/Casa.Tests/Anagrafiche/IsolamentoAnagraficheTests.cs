@@ -92,12 +92,12 @@ public sealed class IsolamentoAnagraficheTests(DatabaseFixture database) : ApiTe
     }
 
     [Fact]
-    public async Task Conto_di_addebito_di_un_altra_abitazione_risponde_400()
+    public async Task Conto_di_un_altra_abitazione_risponde_400()
     {
         var (milano, mare) = await DueAbitazioniAsync();
-        var contoMare = (await mare.ModalitaAsync()).Single(m => m.Tipo == TipoModalita.Conto);
+        var contoMare = (await mare.ContiAsync()).Single();
 
-        var risposta = await milano.PostAsync(milano.Modalita, new ModalitaPagamentoRichiesta("Carta", TipoModalita.Carta, ContoAddebitoId: contoMare.Id));
+        var risposta = await milano.PostAsync(milano.Modalita, new ModalitaPagamentoRichiesta("Carta", TipoModalita.Carta, ContoId: contoMare.Id));
 
         Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
     }

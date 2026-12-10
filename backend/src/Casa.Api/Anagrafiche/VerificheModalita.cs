@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Casa.Api.Anagrafiche;
 
-/// <summary>Controlli sulla modalità di pagamento abituale di utenze e categorie.</summary>
+/// <summary>Controlli sulla modalità di pagamento abituale di utenze e categorie e sul conto di una modalità.</summary>
 public static class VerificheModalita
 {
     /// <summary>
@@ -31,6 +31,33 @@ public static class VerificheModalita
         if (attiva == false && modalitaId != giaAssociata)
         {
             return Problemi.NonValido("modalitaPagamentoId", "La modalità di pagamento è disattivata.");
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Il conto collegato a una modalità deve esistere nell'abitazione corrente (il filtro globale esclude
+    /// le altre) ed essere attivo, salvo che sia quello già collegato. Null se va bene o se non è indicato.
+    /// </summary>
+    public static async Task<ValidationProblem?> VerificaContoAsync(
+        this CasaDbContext db, int? contoId, int? giaAssociato, CancellationToken ct)
+    {
+        if (contoId is null)
+        {
+            return null;
+        }
+
+        var attivo = await db.Conti.AsNoTracking()
+            .Where(c => c.Id == contoId)
+            .Select(c => (bool?)c.Attivo)
+            .SingleOrDefaultAsync(ct);
+        if (attivo is null)
+        {
+            return Problemi.NonValido("contoId", "Il conto non esiste in questa abitazione.");
+        }
+        if (attivo == false && contoId != giaAssociato)
+        {
+            return Problemi.NonValido("contoId", "Il conto è disattivato.");
         }
         return null;
     }

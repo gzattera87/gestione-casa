@@ -50,9 +50,9 @@ const modalita = (id: number, nome: string, predefinita = false, attiva = true):
   tipo: 'Conto',
   titolareUtenteId: null,
   titolareNome: null,
-  contoAddebitoId: null,
-  saldoIniziale: 0,
-  dataSaldoIniziale: null,
+  contoId: null,
+  contoNome: null,
+  intestatarioUnicoContoId: null,
   icona: null,
   ordine: id,
   predefinita,
@@ -660,7 +660,16 @@ describe('MovimentoModaleComponent', () => {
     };
     const cartaAnna: ModalitaPagamento = { ...modalita(12, 'Carta Anna'), tipo: 'Carta', titolareUtenteId: 2 };
     const cartaMario: ModalitaPagamento = { ...modalita(13, 'Carta Mario'), tipo: 'Carta', titolareUtenteId: 1 };
-    const MODALITA_RIP = [...MODALITA, cartaAnna, cartaMario];
+    // Senza titolare, collegate a "Conto Anna" (unica intestataria) e a "Conto famiglia" (cointestato).
+    const bonifico: ModalitaPagamento = { ...modalita(14, 'Bonifico'), contoId: 5, intestatarioUnicoContoId: 2 };
+    const bonificoFamiglia: ModalitaPagamento = { ...modalita(15, 'Bonifico famiglia'), contoId: 6 };
+    const bancomatAnna: ModalitaPagamento = {
+      ...modalita(16, 'Bancomat Anna'),
+      tipo: 'Carta',
+      titolareUtenteId: 2,
+      contoId: 6,
+    };
+    const MODALITA_RIP = [...MODALITA, cartaAnna, cartaMario, bonifico, bonificoFamiglia, bancomatAnna];
 
     function creaRip(ripartizione: ImpostazioniRipartizione | null = RIPARTIZIONE, movimento?: Movimento) {
       const fixture = TestBed.createComponent(MovimentoModaleComponent);
@@ -689,6 +698,20 @@ describe('MovimentoModaleComponent', () => {
       select.dispatchEvent(new CustomEvent('ionChange', { detail: { value: 1 } }));
       c.form.controls.modalitaPagamentoId.setValue(12);
       expect(c.form.controls.pagatoDa.value).toBe(1);
+    });
+
+    // Stessi casi di MovimentiRipartitiTests (backend) per il conto collegato alla modalità.
+    it('Modalità senza titolare: propone l’unico intestatario del conto, mai i cointestatari; il titolare prevale', () => {
+      const { c } = creaRip();
+
+      c.form.controls.modalitaPagamentoId.setValue(14);
+      expect(c.form.controls.pagatoDa.value).toBe(2);
+
+      c.form.controls.modalitaPagamentoId.setValue(15);
+      expect(c.form.controls.pagatoDa.value).toBe(0);
+
+      c.form.controls.modalitaPagamentoId.setValue(16);
+      expect(c.form.controls.pagatoDa.value).toBe(2);
     });
 
     it('invia il pagatore e la divisione scelti', async () => {

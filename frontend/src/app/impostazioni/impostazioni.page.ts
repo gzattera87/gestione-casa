@@ -18,7 +18,18 @@ import {
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { fingerPrint, flash, home, logOut, personCircle, pricetags, repeat, storefront, wallet } from 'ionicons/icons';
+import {
+  business,
+  fingerPrint,
+  flash,
+  home,
+  logOut,
+  personCircle,
+  pricetags,
+  repeat,
+  storefront,
+  wallet,
+} from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { AuthService } from '../core/auth.service';
@@ -72,7 +83,7 @@ export class ImpostazioniPage {
   readonly inCorso = signal(false);
 
   constructor() {
-    addIcons({ personCircle, home, logOut, pricetags, wallet, storefront, flash, fingerPrint, repeat });
+    addIcons({ personCircle, home, logOut, pricetags, business, wallet, storefront, flash, fingerPrint, repeat });
     void this.sblocco.inizializza();
   }
 

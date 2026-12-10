@@ -197,42 +197,10 @@ public sealed class MovimentiTests(DatabaseFixture database) : MovimentiTestBase
         Assert.Equal(prima.TotaleUscite, dopo.TotaleUscite);
         Assert.Equal(prima.Saldo, dopo.Saldo);
 
+        // Il giroconto verso "Contanti" (senza conto) toglie i 100 € dal conto iniziale.
         var saldi = await casa.SaldiAsync();
-        Assert.Equal(850m, saldi.Modalita.Single(m => m.Id == casa.Conto).Saldo);
-        Assert.Equal(100m, saldi.Modalita.Single(m => m.Id == casa.Contanti).Saldo);
-        Assert.Equal(950m, saldi.Totale);
-    }
-
-    // 4.3 — Calcolo saldo con saldo iniziale e movimenti anteriori esclusi
-    [Fact]
-    public async Task Saldo_con_saldo_iniziale_esclude_i_movimenti_anteriori()
-    {
-        var casa = await NuovaCasaAsync();
-        var conto = casa.Modalita.Single(m => m.Id == casa.Conto);
-        var aggiorna = await casa.Client.PutAsync($"{casa.Client.Modalita}/{conto.Id}",
-            new ModalitaPagamentoRichiesta(conto.Nome, conto.Tipo, SaldoIniziale: 1000m, DataSaldoIniziale: new DateOnly(2027, 1, 1)));
-        aggiorna.EnsureSuccessStatusCode();
-
-        await casa.EntrataAsync(2000m, new DateOnly(2027, 1, 1));
-        await casa.UscitaAsync(300m, Gennaio10);
-        await casa.GirocontoAsync(100m, Gennaio10, casa.Conto, casa.Contanti);
-        await casa.UscitaAsync(999m, new DateOnly(2026, 12, 31)); // anteriore: esclusa
-
-        var saldi = await casa.SaldiAsync();
-
-        Assert.Equal(2600m, saldi.Modalita.Single(m => m.Id == casa.Conto).Saldo);
-    }
-
-    [Fact]
-    public async Task Saldi_elencano_solo_le_modalita_attive()
-    {
-        var casa = await NuovaCasaAsync();
-        await casa.Client.PutAsync($"{casa.Client.Modalita}/{casa.Contanti}",
-            new ModalitaPagamentoRichiesta("Contanti", TipoModalita.Contanti, Attiva: false));
-
-        var saldi = await casa.SaldiAsync();
-
-        Assert.Equal([casa.Conto], saldi.Modalita.Select(m => m.Id));
+        Assert.Equal(850m, Assert.Single(saldi.Conti).Saldo);
+        Assert.Equal(850m, saldi.Totale);
     }
 
     // ── Avvisi soglia ────────────────────────────────────────────────────────────

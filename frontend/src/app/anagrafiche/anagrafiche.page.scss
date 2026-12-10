@@ -31,6 +31,18 @@
   font-size: 0.95rem;
 }
 
+.banner-cache {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 16px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ion-color-warning-tint);
+  color: var(--ion-color-warning-contrast);
+  font-size: 0.85rem;
+}
+
 .soglie ion-icon {
   vertical-align: -2px;
 }

@@ -17,8 +17,6 @@ internal sealed class ModalitaPagamentoConfigurazione : IEntityTypeConfiguration
         builder.ConfiguraEntita();
         builder.Property(m => m.Nome).HasMaxLength(ModalitaPagamento.LunghezzaNome).IsRequired();
         builder.Property(m => m.Tipo).HasColumnType("smallint").IsRequired();
-        builder.Property(m => m.SaldoIniziale).HasColumnType("numeric(12,2)").HasDefaultValue(0m);
-        builder.Property(m => m.DataSaldoIniziale).HasColumnType("date");
         builder.Property(m => m.Icona).HasMaxLength(ModalitaPagamento.LunghezzaIcona);
         builder.Property(m => m.Ordine).HasDefaultValue((short)0);
         builder.Property(m => m.Predefinita).HasDefaultValue(false);
@@ -34,11 +32,13 @@ internal sealed class ModalitaPagamentoConfigurazione : IEntityTypeConfiguration
             .HasForeignKey(m => m.TitolareUtenteId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Eliminando un conto mai usato, le carte collegate restano senza conto di addebito.
-        builder.HasOne(m => m.ContoAddebito)
-            .WithMany()
-            .HasForeignKey(m => m.ContoAddebitoId)
-            .OnDelete(DeleteBehavior.SetNull);
+        // FK composita: il conto è della stessa abitazione. Un conto con modalità non si cancella, si disattiva.
+        // Crea l'indice (AbitazioneId, ContoId).
+        builder.HasOne(m => m.Conto)
+            .WithMany(c => c.Modalita)
+            .HasForeignKey(m => new { m.AbitazioneId, m.ContoId })
+            .HasPrincipalKey(c => new { c.AbitazioneId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(m => m.AbitazioneId)
             .HasDatabaseName(IndicePredefinita)
@@ -46,7 +46,6 @@ internal sealed class ModalitaPagamentoConfigurazione : IEntityTypeConfiguration
             .HasFilter("\"Predefinita\" = true");
 
         builder.HasIndex(m => m.TitolareUtenteId);
-        builder.HasIndex(m => m.ContoAddebitoId);
 
         // Destinazione delle FK composite (AbitazioneId, ModalitaPagamentoId) di Movimento e Bolletta.
         builder.HasAlternateKey(m => new { m.AbitazioneId, m.Id });

@@ -1,0 +1,82 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/impostazioni" text="Impostazioni"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Conti</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (salvatoIl(); as il) {
+  <div class="banner-cache" role="status">
+    <ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>
+    Offline · dati del {{ il | date: 'dd/MM' }} alle {{ il | date: 'HH:mm' }}
+  </div>
+  } @if (nonDisponibile()) {
+  <ion-text color="medium" class="vuoto non-disponibile"><p>Dati non disponibili offline</p></ion-text>
+  } @else if (conti(); as elenco) { @if (elenco.length === 0) {
+  <ion-text color="medium" class="vuoto"><p>Nessun conto. Aggiungine uno con il pulsante +.</p></ion-text>
+  } @else {
+  <ion-list [inset]="true">
+    <ion-reorder-group [disabled]="!online()" (ionReorderEnd)="riordina($event)">
+      @for (c of elenco; track c.id) {
+      <ion-item-sliding #sliding class="conto" [disabled]="!online()">
+        <ion-item [button]="true" [detail]="false" [class.inattiva]="!c.attivo" (click)="apri(c)">
+          <span class="bollino" slot="start" style="background: var(--ion-color-primary)">
+            <ion-icon aria-hidden="true" [name]="icona(c)"></ion-icon>
+          </span>
+          <ion-label>
+            <h2>{{ c.nome }}</h2>
+            <p class="intestatari">
+              {{ descriviIntestatari(c.intestatari) }} @if (c.istituto) { · {{ c.istituto }} } @if (!c.attivo) { ·
+              Disattivato }
+            </p>
+          </ion-label>
+          @if (saldo(c); as s) {
+          <ion-note slot="end" class="saldo" [color]="s < 0 ? 'danger' : undefined">{{ s | currency: 'EUR' }}</ion-note>
+          } @else if (c.attivo && saldi()) {
+          <ion-note slot="end" class="saldo">{{ 0 | currency: 'EUR' }}</ion-note>
+          }
+          <ion-reorder slot="end"></ion-reorder>
+        </ion-item>
+        @if (c.attivo) {
+        <ion-item-options side="end">
+          <ion-item-option color="danger" (click)="elimina(c, sliding)">
+            <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+          </ion-item-option>
+        </ion-item-options>
+        }
+      </ion-item-sliding>
+      }
+    </ion-reorder-group>
+  </ion-list>
+  @if (saldi(); as s) {
+  <ion-list [inset]="true">
+    <ion-item lines="none">
+      <ion-label><strong>Totale</strong></ion-label>
+      <ion-note slot="end" class="saldo totale" [color]="s.totale < 0 ? 'danger' : undefined">
+        <strong>{{ s.totale | currency: 'EUR' }}</strong>
+      </ion-note>
+    </ion-item>
+  </ion-list>
+  }
+  <ion-note class="suggerimento">
+    Il saldo di ogni conto attivo è il saldo iniziale più i movimenti, dalla sua data, di tutte le modalità di pagamento
+    collegate. @if (online()) { Scorri a sinistra per eliminare; trascina per riordinare. } @else { Senza connessione
+    vedi gli ultimi dati scaricati: per creare o modificare i conti serve la connessione. }
+  </ion-note>
+  } } @else {
+  <ion-list [inset]="true">
+    @for (i of [1, 2, 3]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="apri()" aria-label="Nuovo conto">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

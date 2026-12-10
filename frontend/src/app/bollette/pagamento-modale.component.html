@@ -35,7 +35,6 @@
           interface="action-sheet"
           placeholder="Scegli"
           appLookupNuovo="modalita"
-          [lookupProprieta]="proprietaModalita()"
           (creata)="modalitaNuove.update((l) => [...l, $any($event)])"
         >
           @for (m of modalitaProposte(); track m.id) {

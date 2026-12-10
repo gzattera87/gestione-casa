@@ -16,9 +16,9 @@ public sealed record ModalitaPagamentoDto(
     TipoModalita Tipo,
     int? TitolareUtenteId,
     string? TitolareNome,
-    int? ContoAddebitoId,
-    decimal SaldoIniziale,
-    DateOnly? DataSaldoIniziale,
+    int? ContoId,
+    string? ContoNome,
+    int? IntestatarioUnicoContoId,
     string? Icona,
     short Ordine,
     bool Predefinita,
@@ -26,15 +26,14 @@ public sealed record ModalitaPagamentoDto(
 
 /// <summary>
 /// Body di creazione e modifica. <c>Ordine</c> nullo in creazione = in fondo; <c>Attiva</c> si usa
-/// solo in modifica. La predefinita si imposta con POST /{id}/predefinita.
+/// solo in modifica. La predefinita si imposta con POST /{id}/predefinita. Il conto collegato è
+/// facoltativo per qualunque tipo.
 /// </summary>
 public sealed record ModalitaPagamentoRichiesta(
     string Nome,
     TipoModalita Tipo,
     int? TitolareUtenteId = null,
-    int? ContoAddebitoId = null,
-    decimal SaldoIniziale = 0,
-    DateOnly? DataSaldoIniziale = null,
+    int? ContoId = null,
     string? Icona = null,
     short? Ordine = null,
     bool? Attiva = null);
@@ -48,9 +47,6 @@ public sealed class ModalitaPagamentoRichiestaValidator : AbstractValidator<Moda
             .MaximumLength(ModalitaPagamento.LunghezzaNome);
         RuleFor(r => r.Tipo).IsInEnum();
         RuleFor(r => r.Icona).NomeIcona(ModalitaPagamento.LunghezzaIcona);
-        RuleFor(r => r.SaldoIniziale)
-            .PrecisionScale(12, 2, ignoreTrailingZeros: true)
-            .WithMessage("Il saldo iniziale ha al massimo 10 cifre intere e 2 decimali.");
         RuleFor(r => r.Ordine).GreaterThanOrEqualTo((short)0).When(r => r.Ordine is not null);
 
         // Il titolare è un membro dell'abitazione corrente.
@@ -59,16 +55,6 @@ public sealed class ModalitaPagamentoRichiestaValidator : AbstractValidator<Moda
                 m => m.AbitazioneId == abitazioneCorrente.Id && m.UtenteId == utenteId, ct))
             .WithMessage("Il titolare deve essere un membro dell'abitazione.")
             .When(r => r.TitolareUtenteId is not null);
-
-        // Carta → conto: solo una carta ha un conto di addebito, che è un Conto della stessa abitazione.
-        RuleFor(r => r.ContoAddebitoId)
-            .Null().WithMessage("Solo una modalità di tipo Carta può avere un conto di addebito.")
-            .When(r => r.Tipo != TipoModalita.Carta);
-        RuleFor(r => r.ContoAddebitoId)
-            .MustAsync((contoId, ct) => db.ModalitaPagamento.AnyAsync(
-                m => m.Id == contoId && m.Tipo == TipoModalita.Conto, ct))
-            .WithMessage("Il conto di addebito deve essere una modalità di tipo Conto dell'abitazione.")
-            .When(r => r.Tipo == TipoModalita.Carta && r.ContoAddebitoId is not null);
     }
 }
 
@@ -111,9 +97,14 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
         return dto is null ? NonTrovata() : TypedResults.Ok(dto);
     }
 
-    private static async Task<Results<Created<ModalitaPagamentoDto>, ProblemHttpResult>> Crea(
+    private static async Task<Results<Created<ModalitaPagamentoDto>, ProblemHttpResult, ValidationProblem>> Crea(
         CasaDbContext db, int abitazioneId, ModalitaPagamentoRichiesta richiesta, CancellationToken ct)
     {
+        if (await db.VerificaContoAsync(richiesta.ContoId, giaAssociato: null, ct) is { } contoNonValido)
+        {
+            return contoNonValido;
+        }
+
         var nome = richiesta.Nome.Trim();
         if (await NomeEsistenteAsync(db, nome, escludiId: null, ct))
         {
@@ -143,15 +134,9 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
             return NonTrovata();
         }
 
-        if (richiesta.ContoAddebitoId == id)
+        if (await db.VerificaContoAsync(richiesta.ContoId, giaAssociato: modalita.ContoId, ct) is { } contoNonValido)
         {
-            return Problemi.NonValido("contoAddebitoId", "Una carta non può essere addebitata su sé stessa.");
-        }
-        if (modalita.Tipo == TipoModalita.Conto
-            && richiesta.Tipo != TipoModalita.Conto
-            && await db.ModalitaPagamento.AnyAsync(m => m.ContoAddebitoId == id, ct))
-        {
-            return Problemi.NonValido("tipo", "Il conto è collegato a una o più carte: non può cambiare tipo.");
+            return contoNonValido;
         }
 
         var nome = richiesta.Nome.Trim();
@@ -268,9 +253,7 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
     {
         modalita.Tipo = richiesta.Tipo;
         modalita.TitolareUtenteId = richiesta.TitolareUtenteId;
-        modalita.ContoAddebitoId = richiesta.Tipo == TipoModalita.Carta ? richiesta.ContoAddebitoId : null;
-        modalita.SaldoIniziale = richiesta.SaldoIniziale;
-        modalita.DataSaldoIniziale = richiesta.DataSaldoIniziale;
+        modalita.ContoId = richiesta.ContoId;
         modalita.Icona = richiesta.Icona;
     }
 
@@ -309,9 +292,9 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
             m.Tipo,
             m.TitolareUtenteId,
             m.Titolare == null ? null : (m.Titolare.NomeVisualizzato ?? m.Titolare.Email),
-            m.ContoAddebitoId,
-            m.SaldoIniziale,
-            m.DataSaldoIniziale,
+            m.ContoId,
+            m.Conto == null ? null : m.Conto.Nome,
+            m.Conto != null && m.Conto.Intestatari.Count == 1 ? m.Conto.Intestatari.First().UtenteId : null,
             m.Icona,
             m.Ordine,
             m.Predefinita,

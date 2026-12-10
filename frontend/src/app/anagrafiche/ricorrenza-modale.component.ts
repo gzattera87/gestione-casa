@@ -109,7 +109,6 @@ export class RicorrenzaModaleComponent implements OnInit {
     modalita: this.modalitaTutte(),
     fornitori: this.fornitoriTutti(),
   }));
-  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
   /** Anche le disattivate: il modale mostra quella già collegata alla ricorrenza. */
   readonly utenze = input<Utenza[]>([]);
 
