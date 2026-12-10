@@ -4,6 +4,7 @@ using Casa.Api.Soglie;
 using Casa.Domain;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
+using Casa.Infrastructure.Movimenti;
 using Casa.Infrastructure.Ripartizione;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -113,6 +114,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
 
     private static async Task<Results<Ok<MovimentiMeseDto>, ValidationProblem>> Elenco(
         CasaDbContext db,
+        IUtenteCorrente utenteCorrente,
         TimeProvider timeProvider,
         int? anno,
         int? mese,
@@ -134,7 +136,10 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
 
         var inizio = new DateOnly(a, m, 1);
         var fine = inizio.AddMonths(1);
-        var query = db.Movimenti.AsNoTracking().Where(x => x.Data >= inizio && x.Data < fine);
+        // Le entrate di altri non compaiono né nell'elenco né nei totali.
+        var query = db.Movimenti.AsNoTracking()
+            .Where(VisibilitaEntrate.Visibile(utenteCorrente.Id))
+            .Where(x => x.Data >= inizio && x.Data < fine);
 
         if (tipo is not null)
         {
@@ -180,9 +185,9 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
     }
 
     private static async Task<Results<Ok<MovimentoDto>, ProblemHttpResult>> Dettaglio(
-        CasaDbContext db, int id, CancellationToken ct)
+        CasaDbContext db, IUtenteCorrente utenteCorrente, int id, CancellationToken ct)
     {
-        var dto = await CaricaDtoAsync(db, id, ct);
+        var dto = await CaricaDtoAsync(db, id, utenteCorrente.Id, ct);
         return dto is null ? NonTrovato() : TypedResults.Ok(dto);
     }
 
@@ -204,7 +209,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             return TypedResults.Ok(esistente);
         }
 
-        var errori = await VerificaRiferimentiAsync(db, richiesta, esistente: null, ct);
+        var errori = await VerificaRiferimentiAsync(db, richiesta, esistente: null, utenteCorrente.Id, ct);
         if (errori.Count > 0)
         {
             return TypedResults.ValidationProblem(errori);
@@ -234,23 +239,29 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             throw;
         }
 
-        var dto = (await CaricaDtoAsync(db, movimento.Id, ct))! with
+        var dto = (await CaricaDtoAsync(db, movimento.Id, utenteCorrente.Id, ct))! with
         {
             AvvisiSoglia = await avvisiSoglia.CalcolaAsync(movimento.CategoriaId, movimento.Tipo, movimento.Data, ct),
         };
         return TypedResults.Created($"/api/v1/abitazioni/{abitazioneId}/movimenti/{movimento.Id}", dto);
     }
 
-    /// <summary>Qualsiasi membro modifica qualsiasi movimento dell'abitazione; l'autore resta quello originale.</summary>
+    /// <summary>
+    /// Qualsiasi membro modifica qualsiasi movimento dell'abitazione, tranne le entrate di altri (404);
+    /// l'autore resta quello originale.
+    /// </summary>
     private static async Task<Results<Ok<MovimentoDto>, ProblemHttpResult, ValidationProblem>> Modifica(
         CasaDbContext db,
+        IUtenteCorrente utenteCorrente,
         IAvvisiSoglia avvisiSoglia,
         RipartizioneMovimenti ripartizione,
         int id,
         MovimentoRichiesta richiesta,
         CancellationToken ct)
     {
-        var movimento = await db.Movimenti.Include(x => x.Quote).SingleOrDefaultAsync(x => x.Id == id, ct);
+        var movimento = await db.Movimenti.Include(x => x.Quote)
+            .Where(VisibilitaEntrate.Visibile(utenteCorrente.Id))
+            .SingleOrDefaultAsync(x => x.Id == id, ct);
         if (movimento is null)
         {
             return NonTrovato();
@@ -260,7 +271,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             return CollegatoABolletta("modificarlo");
         }
 
-        var errori = await VerificaRiferimentiAsync(db, richiesta, movimento, ct);
+        var errori = await VerificaRiferimentiAsync(db, richiesta, movimento, utenteCorrente.Id, ct);
         if (errori.Count > 0)
         {
             return TypedResults.ValidationProblem(errori);
@@ -275,13 +286,14 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         await db.SaveChangesAsync(ct);
 
         // Si valuta solo la situazione nuova (categoria e data dopo la modifica).
-        return TypedResults.Ok((await CaricaDtoAsync(db, id, ct))! with
+        return TypedResults.Ok((await CaricaDtoAsync(db, id, utenteCorrente.Id, ct))! with
         {
             AvvisiSoglia = await avvisiSoglia.CalcolaAsync(movimento.CategoriaId, movimento.Tipo, movimento.Data, ct),
         });
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> Elimina(CasaDbContext db, int id, CancellationToken ct)
+    private static async Task<Results<NoContent, ProblemHttpResult>> Elimina(
+        CasaDbContext db, IUtenteCorrente utenteCorrente, int id, CancellationToken ct)
     {
         if (await DiBollettaAsync(db, id, ct))
         {
@@ -289,7 +301,10 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         }
 
         // Il vincolo FK della bolletta impedisce comunque di eliminare un movimento pagato nel frattempo.
-        var eliminati = await db.Movimenti.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+        var eliminati = await db.Movimenti
+            .Where(VisibilitaEntrate.Visibile(utenteCorrente.Id))
+            .Where(x => x.Id == id)
+            .ExecuteDeleteAsync(ct);
         return eliminati == 0 ? NonTrovato() : TypedResults.NoContent();
     }
 
@@ -303,14 +318,15 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
 
     /// <summary>In modifica si accettano le anagrafiche disattivate già associate al movimento.</summary>
     private static Task<Dictionary<string, string[]>> VerificaRiferimentiAsync(
-        CasaDbContext db, MovimentoRichiesta richiesta, Movimento? esistente, CancellationToken ct) =>
+        CasaDbContext db, MovimentoRichiesta richiesta, Movimento? esistente, int utenteId, CancellationToken ct) =>
         db.VerificaRiferimentiAsync(
             richiesta,
             esistente is null
                 ? AnagraficheAssociate.Nessuna
                 : new AnagraficheAssociate(
                     esistente.CategoriaId, esistente.ModalitaPagamentoId, esistente.ModalitaDestinazioneId, esistente.FornitoreId),
-            ct);
+            ct,
+            utenteId);
 
     /// <summary>Il collegamento a una ricorrenza (se generato) non cambia: si modificano solo i dati.</summary>
     private static void Applica(Movimento movimento, MovimentoRichiesta richiesta)
@@ -335,8 +351,13 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             ? null
             : await db.Movimenti.AsNoTracking().Where(x => x.ChiaveClient == chiaveClient).Select(Proiezione).SingleOrDefaultAsync(ct);
 
-    private static Task<MovimentoDto?> CaricaDtoAsync(CasaDbContext db, int id, CancellationToken ct) =>
-        db.Movimenti.AsNoTracking().Where(x => x.Id == id).Select(Proiezione).SingleOrDefaultAsync(ct);
+    /// <summary>Null se il movimento non esiste o è un'entrata di altri.</summary>
+    private static Task<MovimentoDto?> CaricaDtoAsync(CasaDbContext db, int id, int utenteId, CancellationToken ct) =>
+        db.Movimenti.AsNoTracking()
+            .Where(VisibilitaEntrate.Visibile(utenteId))
+            .Where(x => x.Id == id)
+            .Select(Proiezione)
+            .SingleOrDefaultAsync(ct);
 
     private static readonly System.Linq.Expressions.Expression<Func<Movimento, MovimentoDto>> Proiezione =
         x => new MovimentoDto(

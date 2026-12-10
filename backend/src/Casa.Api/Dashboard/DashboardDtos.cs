@@ -13,6 +13,14 @@ public sealed record SpeseAnnoDto(
     List<CategoriaRiepilogoDto> Categorie,
     List<SpesaMembroDto> Membri);
 
+/// <summary>Entrate sue e condivise dell'utente corrente per mese e categoria, con l'anno precedente.</summary>
+public sealed record EntrateAnnoDto(
+    int Anno,
+    List<MeseSpesaDto> Mesi,
+    decimal Totale,
+    decimal TotaleAnnoPrecedente,
+    List<CategoriaRiepilogoDto> Categorie);
+
 public sealed record MeseSpesaDto(int Mese, decimal Totale, decimal TotaleAnnoPrecedente, List<ImportoCategoriaDto> Categorie);
 
 public sealed record ImportoCategoriaDto(int CategoriaId, decimal Importo);

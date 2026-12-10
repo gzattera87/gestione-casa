@@ -1,9 +1,11 @@
+using System.Linq.Expressions;
 using Casa.Api.Abitazioni;
 using Casa.Api.Comune;
 using Casa.Domain;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
 using Casa.Infrastructure.Anagrafiche;
+using Casa.Infrastructure.Movimenti;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +24,9 @@ public sealed record ModalitaPagamentoDto(
     string? Icona,
     short Ordine,
     bool Predefinita,
-    bool Attiva);
+    bool Attiva,
+    // Per l'utente corrente: un'entrata con questa modalità sarebbe sua o condivisa.
+    bool UtilizzabilePerEntrate);
 
 /// <summary>
 /// Body di creazione e modifica. <c>Ordine</c> nullo in creazione = in fondo; <c>Attiva</c> si usa
@@ -74,7 +78,7 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
     }
 
     private static async Task<Ok<List<ModalitaPagamentoDto>>> Elenco(
-        CasaDbContext db, bool? includiInattive, CancellationToken ct)
+        CasaDbContext db, IUtenteCorrente utente, bool? includiInattive, CancellationToken ct)
     {
         var query = db.ModalitaPagamento.AsNoTracking();
         if (includiInattive != true)
@@ -85,20 +89,20 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
         var elenco = await query
             .OrderBy(m => m.Ordine)
             .ThenBy(m => m.Nome)
-            .Select(Proiezione)
+            .Select(Proiezione(utente.Id))
             .ToListAsync(ct);
         return TypedResults.Ok(elenco);
     }
 
     private static async Task<Results<Ok<ModalitaPagamentoDto>, ProblemHttpResult>> Dettaglio(
-        CasaDbContext db, int id, CancellationToken ct)
+        CasaDbContext db, IUtenteCorrente utente, int id, CancellationToken ct)
     {
-        var dto = await CaricaDtoAsync(db, id, ct);
+        var dto = await CaricaDtoAsync(db, id, utente.Id, ct);
         return dto is null ? NonTrovata() : TypedResults.Ok(dto);
     }
 
     private static async Task<Results<Created<ModalitaPagamentoDto>, ProblemHttpResult, ValidationProblem>> Crea(
-        CasaDbContext db, int abitazioneId, ModalitaPagamentoRichiesta richiesta, CancellationToken ct)
+        CasaDbContext db, IUtenteCorrente utente, int abitazioneId, ModalitaPagamentoRichiesta richiesta, CancellationToken ct)
     {
         if (await db.VerificaContoAsync(richiesta.ContoId, giaAssociato: null, ct) is { } contoNonValido)
         {
@@ -121,12 +125,12 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
             return NomeDuplicato(nome);
         }
 
-        var dto = (await CaricaDtoAsync(db, modalita.Id, ct))!;
+        var dto = (await CaricaDtoAsync(db, modalita.Id, utente.Id, ct))!;
         return TypedResults.Created($"/api/v1/abitazioni/{abitazioneId}/modalita-pagamento/{modalita.Id}", dto);
     }
 
     private static async Task<Results<Ok<ModalitaPagamentoDto>, ProblemHttpResult, ValidationProblem>> Modifica(
-        CasaDbContext db, int id, ModalitaPagamentoRichiesta richiesta, CancellationToken ct)
+        CasaDbContext db, IUtenteCorrente utente, int id, ModalitaPagamentoRichiesta richiesta, CancellationToken ct)
     {
         var modalita = await db.ModalitaPagamento.SingleOrDefaultAsync(m => m.Id == id, ct);
         if (modalita is null)
@@ -159,7 +163,7 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
             return NomeDuplicato(nome);
         }
 
-        return TypedResults.Ok((await CaricaDtoAsync(db, id, ct))!);
+        return TypedResults.Ok((await CaricaDtoAsync(db, id, utente.Id, ct))!);
     }
 
     /// <summary>Cancella la modalità se mai usata, altrimenti la disattiva togliendo il flag di predefinita.</summary>
@@ -282,23 +286,35 @@ public sealed class ModalitaPagamentoEndpoints : IModuloAbitazione
         }
     }
 
-    private static Task<ModalitaPagamentoDto?> CaricaDtoAsync(CasaDbContext db, int id, CancellationToken ct) =>
-        db.ModalitaPagamento.AsNoTracking().Where(m => m.Id == id).Select(Proiezione).SingleOrDefaultAsync(ct);
+    private static Task<ModalitaPagamentoDto?> CaricaDtoAsync(CasaDbContext db, int id, int utenteId, CancellationToken ct) =>
+        db.ModalitaPagamento.AsNoTracking().Where(m => m.Id == id).Select(Proiezione(utenteId)).SingleOrDefaultAsync(ct);
 
-    private static readonly System.Linq.Expressions.Expression<Func<ModalitaPagamento, ModalitaPagamentoDto>> Proiezione =
-        m => new ModalitaPagamentoDto(
-            m.Id,
-            m.Nome,
-            m.Tipo,
-            m.TitolareUtenteId,
-            m.Titolare == null ? null : (m.Titolare.NomeVisualizzato ?? m.Titolare.Email),
-            m.ContoId,
-            m.Conto == null ? null : m.Conto.Nome,
-            m.Conto != null && m.Conto.Intestatari.Count == 1 ? m.Conto.Intestatari.First().UtenteId : null,
-            m.Icona,
-            m.Ordine,
-            m.Predefinita,
-            m.Attiva);
+    /// <summary>La proiezione dipende dall'utente: <c>utilizzabile</c> è sostituito dalla regola sulle entrate.</summary>
+    private static Expression<Func<ModalitaPagamento, ModalitaPagamentoDto>> Proiezione(int utenteId)
+    {
+        Expression<Func<ModalitaPagamento, bool, ModalitaPagamentoDto>> dto =
+            (m, utilizzabile) => new ModalitaPagamentoDto(
+                m.Id,
+                m.Nome,
+                m.Tipo,
+                m.TitolareUtenteId,
+                m.Titolare == null ? null : (m.Titolare.NomeVisualizzato ?? m.Titolare.Email),
+                m.ContoId,
+                m.Conto == null ? null : m.Conto.Nome,
+                m.Conto != null && m.Conto.Intestatari.Count == 1 ? m.Conto.Intestatari.First().UtenteId : null,
+                m.Icona,
+                m.Ordine,
+                m.Predefinita,
+                m.Attiva,
+                utilizzabile);
+
+        var regola = VisibilitaEntrate.ModalitaPerEntrate(utenteId);
+        var modalita = dto.Parameters[0];
+        return Expression.Lambda<Func<ModalitaPagamento, ModalitaPagamentoDto>>(
+            VisibilitaEntrate.Sostituisci(
+                dto.Body, dto.Parameters[1], VisibilitaEntrate.Sostituisci(regola.Body, regola.Parameters[0], modalita)),
+            modalita);
+    }
 
     private static ProblemHttpResult NonTrovata() => Problemi.NonTrovato("Modalità di pagamento non trovata");
 

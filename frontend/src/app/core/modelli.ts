@@ -112,6 +112,8 @@ export interface ModalitaPagamento {
   ordine: number;
   predefinita: boolean;
   attiva: boolean;
+  /** Per l'utente corrente: un'entrata con questa modalità sarebbe sua o condivisa. */
+  utilizzabilePerEntrate: boolean;
 }
 
 /** Body di creazione e modifica di una modalità di pagamento. */
@@ -497,6 +499,9 @@ export interface SpeseAnno {
   categorie: CategoriaRiepilogo[];
   membri: SpesaMembro[];
 }
+
+/** Entrate sue e condivise dell'utente corrente: stessa forma delle spese, senza i membri. */
+export type EntrateAnno = Omit<SpeseAnno, 'membri'>;
 
 export interface MeseSpesa {
   /** 1-12 */

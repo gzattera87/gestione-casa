@@ -4,13 +4,14 @@ using Casa.Api.Comune;
 using Casa.Domain;
 using Casa.Domain.Contesto;
 using Casa.Infrastructure;
+using Casa.Infrastructure.Movimenti;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace Casa.Api.Dashboard;
 
 /// <summary>
-/// Statistiche di sola lettura dell'abitazione: spese per categoria e membro, costo utenze
+/// Statistiche di sola lettura dell'abitazione: spese per categoria e membro, entrate, costo utenze
 /// per competenza, costo unitario delle bollette. Calcolate al volo, mai memorizzate.
 /// </summary>
 public sealed class DashboardEndpoints : IModuloAbitazione
@@ -28,6 +29,7 @@ public sealed class DashboardEndpoints : IModuloAbitazione
         var dashboard = abitazione.MapGroup("/dashboard").WithTags("Dashboard");
 
         dashboard.MapGet("/spese", Spese).WithName("GetDashboardSpese");
+        dashboard.MapGet("/entrate", Entrate).WithName("GetDashboardEntrate");
         dashboard.MapGet("/utenze", Utenze).WithName("GetDashboardUtenze");
         dashboard.MapGet("/costi-unitari", CostiUnitari).WithName("GetDashboardCostiUnitari");
     }
@@ -48,13 +50,61 @@ public sealed class DashboardEndpoints : IModuloAbitazione
             return AnnoNonValido();
         }
 
+        var uscite = db.Movimenti.Where(m => m.Tipo == TipoMovimento.Uscita);
+        var (mesi, categorie) = await AggregaPerMeseCategoriaAsync(db, uscite, a, ct);
+        var membri = await SpesaPerMembroAsync(db, abitazione.Id, a, ct);
+
+        return TypedResults.Ok(new SpeseAnnoDto(
+            a,
+            mesi,
+            mesi.Sum(m => m.Totale),
+            mesi.Sum(m => m.TotaleAnnoPrecedente),
+            categorie,
+            membri));
+    }
+
+    /// <summary>
+    /// Entrate sue e condivise dell'utente corrente (vedi <see cref="VisibilitaEntrate"/>) per mese e
+    /// categoria secondo la data del movimento. Uscite e giroconti esclusi.
+    /// </summary>
+    private static async Task<Results<Ok<EntrateAnnoDto>, ValidationProblem>> Entrate(
+        CasaDbContext db,
+        IUtenteCorrente utenteCorrente,
+        TimeProvider timeProvider,
+        int? anno,
+        CancellationToken ct)
+    {
+        if (!AnnoValido(anno, timeProvider, out var a))
+        {
+            return AnnoNonValido();
+        }
+
+        var entrate = db.Movimenti
+            .Where(m => m.Tipo == TipoMovimento.Entrata)
+            .Where(VisibilitaEntrate.Visibile(utenteCorrente.Id));
+        var (mesi, categorie) = await AggregaPerMeseCategoriaAsync(db, entrate, a, ct);
+
+        return TypedResults.Ok(new EntrateAnnoDto(
+            a,
+            mesi,
+            mesi.Sum(m => m.Totale),
+            mesi.Sum(m => m.TotaleAnnoPrecedente),
+            categorie));
+    }
+
+    /// <summary>
+    /// I 12 mesi dell'anno (con il totale dello stesso mese dell'anno precedente) e le categorie con
+    /// importi nell'anno, anche disattivate, dei movimenti indicati.
+    /// </summary>
+    private static async Task<(List<MeseSpesaDto> Mesi, List<CategoriaRiepilogoDto> Categorie)> AggregaPerMeseCategoriaAsync(
+        CasaDbContext db, IQueryable<Movimento> movimenti, int a, CancellationToken ct)
+    {
         var inizio = new DateOnly(a - 1, 1, 1);
         var fine = new DateOnly(a + 1, 1, 1);
-        var uscite = db.Movimenti.AsNoTracking()
-            .Where(m => m.Tipo == TipoMovimento.Uscita && m.Data >= inizio && m.Data < fine);
 
         // Un'unica aggregazione su due anni: (anno, mese, categoria) → somma.
-        var righe = await uscite
+        var righe = await movimenti
+            .Where(m => m.Data >= inizio && m.Data < fine)
             .GroupBy(m => new { m.Data.Year, m.Data.Month, m.CategoriaId })
             .Select(g => new { g.Key.Year, g.Key.Month, g.Key.CategoriaId, Importo = g.Sum(m => m.Importo) })
             .ToListAsync(ct);
@@ -89,15 +139,7 @@ public sealed class DashboardEndpoints : IModuloAbitazione
             .ThenBy(c => c.Nome)
             .ToList();
 
-        var membri = await SpesaPerMembroAsync(db, abitazione.Id, a, ct);
-
-        return TypedResults.Ok(new SpeseAnnoDto(
-            a,
-            mesi,
-            mesi.Sum(m => m.Totale),
-            mesi.Sum(m => m.TotaleAnnoPrecedente),
-            categorie,
-            membri));
+        return (mesi, categorie);
     }
 
     /// <summary>Uscite dell'anno per membro che le ha registrate, anche ex membri.</summary>

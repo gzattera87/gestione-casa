@@ -1,5 +1,5 @@
 import { COLORE_TIPO_UTENZA, SIMBOLO_UNITA } from '../anagrafiche/utenze';
-import type { SerieCostoUnitario, SpeseAnno, UnitaMisura, UtenzeAnno } from '../core/modelli';
+import type { EntrateAnno, SerieCostoUnitario, UnitaMisura, UtenzeAnno } from '../core/modelli';
 import type { FormatoValori, SerieGrafico } from '../shared/grafici/tipi';
 
 /** Categorie mostrate una per una nel grafico della spesa; le altre confluiscono in "Altro". */
@@ -20,11 +20,11 @@ export function formattaVariazione(variazione: number): string {
 }
 
 /**
- * Serie impilate della spesa mensile: una per ciascuna delle prime {@link MAX_CATEGORIE}
+ * Serie impilate di spese o entrate mensili: una per ciascuna delle prime {@link MAX_CATEGORIE}
  * categorie dell'anno (già ordinate per totale dal server) e una "Altro" per le restanti.
  * Ogni serie ha 12 valori; il colore è quello della categoria, se impostato.
  */
-export function serieCategorie(spese: SpeseAnno, massimo = MAX_CATEGORIE): SerieGrafico[] {
+export function serieCategorie(spese: EntrateAnno, massimo = MAX_CATEGORIE): SerieGrafico[] {
   const principali = spese.categorie.slice(0, massimo);
   const idPrincipali = new Set(principali.map((c) => c.id));
 

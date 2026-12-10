@@ -39,6 +39,16 @@ describe('DashboardService', () => {
     expect((await risposta).anno).toBe(2027);
   });
 
+  it('chiede le entrate dell anno', async () => {
+    const risposta = servizio.entrate(2027);
+
+    const req = http.expectOne((r) => r.url === `${BASE}/entrate`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('anno')).toBe('2027');
+    req.flush({ anno: 2027, mesi: [], totale: 0, totaleAnnoPrecedente: 0, categorie: [] });
+    expect((await risposta).anno).toBe(2027);
+  });
+
   it('chiede le utenze dell anno', async () => {
     const risposta = servizio.utenze(2026);
 

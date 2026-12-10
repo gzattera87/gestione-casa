@@ -26,12 +26,20 @@
     margin-inline: 8px;
   }
 
-  ion-card:first-child {
+  // Uscite ed entrate affiancate, le utenze sotto a tutta larghezza.
+  ion-card:first-child,
+  ion-card:last-child {
     margin-inline-start: 16px;
   }
 
+  ion-card:nth-child(2),
   ion-card:last-child {
     margin-inline-end: 16px;
+  }
+
+  ion-card:last-child {
+    grid-column: 1 / -1;
+    margin-top: 0;
   }
 
   ion-card-title {
