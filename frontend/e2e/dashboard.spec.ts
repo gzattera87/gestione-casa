@@ -73,6 +73,24 @@ function spese(anno: number, vuoto: boolean) {
   };
 }
 
+function entrate(anno: number, vuoto: boolean) {
+  const mesi = Array.from({ length: 12 }, (_, i) => ({
+    mese: i + 1,
+    totale: vuoto ? 0 : 2250,
+    totaleAnnoPrecedente: vuoto ? 0 : 2000,
+    categorie: vuoto ? [] : [{ categoriaId: 7, importo: 2250 }],
+  }));
+  return {
+    anno,
+    mesi,
+    totale: mesi.reduce((s, m) => s + m.totale, 0),
+    totaleAnnoPrecedente: mesi.reduce((s, m) => s + m.totaleAnnoPrecedente, 0),
+    categorie: vuoto
+      ? []
+      : [{ id: 7, nome: 'Stipendio', colore: '#2E7D32', icona: 'briefcase', attiva: true, totale: 27000 }],
+  };
+}
+
 function utenze(anno: number, vuoto: boolean) {
   const mesi = Array.from({ length: 12 }, (_, i) => {
     const luce = vuoto ? 0 : 55 + (i % 3) * 4;
@@ -169,6 +187,8 @@ async function prepara(page: Page, { vuoto = false } = {}): Promise<string[]> {
         });
       case '/api/v1/abitazioni/1/dashboard/spese':
         return route.fulfill({ json: spese(anno, vuoto) });
+      case '/api/v1/abitazioni/1/dashboard/entrate':
+        return route.fulfill({ json: entrate(anno, vuoto) });
       case '/api/v1/abitazioni/1/dashboard/utenze':
         return route.fulfill({ json: utenze(anno, vuoto) });
       case '/api/v1/abitazioni/1/dashboard/costi-unitari':
@@ -188,6 +208,9 @@ test('apertura: riepilogo, grafici disegnati e spesa per membro', async ({ page 
   await expect(page.getByText(`Uscite ${ANNO}`)).toBeVisible();
   await expect(page.getByText(`rispetto al ${ANNO - 1}`).first()).toBeVisible();
   await expect(page.locator('.sezione-spese canvas')).toBeVisible();
+  await expect(page.getByText(`Entrate ${ANNO}`)).toBeVisible();
+  await expect(page.locator('.variazione-entrate')).toContainText('+12,5%');
+  await expect(page.locator('.sezione-entrate canvas')).toBeVisible();
   await expect(page.locator('.sezione-utenze canvas')).toBeVisible();
   await expect(page.locator('.sezione-costi canvas')).toHaveCount(2);
   await expect(page.locator('.sezione-membri ion-item.membro')).toHaveCount(2);
@@ -209,6 +232,7 @@ test('cambio anno: ricarica l anno prima, senza andare oltre l anno corrente', a
   await expect(page.locator('ion-title.anno')).toHaveText(String(ANNO - 1));
   await expect(page.getByText(`Uscite ${ANNO - 1}`)).toBeVisible();
   expect(chiamate).toContain(`/api/v1/abitazioni/1/dashboard/spese?anno=${ANNO - 1}`);
+  expect(chiamate).toContain(`/api/v1/abitazioni/1/dashboard/entrate?anno=${ANNO - 1}`);
   expect(chiamate).toContain(`/api/v1/abitazioni/1/dashboard/utenze?anno=${ANNO - 1}`);
 });
 
@@ -234,6 +258,7 @@ test('a 360 px i grafici restano nella larghezza dello schermo', async ({ page }
   }
 
   // Istantanee da controllare a vista per le etichette sovrapposte (tick dei mesi a una lettera).
+  await page.locator('.riepilogo').screenshot({ path: 'test-results/dashboard-360-riepilogo.png' });
   await page.locator('.sezione-spese').screenshot({ path: 'test-results/dashboard-360-spese.png' });
   await page.locator('.sezione-costi').screenshot({ path: 'test-results/dashboard-360-costi.png' });
 });

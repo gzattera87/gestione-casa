@@ -49,11 +49,11 @@
       trasferimento per pareggiare' : c.trasferimenti.length + ' trasferimenti per pareggiare' }}
     </ion-card-content>
   </ion-card>
-  } @if (spese() && utenze()) { @if (vuota()) {
+  } @if (spese() && entrate() && utenze()) { @if (vuota()) {
   <div class="vuota">
     <ion-icon aria-hidden="true" name="pie-chart"></ion-icon>
     <ion-text color="medium">
-      <p>Nel {{ anno() }} non ci sono uscite né bollette.</p>
+      <p>Nel {{ anno() }} non ci sono movimenti né bollette.</p>
       <p>Registra movimenti e bollette per vedere quanto costa la casa.</p>
     </ion-text>
   </div>
@@ -67,6 +67,23 @@
       <ion-card-content>
         @if (variazioneSpese(); as v) {
         <span class="variazione variazione-spese">
+          @if (v.icona) {
+          <ion-icon aria-hidden="true" [name]="v.icona"></ion-icon>
+          } {{ v.testo }} rispetto al {{ anno() - 1 }}
+        </span>
+        } @else {
+        <ion-note>Nessun dato per il {{ anno() - 1 }}</ion-note>
+        }
+      </ion-card-content>
+    </ion-card>
+    <ion-card>
+      <ion-card-header>
+        <ion-card-subtitle>Entrate {{ anno() }}</ion-card-subtitle>
+        <ion-card-title class="totale-entrate">{{ entrate()!.totale | currency: 'EUR' }}</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        @if (variazioneEntrate(); as v) {
+        <span class="variazione variazione-entrate">
           @if (v.icona) {
           <ion-icon aria-hidden="true" [name]="v.icona"></ion-icon>
           } {{ v.testo }} rispetto al {{ anno() - 1 }}
@@ -107,6 +124,25 @@
         [confronto]="confrontoSpese()"
         [descrizione]="descrizioneSpese()"
       ></app-grafico-barre>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card class="sezione-entrate">
+    <ion-card-header>
+      <ion-card-title>Entrate mensili per categoria</ion-card-title>
+      <ion-card-subtitle>Tue e condivise · linea tratteggiata: {{ anno() - 1 }}</ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content>
+      @if (entrate()!.categorie.length > 0) {
+      <app-grafico-barre
+        [etichette]="etichetteMesi"
+        [serie]="serieEntrate()"
+        [confronto]="confrontoEntrate()"
+        [descrizione]="descrizioneEntrate()"
+      ></app-grafico-barre>
+      } @else {
+      <ion-note>Nessuna entrata nel {{ anno() }}.</ion-note>
+      }
     </ion-card-content>
   </ion-card>
 

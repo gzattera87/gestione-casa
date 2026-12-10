@@ -66,6 +66,7 @@ const MODALITA = [
   contoId: null,
   contoNome: null,
   intestatarioUnicoContoId: null,
+  utilizzabilePerEntrate: true,
   icona: null,
   ordine: m.id,
   ...m,

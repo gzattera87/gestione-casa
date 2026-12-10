@@ -30,7 +30,7 @@ import { chevronBack, chevronForward, pieChart, trendingDown, trendingUp } from 
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { CostiUnitari, SaldiRipartizione, SpeseAnno, UtenzeAnno } from '../core/modelli';
+import type { CostiUnitari, EntrateAnno, SaldiRipartizione, SpeseAnno, UtenzeAnno } from '../core/modelli';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { ETICHETTE_MESI, formattaValore } from '../shared/grafici/formati';
 import { GraficoBarreComponent } from '../shared/grafici/grafico-barre.component';
@@ -68,7 +68,7 @@ const MESI_ESTESI = [
   'dicembre',
 ];
 
-/** Scheda Dashboard: quanto costa la casa nell'anno scelto, a confronto con l'anno prima. */
+/** Scheda Dashboard: quanto costa la casa e quanto entra nell'anno scelto, a confronto con l'anno prima. */
 @Component({
   selector: 'app-dashboard',
   templateUrl: 'dashboard.page.html',
@@ -111,6 +111,7 @@ export class DashboardPage implements ViewWillEnter {
   readonly anno = signal(this.annoCorrente);
   readonly spese = signal<SpeseAnno | null>(null);
   readonly utenze = signal<UtenzeAnno | null>(null);
+  readonly entrate = signal<EntrateAnno | null>(null);
   readonly costi = signal<CostiUnitari | null>(null);
   readonly caricamento = signal(false);
 
@@ -127,16 +128,50 @@ export class DashboardPage implements ViewWillEnter {
   private richiesta = 0;
   private primoIngresso = true;
 
-  /** Né uscite né bollette nell'anno: al posto dei grafici, un invito a registrarle. */
+  /** Né uscite, né bollette, né entrate nell'anno: al posto dei grafici, un invito a registrarle. */
   readonly vuota = computed(() => {
     const spese = this.spese();
     const utenze = this.utenze();
-    return spese !== null && utenze !== null && spese.categorie.length === 0 && utenze.utenze.length === 0;
+    const entrate = this.entrate();
+    return (
+      spese !== null &&
+      utenze !== null &&
+      entrate !== null &&
+      spese.categorie.length === 0 &&
+      utenze.utenze.length === 0 &&
+      entrate.categorie.length === 0
+    );
   });
 
   readonly variazioneSpese = computed(() => {
     const s = this.spese();
     return s ? variazione(s.totale, s.totaleAnnoPrecedente) : null;
+  });
+
+  readonly variazioneEntrate = computed(() => {
+    const e = this.entrate();
+    return e ? variazione(e.totale, e.totaleAnnoPrecedente) : null;
+  });
+
+  readonly serieEntrate = computed(() => {
+    const e = this.entrate();
+    return e ? serieCategorie(e) : [];
+  });
+
+  readonly confrontoEntrate = computed(() => {
+    const e = this.entrate();
+    return e ? { nome: String(e.anno - 1), valori: e.mesi.map((m) => m.totaleAnnoPrecedente) } : null;
+  });
+
+  readonly descrizioneEntrate = computed(() => {
+    const e = this.entrate();
+    return e
+      ? descrizioneAnno(
+          `Entrate mensili ${e.anno} per categoria`,
+          e.mesi.map((m) => m.totale),
+          e.totale,
+        )
+      : '';
   });
 
   readonly variazioneUtenze = computed(() => {
@@ -248,8 +283,9 @@ export class DashboardPage implements ViewWillEnter {
     this.caricamento.set(true);
     void this.caricaConti();
     try {
-      const [spese, utenze, costi] = await Promise.all([
+      const [spese, entrate, utenze, costi] = await Promise.all([
         this.servizio.spese(anno),
+        this.servizio.entrate(anno),
         this.servizio.utenze(anno),
         this.servizio.costiUnitari(),
       ]);
@@ -257,6 +293,7 @@ export class DashboardPage implements ViewWillEnter {
         return; // Risposta superata da una richiesta più recente.
       }
       this.spese.set(spese);
+      this.entrate.set(entrate);
       this.utenze.set(utenze);
       this.costi.set(costi);
     } catch (errore) {

@@ -53,6 +53,7 @@ const modalita = (id: number, nome: string, predefinita = false, attiva = true):
   contoId: null,
   contoNome: null,
   intestatarioUnicoContoId: null,
+  utilizzabilePerEntrate: true,
   icona: null,
   ordine: id,
   predefinita,
@@ -263,6 +264,70 @@ describe('MovimentoModaleComponent', () => {
     fixture.detectChanges();
     return fixture.componentInstance;
   }
+
+  describe('modalità proposte per le entrate', () => {
+    // Vista di Anna: le modalità di Mario non sono utilizzabili per le sue entrate.
+    const diMario = (id: number, nome: string): ModalitaPagamento => ({
+      ...modalita(id, nome),
+      utilizzabilePerEntrate: false,
+    });
+    const DI_ANNA = [
+      modalita(11, 'Conto corrente', true),
+      modalita(20, 'Bonifico Anna'),
+      diMario(21, 'Bonifico Mario'),
+      diMario(22, 'Bancomat Mario'),
+    ];
+
+    function creaDiAnna(categorie: Categoria[] = CATEGORIE, movimento: Movimento | null = null) {
+      const fixture = TestBed.createComponent(MovimentoModaleComponent);
+      fixture.componentRef.setInput('categorie', categorie);
+      fixture.componentRef.setInput('modalita', DI_ANNA);
+      fixture.componentRef.setInput('movimento', movimento);
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    }
+
+    const nomi = (c: MovimentoModaleComponent) => c.modalitaProposte().map((m) => m.nome);
+
+    it('con Entrata nasconde le modalità di altri, con Uscita le mostra tutte', () => {
+      const c = creaDiAnna();
+      expect(nomi(c)).toContain('Bancomat Mario');
+
+      c.form.controls.tipo.setValue('Entrata');
+
+      expect(nomi(c)).toEqual(['Conto corrente', 'Bonifico Anna']);
+      expect(c.form.controls.modalitaPagamentoId.value).toBe(11);
+    });
+
+    it('la modalità abituale non utilizzabile lascia il campo vuoto', () => {
+      const c = creaDiAnna(CATEGORIE.map((x) => (x.id === 2 ? { ...x, modalitaPagamentoId: 21 } : x)));
+      c.form.controls.tipo.setValue('Entrata');
+
+      c.form.controls.categoriaId.setValue(2);
+
+      expect(c.form.controls.modalitaPagamentoId.value).toBeNull();
+    });
+
+    it('passando da uscita a entrata svuota la modalità di altri', () => {
+      const c = creaDiAnna();
+      c.form.controls.modalitaPagamentoId.setValue(22);
+      c.modalitaScelta();
+
+      c.form.controls.tipo.setValue('Entrata');
+
+      expect(c.form.controls.modalitaPagamentoId.value).toBeNull();
+    });
+
+    it('vale anche modificando un uscita registrata con la modalità di un altro', () => {
+      const uscita = { id: 5, tipo: 'Uscita', data: '2027-01-10', importo: 45, categoriaId: 1 } as Movimento;
+      const c = creaDiAnna(CATEGORIE, { ...uscita, modalitaPagamentoId: 22, modalitaDestinazioneId: null });
+
+      c.form.controls.tipo.setValue('Entrata');
+
+      expect(c.form.controls.modalitaPagamentoId.value).toBeNull();
+      expect(nomi(c)).not.toContain('Bancomat Mario');
+    });
+  });
 
   it('propone uscita, data di oggi e modalità predefinita', () => {
     const c = crea();
@@ -661,7 +726,12 @@ describe('MovimentoModaleComponent', () => {
     const cartaAnna: ModalitaPagamento = { ...modalita(12, 'Carta Anna'), tipo: 'Carta', titolareUtenteId: 2 };
     const cartaMario: ModalitaPagamento = { ...modalita(13, 'Carta Mario'), tipo: 'Carta', titolareUtenteId: 1 };
     // Senza titolare, collegate a "Conto Anna" (unica intestataria) e a "Conto famiglia" (cointestato).
-    const bonifico: ModalitaPagamento = { ...modalita(14, 'Bonifico'), contoId: 5, intestatarioUnicoContoId: 2 };
+    const bonifico: ModalitaPagamento = {
+      ...modalita(14, 'Bonifico'),
+      contoId: 5,
+      intestatarioUnicoContoId: 2,
+      utilizzabilePerEntrate: true,
+    };
     const bonificoFamiglia: ModalitaPagamento = { ...modalita(15, 'Bonifico famiglia'), contoId: 6 };
     const bancomatAnna: ModalitaPagamento = {
       ...modalita(16, 'Bancomat Anna'),

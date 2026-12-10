@@ -114,6 +114,7 @@ describe('CategoriaModaleComponent', () => {
       contoId: null,
       contoNome: null,
       intestatarioUnicoContoId: null,
+      utilizzabilePerEntrate: true,
       icona: null,
       ordine: id,
       predefinita: false,

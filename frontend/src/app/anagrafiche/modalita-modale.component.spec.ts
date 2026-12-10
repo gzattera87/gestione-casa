@@ -35,6 +35,7 @@ const modalita = (dati: Partial<ModalitaPagamento> = {}): ModalitaPagamento => (
   contoId: 2,
   contoNome: 'Conto chiuso',
   intestatarioUnicoContoId: null,
+  utilizzabilePerEntrate: true,
   icona: null,
   ordine: 0,
   predefinita: false,

@@ -33,6 +33,7 @@ const modalita = (id: number, nome: string, predefinita = false): ModalitaPagame
   contoId: null,
   contoNome: null,
   intestatarioUnicoContoId: null,
+  utilizzabilePerEntrate: true,
   icona: null,
   ordine: id,
   predefinita,

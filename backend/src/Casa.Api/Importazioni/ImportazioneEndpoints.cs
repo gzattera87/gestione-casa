@@ -100,7 +100,7 @@ public sealed class ImportazioneEndpoints : IModuloAbitazione
     }
 
     private static async Task<Results<Ok<AnteprimaImportazioneDto>, ValidationProblem>> Anteprima(
-        CasaDbContext db, IFormFile? file, CancellationToken ct)
+        CasaDbContext db, IUtenteCorrente utenteCorrente, IFormFile? file, CancellationToken ct)
     {
         List<RigaLetta> lette;
         try
@@ -112,7 +112,7 @@ public sealed class ImportazioneEndpoints : IModuloAbitazione
             return Problemi.NonValido("file", ex.Message);
         }
 
-        var anagrafiche = await AnagraficheAttive.CaricaAsync(db, ct);
+        var anagrafiche = await AnagraficheAttive.CaricaAsync(db, utenteCorrente.Id, ct);
         var righe = lette.Select(l => Costruisci(l, anagrafiche)).ToList();
         await SegnaDuplicatiAsync(db, righe, ct);
 
@@ -201,7 +201,7 @@ public sealed class ImportazioneEndpoints : IModuloAbitazione
     private static async Task<Results<Ok<EsitoImportazioneDto>, ValidationProblem>> Conferma(
         CasaDbContext db, IUtenteCorrente utenteCorrente, ConfermaImportazioneRichiesta richiesta, CancellationToken ct)
     {
-        var anagrafiche = await AnagraficheAttive.CaricaAsync(db, ct);
+        var anagrafiche = await AnagraficheAttive.CaricaAsync(db, utenteCorrente.Id, ct);
 
         var errori = new Dictionary<string, string[]>();
         for (var i = 0; i < richiesta.Righe.Count; i++)

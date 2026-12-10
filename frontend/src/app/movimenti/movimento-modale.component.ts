@@ -209,11 +209,17 @@ export class MovimentoModaleComponent implements OnInit {
     this.categorieTutte().filter((c) => c.tipo === this.tipo() && (c.attiva || c.id === this.movimento()?.categoriaId)),
   );
 
-  /** Modalità attive, più quelle già associate al movimento. */
+  /**
+   * Modalità attive, più quelle già associate al movimento. Per un'entrata solo quelle su cui
+   * sarebbe mia o condivisa (più quella dell'entrata che si sta modificando).
+   */
   readonly modalitaProposte = computed(() => {
     const m = this.movimento();
+    const entrata = this.tipo() === 'Entrata';
     return this.modalitaTutte().filter(
-      (x) => x.attiva || x.id === m?.modalitaPagamentoId || x.id === m?.modalitaDestinazioneId,
+      (x) =>
+        (x.attiva || x.id === m?.modalitaPagamentoId || x.id === m?.modalitaDestinazioneId) &&
+        (!entrata || this.ammessa(x, 'Entrata')),
     );
   });
 
@@ -260,6 +266,10 @@ export class MovimentoModaleComponent implements OnInit {
         this.form.controls.fornitoreId.setValue(null);
       } else {
         this.form.controls.modalitaDestinazioneId.setValue(null);
+      }
+      const scelta = this.modalitaTutte().find((x) => x.id === this.form.controls.modalitaPagamentoId.value);
+      if (scelta && !this.ammessa(scelta, tipo)) {
+        this.form.controls.modalitaPagamentoId.setValue(null);
       }
     });
   }
@@ -355,11 +365,28 @@ export class MovimentoModaleComponent implements OnInit {
     );
   }
 
-  /** Modalità abituale della categoria se attiva, altrimenti la predefinita dell'abitazione. */
+  /**
+   * Modalità abituale della categoria se attiva, altrimenti la predefinita dell'abitazione;
+   * nessuna se non è utilizzabile per il tipo scelto.
+   */
   private modalitaProposta(categoriaId: number | null): number | null {
     const abituale = this.categorieTutte().find((c) => c.id === categoriaId)?.modalitaPagamentoId;
     const attive = this.modalitaTutte().filter((x) => x.attiva);
-    return (attive.find((x) => x.id === abituale) ?? attive.find((x) => x.predefinita))?.id ?? null;
+    const proposta = attive.find((x) => x.id === abituale) ?? attive.find((x) => x.predefinita);
+    return proposta && this.ammessa(proposta, this.form.controls.tipo.value) ? proposta.id : null;
+  }
+
+  /**
+   * Un'entrata non va su una modalità di un altro membro, salvo che sia quella dell'entrata in
+   * modifica. Senza il flag (dati salvati sul dispositivo prima dell'aggiornamento) decide il server.
+   */
+  private ammessa(modalita: ModalitaPagamento, tipo: TipoMovimento | null): boolean {
+    const m = this.movimento();
+    return (
+      tipo !== 'Entrata' ||
+      modalita.utilizzabilePerEntrate !== false ||
+      (m?.tipo === 'Entrata' && m.modalitaPagamentoId === modalita.id)
+    );
   }
 
   /** Fornitore abituale della categoria se attivo, altrimenti nessuno. */

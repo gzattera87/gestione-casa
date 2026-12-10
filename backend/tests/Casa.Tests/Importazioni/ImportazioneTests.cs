@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Casa.Tests.Importazioni;
 
 // 1.2, 2.2, 2.3, 3.1 — modello, anteprima e conferma dell'importazione
-public sealed class ImportazioneTests(DatabaseFixture database) : MovimentiTestBase(database)
+public sealed class ImportazioneTests(DatabaseFixture database) : VisibilitaEntrateTestBase(database)
 {
     private static string Base(CasaDiProva casa) => $"/api/v1/abitazioni/{casa.Client.AbitazioneId}/importazioni";
 
@@ -281,6 +281,31 @@ public sealed class ImportazioneTests(DatabaseFixture database) : MovimentiTestB
 
         Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
         Assert.Equal(0, await ConteggioMovimentiAsync(casa));
+    }
+
+    // ---- Entrate sulle modalità di altri
+
+    [Fact]
+    public async Task L_entrata_sulla_modalita_di_un_altro_membro_e_scartata()
+    {
+        var f = await NuovaFamigliaAsync();
+        object?[] entrata = [G(5), "Entrata", 100, "Stipendio", "Bonifico Mario", null, null];
+        var uscita = FileExcelDiProva.Uscita(G(6), 10, "Spesa alimentare", "Bancomat Mario");
+
+        var diAnna = await AnteprimaAsync(f.Anna, entrata, uscita);
+        var diMario = await AnteprimaAsync(f.Mario, entrata);
+
+        Assert.Equal(StatoRigaImportazione.Errore, diAnna.Righe[0].Stato);
+        Assert.Contains("di un altro membro", Assert.Single(diAnna.Righe[0].Errori));
+        Assert.Equal(StatoRigaImportazione.Valida, diAnna.Righe[1].Stato);
+        var valida = Assert.Single(diMario.Righe);
+        Assert.Equal(StatoRigaImportazione.Valida, valida.Stato);
+
+        // Anche in conferma: i dati validi per Mario non lo sono per Anna.
+        var rifiutata = await ConfermaAsync(f.Anna, [valida.Dati!]);
+        Assert.Equal(HttpStatusCode.BadRequest, rifiutata.StatusCode);
+        Assert.Equal(0, await ConteggioMovimentiAsync(f.Anna));
+        Assert.Equal(HttpStatusCode.OK, (await ConfermaAsync(f.Mario, [valida.Dati!])).StatusCode);
     }
 }
 

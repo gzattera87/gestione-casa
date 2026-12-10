@@ -56,6 +56,7 @@ const modalita = (id: number, nome: string, titolareUtenteId: number | null, pre
   contoId: null,
   contoNome: null,
   intestatarioUnicoContoId: null,
+  utilizzabilePerEntrate: true,
   icona: null,
   ordine: id,
   predefinita,

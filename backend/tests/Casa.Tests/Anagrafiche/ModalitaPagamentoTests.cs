@@ -188,4 +188,45 @@ public sealed class ModalitaPagamentoTests(DatabaseFixture database) : ApiTestBa
         var problema = await risposta.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>();
         Assert.Contains("titolareUtenteId", problema!.Errors.Keys);
     }
+
+    [Fact]
+    public async Task Utilizzabile_per_le_entrate_dipende_da_chi_consulta()
+    {
+        var mario = await NuovoUtenteAsync("Mario");
+        var anna = await NuovoUtenteAsync("Anna");
+        await ConDbAsync(async db =>
+        {
+            db.MembriAbitazione.Add(new MembroAbitazione
+            {
+                AbitazioneId = mario.AbitazioneId,
+                UtenteId = anna.UtenteId,
+                Ruolo = RuoloAbitazione.Membro,
+            });
+            return await db.SaveChangesAsync();
+        });
+        var annaInCasa = await ClientAnagrafiche.PerAbitazioneAsync(anna.Http, mario.AbitazioneId);
+
+        var personale = await mario.CreaContoAsync("Conto Mario", mario.UtenteId);
+        var cointestato = await mario.CreaContoAsync("Conto famiglia", mario.UtenteId, anna.UtenteId);
+        var comune = await mario.CreaContoAsync("Conto comune");
+        await mario.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Su personale", TipoModalita.Conto, ContoId: personale.Id));
+        await mario.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Su cointestato", TipoModalita.Conto, ContoId: cointestato.Id));
+        // Con un conto il titolare non conta.
+        await mario.CreaModalitaAsync(new ModalitaPagamentoRichiesta(
+            "Su comune", TipoModalita.Conto, TitolareUtenteId: mario.UtenteId, ContoId: comune.Id));
+        await mario.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Di Mario", TipoModalita.Contanti, TitolareUtenteId: mario.UtenteId));
+        var senza = await mario.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Di nessuno", TipoModalita.Contanti));
+
+        string[] nomi = ["Su personale", "Su cointestato", "Su comune", "Di Mario", "Di nessuno"];
+        async Task<List<string>> UtilizzabiliAsync(ClientAnagrafiche client) =>
+            (await client.ModalitaAsync()).Where(m => m.UtilizzabilePerEntrate && nomi.Contains(m.Nome))
+                .Select(m => m.Nome).Order().ToList();
+
+        Assert.Equal(nomi.Order(), await UtilizzabiliAsync(mario));
+        Assert.Equal(new[] { "Di nessuno", "Su cointestato", "Su comune" }, await UtilizzabiliAsync(annaInCasa));
+        Assert.True(senza.UtilizzabilePerEntrate);
+        var dettaglio = await annaInCasa.Http.GetFromJsonAsync<ModalitaPagamentoDto>(
+            $"{annaInCasa.Modalita}/{senza.Id}", ClientAnagrafiche.Json);
+        Assert.True(dettaglio!.UtilizzabilePerEntrate);
+    }
 }

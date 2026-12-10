@@ -1,6 +1,7 @@
 using Casa.Api.Anagrafiche;
 using Casa.Domain;
 using Casa.Infrastructure;
+using Casa.Infrastructure.Movimenti;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
@@ -70,9 +71,11 @@ public static class VerificheMovimento
     /// Le anagrafiche devono esistere nell'abitazione corrente (il filtro globale esclude le altre),
     /// la categoria deve essere del tipo del movimento ed entrambe devono essere attive.
     /// In modifica si accetta un'anagrafica disattivata se è quella già associata.
+    /// Con <paramref name="utenteId"/> un'entrata richiede anche una modalità sua o condivisa
+    /// (vedi <see cref="VisibilitaEntrate"/>), anche se è quella già associata.
     /// </summary>
     public static async Task<Dictionary<string, string[]>> VerificaRiferimentiAsync(
-        this CasaDbContext db, IDatiMovimento richiesta, AnagraficheAssociate associate, CancellationToken ct)
+        this CasaDbContext db, IDatiMovimento richiesta, AnagraficheAssociate associate, CancellationToken ct, int? utenteId = null)
     {
         var errori = new Dictionary<string, string[]>();
 
@@ -98,6 +101,12 @@ public static class VerificheMovimento
 
         int?[] modalitaAssociate = [associate.ModalitaPagamentoId, associate.ModalitaDestinazioneId];
         await VerificaModalitaAsync(db, "modalitaPagamentoId", richiesta.ModalitaPagamentoId, modalitaAssociate, errori, ct);
+        if (utenteId is { } utente && richiesta.Tipo == TipoMovimento.Entrata && !errori.ContainsKey("modalitaPagamentoId")
+            && !await db.ModalitaPagamento.Where(VisibilitaEntrate.ModalitaPerEntrate(utente))
+                .AnyAsync(m => m.Id == richiesta.ModalitaPagamentoId, ct))
+        {
+            errori["modalitaPagamentoId"] = ["La modalità di pagamento è di un altro membro: non puoi registrarvi entrate."];
+        }
         if (richiesta.ModalitaDestinazioneId is { } destinazioneId)
         {
             await VerificaModalitaAsync(db, "modalitaDestinazioneId", destinazioneId, modalitaAssociate, errori, ct);

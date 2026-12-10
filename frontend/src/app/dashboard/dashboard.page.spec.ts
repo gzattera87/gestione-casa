@@ -5,7 +5,7 @@ import { ToastController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
-import type { CostiUnitari, SpeseAnno, UtenzeAnno } from '../core/modelli';
+import type { CostiUnitari, EntrateAnno, SpeseAnno, UtenzeAnno } from '../core/modelli';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { CREA_GRAFICO } from '../shared/grafici/chart-setup';
 
@@ -33,6 +33,14 @@ function spese(anno: number, totale: number, precedente: number): SpeseAnno {
             { utenteId: 2, nome: 'Luca', membroAttuale: false, totale: 80 },
           ]
         : [],
+  };
+}
+
+function entrate(anno: number, totale: number, precedente: number): EntrateAnno {
+  const { membri: _, ...resto } = spese(anno, totale, precedente);
+  return {
+    ...resto,
+    categorie: totale > 0 ? [{ id: 1, nome: 'Stipendio', colore: null, icona: null, attiva: true, totale }] : [],
   };
 }
 
@@ -78,6 +86,7 @@ describe('DashboardPage', () => {
   const abitazioneId = signal<number | null>(7);
   const servizio = {
     spese: vi.fn(),
+    entrate: vi.fn(),
     utenze: vi.fn(),
     costiUnitari: vi.fn(),
   };
@@ -87,6 +96,7 @@ describe('DashboardPage', () => {
   beforeEach(async () => {
     abitazioneId.set(7);
     servizio.spese.mockReset().mockImplementation((anno: number) => Promise.resolve(spese(anno, 12600, 12000)));
+    servizio.entrate.mockReset().mockImplementation((anno: number) => Promise.resolve(entrate(anno, 27000, 25000)));
     servizio.utenze.mockReset().mockImplementation((anno: number) => Promise.resolve(utenze(anno, 118.6)));
     servizio.costiUnitari.mockReset().mockResolvedValue(COSTI);
     toast.create.mockClear();
@@ -135,6 +145,7 @@ describe('DashboardPage', () => {
     const { el } = await crea();
 
     expect(servizio.spese).toHaveBeenCalledWith(ANNO);
+    expect(servizio.entrate).toHaveBeenCalledWith(ANNO);
     expect(servizio.utenze).toHaveBeenCalledWith(ANNO);
     expect(servizio.costiUnitari).toHaveBeenCalledWith();
     expect(el.querySelector('ion-title.anno')!.textContent).toContain(String(ANNO));
@@ -165,6 +176,7 @@ describe('DashboardPage', () => {
     await stabilizza(fixture);
 
     expect(servizio.spese).toHaveBeenLastCalledWith(ANNO - 1);
+    expect(servizio.entrate).toHaveBeenLastCalledWith(ANNO - 1);
     expect(servizio.utenze).toHaveBeenLastCalledWith(ANNO - 1);
     expect(el.querySelector('ion-title.anno')!.textContent).toContain(String(ANNO - 1));
     expect(el.querySelector('.variazione-spese')!.textContent).toContain(`rispetto al ${ANNO - 2}`);
@@ -181,7 +193,37 @@ describe('DashboardPage', () => {
     expect(servizio.costiUnitari).toHaveBeenCalledTimes(2);
   });
 
-  it('senza uscite né bollette invita a registrarle al posto dei grafici', async () => {
+  it('mostra le entrate dell anno con la variazione e il grafico mensile', async () => {
+    const { el } = await crea();
+
+    expect(el.querySelector('.riepilogo')!.textContent).toContain(`Entrate ${ANNO}`);
+    expect(el.querySelector('.totale-entrate')!.textContent).toContain('27,000.00');
+    expect(el.querySelector('.variazione-entrate')!.textContent).toContain(`+8,0% rispetto al ${ANNO - 1}`);
+    expect(el.querySelector('.sezione-entrate app-grafico-barre')).not.toBeNull();
+  });
+
+  it('con sole entrate mostra la dashboard, non il messaggio di nessun dato', async () => {
+    servizio.spese.mockImplementation((anno: number) => Promise.resolve(spese(anno, 0, 0)));
+    servizio.utenze.mockImplementation((anno: number) => Promise.resolve(utenze(anno, 0)));
+
+    const { el } = await crea();
+
+    expect(el.querySelector('.vuota')).toBeNull();
+    expect(el.querySelector('.sezione-entrate app-grafico-barre')).not.toBeNull();
+  });
+
+  it('senza entrate visibili mostra il riquadro a zero e la nota', async () => {
+    servizio.entrate.mockImplementation((anno: number) => Promise.resolve(entrate(anno, 0, 0)));
+
+    const { el } = await crea();
+
+    expect(el.querySelector('.totale-entrate')!.textContent).toContain('0.00');
+    expect(el.querySelector('.sezione-entrate app-grafico-barre')).toBeNull();
+    expect(el.querySelector('.sezione-entrate')!.textContent).toContain(`Nessuna entrata nel ${ANNO}`);
+  });
+
+  it('senza uscite né bollette né entrate invita a registrarle al posto dei grafici', async () => {
+    servizio.entrate.mockImplementation((anno: number) => Promise.resolve(entrate(anno, 0, 0)));
     servizio.spese.mockImplementation((anno: number) => Promise.resolve(spese(anno, 0, 0)));
     servizio.utenze.mockImplementation((anno: number) => Promise.resolve(utenze(anno, 0)));
     servizio.costiUnitari.mockResolvedValue({ dal: '2025-01', al: '2026-12', serie: [] });

@@ -49,6 +49,7 @@ const MODALITA = [{ id: 1, nome: 'Conto corrente', predefinita: true }].map((m) 
   contoId: null,
   contoNome: null,
   intestatarioUnicoContoId: null,
+  utilizzabilePerEntrate: true,
   icona: null,
   ordine: m.id,
   attiva: true,
