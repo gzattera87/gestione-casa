@@ -1,5 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0f766e"/>
-  <path d="M256 128 L384 236 V384 H300 V300 H212 V384 H128 V236 Z" fill="#ffffff" stroke="#ffffff" stroke-width="12" stroke-linejoin="round"/>
-  <rect x="330" y="150" width="30" height="62" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A8FE0"/><stop offset="1" stop-color="#1F4E96"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="translate(256 256) scale(0.92) translate(-256 -255)">  <!-- camino -->
+  <rect x="318" y="134" width="40" height="90" rx="6" fill="#F6F4EA"/>
+  <!-- casa -->
+  <path d="M256 112 L404 238 L364 238 L364 398 L148 398 L148 238 L108 238 Z" fill="#F6F4EA" stroke="#F6F4EA" stroke-width="18" stroke-linejoin="round"/>
+  <!-- moneta -->
+  <circle cx="256" cy="316" r="62" fill="#F2B84B"/>
+  <circle cx="256" cy="316" r="49" fill="none" stroke="#D9962A" stroke-width="5"/>
+  <!-- simbolo euro -->
+  <path d="M283.5 293 A31 31 0 1 0 283.5 339" fill="none" stroke="#6B430C" stroke-width="9" stroke-linecap="round"/>
+  <path d="M222 308 L262 308 M222 325 L258 325" stroke="#6B430C" stroke-width="8" stroke-linecap="round"/></g>
 </svg>

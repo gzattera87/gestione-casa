@@ -33,8 +33,8 @@ if (versione) {
     }
     return self.registration.showNotification(dati.titolo, {
       body: dati.testo || '',
-      icon: '/icons/icon-192x192.png',
-      badge: '/icons/icon-96x96.png',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-monochrome-512.png',
       // Una sola notifica visibile per abitazione: la nuova sostituisce la precedente.
       tag: dati.abitazioneId ? `bollette-${dati.abitazioneId}` : dati.tipo,
       data: { url: dati.url || '/' },
