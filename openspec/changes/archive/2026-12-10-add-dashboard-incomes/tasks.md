@@ -31,4 +31,4 @@
 ## 6. Verifica d'insieme
 
 - [x] 6.1 Eseguire `dotnet test`, i test unitari Angular e `openspec validate add-dashboard-incomes --strict`, tutti verdi
-- [ ] 6.2 Prova manuale con due utenti sulla stessa abitazione: ciascuno vede in Dashboard e Movimenti solo le proprie entrate e quelle condivise
+- [x] 6.2 Prova manuale con due utenti sulla stessa abitazione: ciascuno vede in Dashboard e Movimenti solo le proprie entrate e quelle condivise
