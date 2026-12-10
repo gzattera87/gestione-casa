@@ -9,7 +9,8 @@ Descrivere i mezzi con cui l'abitazione incassa e paga (conti, carte, contanti, 
 Ogni membro MUST poter creare, modificare e consultare le modalità di pagamento
 dell'abitazione. Ogni modalità ha nome, tipo (Conto, Carta, Contanti,
 PortafoglioDigitale, Altro), titolare opzionale (un membro dell'abitazione),
-saldo iniziale e data del saldo iniziale opzionali, icona opzionale, ordine.
+conto collegato opzionale (un conto dell'abitazione), icona opzionale, ordine.
+La modalità non ha un saldo proprio: il saldo è del conto a cui è collegata.
 
 #### Scenario: Creazione modalità
 - **WHEN** l'utente crea "Satispay" di tipo PortafoglioDigitale
@@ -28,20 +29,24 @@ saldo iniziale e data del saldo iniziale opzionali, icona opzionale, ordine.
 - **THEN** il sistema risponde 400
 
 #### Scenario: Saldo iniziale
-- **WHEN** l'utente crea "Conto BancaX" con saldo iniziale 1.250,00 € al 01/01/2027
-- **THEN** il sistema salva importo e data del saldo iniziale
+- **WHEN** l'utente vuole indicare il saldo iniziale di "Conto BancaX"
+- **THEN** lo indica sul conto "Conto BancaX" nell'anagrafica Conti e non sulla modalità
 
-### Requirement: Carta collegata a un conto
-Il sistema SHALL consentire, in modo facoltativo, di collegare una modalità di
-tipo Carta alla modalità di tipo Conto su cui viene addebitata.
+#### Scenario: Conto collegato
+- **WHEN** l'utente crea "Bancomat Mario" di tipo Carta collegata al conto "Conto BancaX"
+- **THEN** il sistema salva il collegamento e la modalità mostra "Conto BancaX" come conto
 
-#### Scenario: Collegamento carta-conto
-- **WHEN** l'utente crea "Carta di credito" collegata a "Conto BancaX"
+#### Scenario: Conto collegato per tipi diversi da Carta
+- **WHEN** l'utente collega "Satispay" (PortafoglioDigitale) al conto "Conto Anna"
 - **THEN** il sistema salva il collegamento
 
-#### Scenario: Collegamento non valido
-- **WHEN** l'utente collega una carta a una modalità che non è di tipo Conto
+#### Scenario: Conto di un'altra abitazione
+- **WHEN** in "Casa Milano" si indica come conto della modalità l'Id di un conto di "Casa al mare"
 - **THEN** il sistema risponde 400
+
+#### Scenario: Saldo iniziale non più accettato
+- **WHEN** il client invia una modalità con i campi `saldoIniziale` o `dataSaldoIniziale`
+- **THEN** il sistema ignora quei campi e la modalità restituita non li contiene
 
 ### Requirement: Modalità predefinita
 L'abitazione SHALL avere al massimo una modalità predefinita, proposta in automatico
@@ -70,12 +75,13 @@ indicata come modalità abituale da un'utenza o da una categoria.
 
 ### Requirement: Modalità iniziali
 Alla creazione di un'abitazione il sistema SHALL creare le modalità "Conto corrente" (Conto,
-predefinita) e "Contanti" (Contanti).
+predefinita, collegata al conto iniziale "Conto corrente") e "Contanti" (Contanti, senza conto).
 
 #### Scenario: Nuova abitazione
 - **WHEN** viene creata un'abitazione
 - **THEN** esistono le modalità "Conto corrente" e "Contanti"
-- **AND** "Conto corrente" è la predefinita
+- **AND** "Conto corrente" è la predefinita ed è collegata al conto "Conto corrente"
+- **AND** "Contanti" non è collegata ad alcun conto
 
 ### Requirement: Isolamento modalità tra abitazioni
 Il sistema MUST rendere le modalità visibili e modificabili solo dai membri dell'abitazione a cui appartengono.
@@ -83,21 +89,3 @@ Il sistema MUST rendere le modalità visibili e modificabili solo dai membri del
 #### Scenario: Modalità di un'altra abitazione
 - **WHEN** un membro di "Casa Milano" modifica, nella rotta di "Casa Milano", una modalità di "Casa al mare"
 - **THEN** il sistema risponde 404
-
-### Requirement: Saldo corrente per modalità
-Il sistema SHALL calcolare per ogni modalità attiva il saldo corrente come:
-saldo iniziale + entrate − uscite + giroconti in ingresso − giroconti in uscita,
-considerando solo i movimenti con data uguale o successiva alla data del saldo iniziale.
-
-#### Scenario: Calcolo saldo
-- **WHEN** "Conto corrente" ha saldo iniziale 1.000,00 €, un'entrata di 2.000,00 €,
-  un'uscita di 300,00 € e un giroconto in uscita di 100,00 €
-- **THEN** il saldo corrente di "Conto corrente" è 2.600,00 €
-
-#### Scenario: Movimenti precedenti al saldo iniziale
-- **WHEN** esiste un movimento con data anteriore alla data del saldo iniziale
-- **THEN** quel movimento non incide sul saldo corrente
-
-#### Scenario: Consultazione saldi
-- **WHEN** l'utente apre Impostazioni → Modalità di pagamento
-- **THEN** vede il saldo corrente accanto a ciascuna modalità e il totale complessivo
