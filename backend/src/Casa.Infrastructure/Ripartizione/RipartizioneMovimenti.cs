@@ -12,7 +12,7 @@ public sealed record QuotaRichiesta(int UtenteId, decimal Importo);
 
 /// <summary>
 /// Dati di ripartizione inviati con un'uscita. <see cref="PagatoDa"/> null (campo assente) significa
-/// "applica la proposta": titolare della modalità se membro attuale, altrimenti nessuno.
+/// "applica la proposta": titolare della modalità o unico intestatario del suo conto, se membro attuale, altrimenti nessuno.
 /// </summary>
 public sealed record DatiRipartizione(
     PagatoDaRichiesta? PagatoDa = null,
@@ -130,14 +130,20 @@ public sealed class RipartizioneMovimenti(CasaDbContext db, IAbitazioneCorrente 
         return errori;
     }
 
-    /// <summary>Titolare della modalità se è un membro attuale, altrimenti nessuno (soldi comuni).</summary>
+    /// <summary>
+    /// Titolare della modalità o, se non ne ha, unico intestatario del conto collegato; solo se è un
+    /// membro attuale, altrimenti nessuno (soldi comuni). Stessa regola di <c>divisione.ts</c> nel frontend.
+    /// </summary>
     private async Task<int?> PropostaAsync(int modalitaId, CancellationToken ct)
     {
-        var titolare = await db.ModalitaPagamento.AsNoTracking()
+        var proposto = await db.ModalitaPagamento.AsNoTracking()
             .Where(m => m.Id == modalitaId)
-            .Select(m => m.TitolareUtenteId)
+            .Select(m => m.TitolareUtenteId
+                ?? (m.Conto != null && m.Conto.Intestatari.Count == 1
+                    ? (int?)m.Conto.Intestatari.First().UtenteId
+                    : null))
             .SingleOrDefaultAsync(ct);
-        return titolare is { } id && (await ContestoAsync(ct)).Membri.Contains(id) ? id : null;
+        return proposto is { } id && (await ContestoAsync(ct)).Membri.Contains(id) ? id : null;
     }
 
     /// <summary>Il movimento resta fuori dai saldi; il pagatore si conserva solo per le uscite.</summary>

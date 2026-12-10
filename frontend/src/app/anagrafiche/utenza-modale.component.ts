@@ -72,7 +72,6 @@ export class UtenzaModaleComponent implements OnInit {
 
   /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
   readonly nuovo = NUOVO;
-  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
 
   readonly tipi = Object.entries(ETICHETTE_TIPO_UTENZA) as [TipoUtenza, string][];
   readonly unita = Object.entries(ETICHETTE_UNITA) as [UnitaMisura, string][];

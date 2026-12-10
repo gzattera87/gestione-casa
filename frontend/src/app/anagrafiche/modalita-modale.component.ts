@@ -23,8 +23,10 @@ import {
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { ModalitaPagamento, ModalitaPagamentoRichiesta, TipoModalita } from '../core/modelli';
+import type { Conto, ModalitaPagamento, ModalitaPagamentoRichiesta, TipoModalita } from '../core/modelli';
+import { LookupNuovoDirective, NUOVO } from '../shared/lookup-nuovo/lookup-nuovo.directive';
 
+import { ContiService } from './conti.service';
 import { ETICHETTE_TIPO_MODALITA, ICONA_TIPO_MODALITA, NOMI_ICONE, registraIconeAnagrafiche } from './icone';
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
 
@@ -33,6 +35,9 @@ interface Opzione {
   nome: string;
 }
 
+/** Conto proponibile nel campo Conto. */
+type OpzioneConto = Opzione & Pick<Conto, 'attivo'>;
+
 /** Modale di creazione (senza `modalita`) o modifica di una modalità di pagamento. Chiude con ruolo 'salvata'. */
 @Component({
   selector: 'app-modalita-modale',
@@ -40,6 +45,7 @@ interface Opzione {
   styleUrls: ['anagrafica-modale.scss'],
   imports: [
     ReactiveFormsModule,
+    LookupNuovoDirective,
     IonHeader,
     IonToolbar,
     IonTitle,
@@ -62,32 +68,32 @@ export class ModalitaModaleComponent implements OnInit {
   private readonly modale = inject(ModalController);
   private readonly servizio = inject(ModalitaPagamentoService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
+  private readonly contiService = inject(ContiService);
 
   /** Modalità da modificare; assente in creazione. */
   readonly modalita = input<ModalitaPagamento | null>(null);
-  /** Modalità esistenti dell'abitazione, per scegliere il conto di addebito di una carta. */
-  readonly tutte = input<ModalitaPagamento[]>([]);
 
   readonly tipi = Object.entries(ETICHETTE_TIPO_MODALITA) as [TipoModalita, string][];
   readonly icone = NOMI_ICONE;
   readonly salvataggio = signal(false);
   readonly errore = signal<string | null>(null);
   readonly tipoCorrente = signal<TipoModalita>('Conto');
+  readonly nuovo = NUOVO;
+  /** Conti dell'abitazione (anche disattivati) e quelli creati in linea con «+ Nuovo…». */
+  readonly conti = signal<OpzioneConto[]>([]);
 
   readonly form = inject(FormBuilder).group({
     nome: ['', [Validators.required, Validators.maxLength(60), Validators.pattern(/\S/)]],
     tipo: ['Conto' as TipoModalita, Validators.required],
     titolareUtenteId: [null as number | null],
-    contoAddebitoId: [null as number | null],
-    saldoIniziale: [0 as number | null, [Validators.min(-9_999_999_999.99), Validators.max(9_999_999_999.99)]],
-    dataSaldoIniziale: [null as string | null],
+    contoId: [null as number | null],
     icona: [null as string | null],
     attiva: [true],
   });
 
-  /** Conti attivi su cui può essere addebitata una carta (esclusa la modalità stessa). */
-  readonly conti = computed<Opzione[]>(() =>
-    this.tutte().filter((m) => m.tipo === 'Conto' && m.attiva && m.id !== this.modalita()?.id),
+  /** Conti proponibili, per qualunque tipo: quelli attivi più quello già collegato anche se disattivato. */
+  readonly contiProposti = computed<Opzione[]>(() =>
+    this.conti().filter((c) => c.attivo || c.id === this.modalita()?.contoId),
   );
 
   /**
@@ -109,12 +115,7 @@ export class ModalitaModaleComponent implements OnInit {
 
   constructor() {
     registraIconeAnagrafiche();
-    this.form.controls.tipo.valueChanges.subscribe((tipo) => {
-      this.tipoCorrente.set(tipo ?? 'Conto');
-      if (tipo !== 'Carta') {
-        this.form.controls.contoAddebitoId.setValue(null);
-      }
-    });
+    this.form.controls.tipo.valueChanges.subscribe((tipo) => this.tipoCorrente.set(tipo ?? 'Conto'));
   }
 
   ngOnInit(): void {
@@ -124,13 +125,31 @@ export class ModalitaModaleComponent implements OnInit {
         nome: m.nome,
         tipo: m.tipo,
         titolareUtenteId: m.titolareUtenteId,
-        contoAddebitoId: m.contoAddebitoId,
-        saldoIniziale: m.saldoIniziale,
-        dataSaldoIniziale: m.dataSaldoIniziale,
+        contoId: m.contoId,
         icona: m.icona,
         attiva: m.attiva,
       });
     }
+    void this.caricaConti();
+  }
+
+  /** Conti dalla cache se offline; senza dati il campo propone solo il conto già collegato. */
+  private async caricaConti(): Promise<void> {
+    let conti: OpzioneConto[] = [];
+    try {
+      conti = await this.contiService.elenco({ includiInattivi: true });
+    } catch {
+      const m = this.modalita();
+      if (m?.contoId != null && m.contoNome) {
+        conti = [{ id: m.contoId, nome: m.contoNome, attivo: true }];
+      }
+    }
+    this.conti.update((creati) => [...conti, ...creati.filter((c) => !conti.some((x) => x.id === c.id))]);
+  }
+
+  /** Conto creato in linea con «+ Nuovo…»: si aggiunge alle scelte (la direttiva lo seleziona). */
+  contoCreato(conto: Conto): void {
+    this.conti.update((l) => [...l, { id: conto.id, nome: conto.nome, attivo: conto.attivo }]);
   }
 
   iconaPredefinita(): string {
@@ -156,9 +175,7 @@ export class ModalitaModaleComponent implements OnInit {
       nome: (v.nome ?? '').trim(),
       tipo: v.tipo ?? 'Conto',
       titolareUtenteId: v.titolareUtenteId,
-      contoAddebitoId: v.tipo === 'Carta' ? v.contoAddebitoId : null,
-      saldoIniziale: Number(v.saldoIniziale ?? 0),
-      dataSaldoIniziale: v.dataSaldoIniziale || null,
+      contoId: v.contoId,
       icona: v.icona,
       attiva: this.modalita() ? v.attiva : null,
     };

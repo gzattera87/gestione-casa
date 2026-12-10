@@ -31,6 +31,23 @@ public sealed class DatiInizialiTests(DatabaseFixture database) : ApiTestBase(da
         Assert.Equal(TipoModalita.Conto, predefinita.Tipo);
     }
 
+    // conti — Conto iniziale; modalita-pagamento — Modalità iniziali.
+    [Fact]
+    public async Task Nuova_abitazione_ha_il_conto_comune_con_la_modalita_omonima_collegata()
+    {
+        var client = await ClientAnagrafiche.CreaAsync(Factory.ClientPer(TokenDiProva.NuovoUid()));
+
+        var conto = Assert.Single(await client.ContiAsync());
+        var modalita = await client.ModalitaAsync();
+
+        Assert.Equal("Conto corrente", conto.Nome);
+        Assert.Empty(conto.Intestatari);
+        Assert.Equal(["Conto corrente"], conto.Modalita.Select(m => m.Nome));
+        Assert.Equal(conto.Id, modalita.Single(m => m.Nome == "Conto corrente").ContoId);
+        Assert.Equal("Conto corrente", modalita.Single(m => m.Nome == "Conto corrente").ContoNome);
+        Assert.Null(modalita.Single(m => m.Nome == "Contanti").ContoId);
+    }
+
     [Fact]
     public async Task Accessi_successivi_non_duplicano_i_dati_iniziali()
     {
@@ -41,11 +58,13 @@ public sealed class DatiInizialiTests(DatabaseFixture database) : ApiTestBase(da
         await using var altraIstanza = new CasaApiFactory(_database);
         await altraIstanza.ClientPer(uid).GetAsync("/api/v1/me");
 
-        var (categorie, modalita) = await ConDbAsync(async db => (
+        var (categorie, modalita, conti) = await ConDbAsync(async db => (
             await db.Categorie.IgnoreQueryFilters().CountAsync(c => c.AbitazioneId == client.AbitazioneId),
-            await db.ModalitaPagamento.IgnoreQueryFilters().CountAsync(m => m.AbitazioneId == client.AbitazioneId)));
+            await db.ModalitaPagamento.IgnoreQueryFilters().CountAsync(m => m.AbitazioneId == client.AbitazioneId),
+            await db.Conti.IgnoreQueryFilters().CountAsync(c => c.AbitazioneId == client.AbitazioneId)));
         Assert.Equal(10, categorie);
         Assert.Equal(2, modalita);
+        Assert.Equal(1, conti);
     }
 
     [Fact]

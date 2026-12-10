@@ -11,7 +11,11 @@ connessione torna. Tutto il resto richiede il server.
 - **Consultazione.** Si possono vedere:
   - i movimenti degli ultimi 6 mesi già aperti online. Il banner
     "Offline · dati del gg/mm alle hh:mm" dice a quando risalgono;
-  - categorie, modalità di pagamento, utenze e l'elenco delle bollette.
+  - categorie, modalità di pagamento (con il conto collegato), utenze e
+    l'elenco delle bollette;
+  - i conti con intestatari e saldi (Impostazioni → Conti), con lo stesso
+    banner "Offline · dati del gg/mm alle hh:mm". I saldi sono quelli
+    dell'ultimo caricamento: non includono i movimenti in coda.
 
   Dati mai letti online (per esempio un mese non aperto) mostrano
   "Dati non disponibili offline".
@@ -33,7 +37,8 @@ Le azioni sotto mostrano **"Serve la connessione"** e non salvano nulla:
 
 - modificare o eliminare movimenti già registrati sul server;
 - bollette e pagamenti;
-- categorie, modalità, utenze, ricorrenze, soglie;
+- categorie, modalità, conti (anche «+ Nuovo…» nel campo Conto della
+  modalità), utenze, ricorrenze, soglie;
 - abitazioni, membri e inviti;
 - regolamenti e impostazioni di ripartizione.
 - importazione di movimenti da Excel (vedi [Importare spese da Excel](importare-spese-da-excel.md)).

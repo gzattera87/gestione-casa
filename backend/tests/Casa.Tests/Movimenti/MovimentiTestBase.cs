@@ -16,7 +16,7 @@ public sealed class CasaDiProva
     public required List<ModalitaPagamentoDto> Modalita { get; init; }
 
     public string Movimenti => $"/api/v1/abitazioni/{Client.AbitazioneId}/movimenti";
-    public string Saldi => $"/api/v1/abitazioni/{Client.AbitazioneId}/modalita-pagamento/saldi";
+    public string Saldi => $"/api/v1/abitazioni/{Client.AbitazioneId}/conti/saldi";
 
     public int Categoria(string nome) => Categorie.Single(c => c.Nome == nome).Id;
     public int ModalitaId(string nome) => Modalita.Single(m => m.Nome == nome).Id;
@@ -44,8 +44,8 @@ public sealed class CasaDiProva
     public async Task<MovimentiMeseDto> MeseAsync(int anno, int mese, string filtri = "") =>
         (await Client.Http.GetFromJsonAsync<MovimentiMeseDto>($"{Movimenti}?anno={anno}&mese={mese}{filtri}", ClientAnagrafiche.Json))!;
 
-    public async Task<SaldiDto> SaldiAsync() =>
-        (await Client.Http.GetFromJsonAsync<SaldiDto>(Saldi, ClientAnagrafiche.Json))!;
+    public async Task<SaldiContiDto> SaldiAsync() =>
+        (await Client.Http.GetFromJsonAsync<SaldiContiDto>(Saldi, ClientAnagrafiche.Json))!;
 }
 
 public abstract class MovimentiTestBase(DatabaseFixture database, Action<IServiceCollection>? servizi = null)

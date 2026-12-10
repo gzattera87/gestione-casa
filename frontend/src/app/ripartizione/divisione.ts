@@ -5,12 +5,13 @@ import { leggiImporto } from '../movimenti/importi';
 export const SOLDI_COMUNI = 0;
 
 /**
- * Pagatore proposto per un'uscita: il titolare della modalità se è un membro attuale,
- * altrimenti soldi comuni (stessa regola del server).
+ * Pagatore proposto per un'uscita: il titolare della modalità o, se non ne ha, l'unico intestatario
+ * del conto collegato, purché sia un membro attuale; altrimenti soldi comuni (stessa regola del server,
+ * RipartizioneMovimenti.PropostaAsync).
  */
 export function propostaPagatore(modalita: ModalitaPagamento | undefined, membri: readonly number[]): number {
-  const titolare = modalita?.titolareUtenteId;
-  return titolare != null && membri.includes(titolare) ? titolare : SOLDI_COMUNI;
+  const proposto = modalita?.titolareUtenteId ?? modalita?.intestatarioUnicoContoId;
+  return proposto != null && membri.includes(proposto) ? proposto : SOLDI_COMUNI;
 }
 
 /** Importo di una quota personalizzata: vuoto o zero → 0, altrimenti un importo valido o null. */

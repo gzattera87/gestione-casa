@@ -110,7 +110,6 @@ export class CategoriaModaleComponent implements OnInit {
 
   /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
   readonly nuovo = NUOVO;
-  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
 
   readonly icone = NOMI_ICONE;
   readonly colori = COLORI;

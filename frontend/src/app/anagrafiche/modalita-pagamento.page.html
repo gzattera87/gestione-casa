@@ -26,15 +26,10 @@
               }
             </h2>
             <p>
-              {{ etichette[m.tipo] }} @if (m.titolareNome) { · {{ m.titolareNome }} } @if (nomeConto(m.contoAddebitoId);
-              as conto) { · su {{ conto }} } @if (!m.attiva) { · Disattivata }
+              {{ etichette[m.tipo] }} @if (m.titolareNome) { · {{ m.titolareNome }} } @if (m.contoNome) { · su {{
+              m.contoNome }} } @if (!m.attiva) { · Disattivata }
             </p>
           </ion-label>
-          @if (saldo(m); as s) {
-          <ion-note slot="end" class="saldo" [color]="s < 0 ? 'danger' : undefined">{{ s | currency: 'EUR' }}</ion-note>
-          } @else if (m.attiva && saldi()) {
-          <ion-note slot="end" class="saldo">{{ 0 | currency: 'EUR' }}</ion-note>
-          }
           <ion-reorder slot="end"></ion-reorder>
         </ion-item>
         @if (m.attiva) {
@@ -56,20 +51,10 @@
       }
     </ion-reorder-group>
   </ion-list>
-  @if (saldi(); as s) {
-  <ion-list [inset]="true">
-    <ion-item lines="none">
-      <ion-label><strong>Totale</strong></ion-label>
-      <ion-note slot="end" class="saldo" [color]="s.totale < 0 ? 'danger' : undefined">
-        <strong>{{ s.totale | currency: 'EUR' }}</strong>
-      </ion-note>
-    </ion-item>
-  </ion-list>
-  }
   <ion-note class="suggerimento">
-    Accanto a ogni modalità attiva c'è il saldo corrente: saldo iniziale più i movimenti dalla sua data. La stella
-    indica la modalità proposta nei nuovi movimenti. Scorri a destra per renderne predefinita un'altra, a sinistra per
-    eliminare; trascina per riordinare.
+    Il saldo è dei conti: collega una modalità a un conto per farne contare i movimenti nel suo saldo (Impostazioni →
+    Conti). La stella indica la modalità proposta nei nuovi movimenti. Scorri a destra per renderne predefinita
+    un'altra, a sinistra per eliminare; trascina per riordinare.
   </ion-note>
   } } @else {
   <ion-list [inset]="true">

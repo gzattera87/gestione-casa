@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Casa.Infrastructure.Anagrafiche;
 
-/// <summary>Categorie e modalità di pagamento comuni, create in ogni nuova abitazione.</summary>
+/// <summary>Categorie, conto e modalità di pagamento comuni, creati in ogni nuova abitazione.</summary>
 public sealed class DatiInizialiAnagrafiche : IDatiInizialiAbitazione
 {
     /// <summary>Categoria di sistema per le uscite delle bollette.</summary>
@@ -29,7 +29,9 @@ public sealed class DatiInizialiAnagrafiche : IDatiInizialiAbitazione
     public async Task CreaAsync(CasaDbContext db, Abitazione abitazione, CancellationToken cancellationToken)
     {
         // L'abitazione corrente è già quella nuova: il filtro globale limita la verifica a lei.
-        if (await db.Categorie.AnyAsync(cancellationToken) || await db.ModalitaPagamento.AnyAsync(cancellationToken))
+        if (await db.Categorie.AnyAsync(cancellationToken)
+            || await db.ModalitaPagamento.AnyAsync(cancellationToken)
+            || await db.Conti.AnyAsync(cancellationToken))
         {
             return;
         }
@@ -52,12 +54,23 @@ public sealed class DatiInizialiAnagrafiche : IDatiInizialiAbitazione
             }
         }
 
+        // Conto comune della casa, senza intestatari, a cui è collegata la modalità omonima.
+        var conto = new Conto
+        {
+            AbitazioneId = abitazione.Id,
+            Nome = "Conto corrente",
+            Icona = "business",
+            Ordine = 0,
+        };
+        db.Conti.Add(conto);
+
         db.ModalitaPagamento.AddRange(
             new ModalitaPagamento
             {
                 AbitazioneId = abitazione.Id,
                 Nome = "Conto corrente",
                 Tipo = TipoModalita.Conto,
+                Conto = conto,
                 Icona = "business",
                 Ordine = 0,
                 Predefinita = true,

@@ -65,7 +65,6 @@ export class PagamentoModaleComponent implements OnInit {
 
   /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
   readonly nuovo = NUOVO;
-  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
   /** Modalità abituale dell'utenza della bolletta, se indicata. */
   readonly modalitaAbitualeId = input<number | null>(null);
   /** Modalità abituale della categoria in cui finirà il movimento ("Utenze" o "Rimborsi utenze"). */

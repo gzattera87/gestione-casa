@@ -13,28 +13,36 @@ public sealed class ModalitaPagamentoTests(DatabaseFixture database) : ApiTestBa
         ClientAnagrafiche.CreaAsync(Factory.ClientPer(TokenDiProva.NuovoUid(), nome: nome));
 
     [Fact]
-    public async Task Creazione_con_saldo_iniziale()
+    public async Task Creazione_modalita()
     {
         var client = await NuovoUtenteAsync();
 
-        var conto = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta(
-            "Conto BancaX", TipoModalita.Conto, SaldoIniziale: 1250.00m, DataSaldoIniziale: new DateOnly(2027, 1, 1)));
+        var satispay = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Satispay", TipoModalita.PortafoglioDigitale));
 
-        Assert.True(conto.Id > 0);
-        Assert.True(conto.Attiva);
-        Assert.False(conto.Predefinita);
-        Assert.Equal(1250.00m, conto.SaldoIniziale);
-        Assert.Equal(new DateOnly(2027, 1, 1), conto.DataSaldoIniziale);
+        Assert.True(satispay.Id > 0);
+        Assert.True(satispay.Attiva);
+        Assert.False(satispay.Predefinita);
+        Assert.Null(satispay.ContoId);
     }
 
+    // Scenario "Saldo iniziale non più accettato": i campi rimossi sono ignorati e non tornano nella risposta.
     [Fact]
-    public async Task Saldo_iniziale_negativo_e_ammesso()
+    public async Task Saldo_iniziale_inviato_e_ignorato()
     {
         var client = await NuovoUtenteAsync();
 
-        var conto = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Conto in rosso", TipoModalita.Conto, SaldoIniziale: -300.50m));
+        var risposta = await client.Http.PostAsJsonAsync(client.Modalita, new
+        {
+            nome = "Conto BancaX",
+            tipo = "Conto",
+            saldoIniziale = 1250.00m,
+            dataSaldoIniziale = "2027-01-01",
+        });
 
-        Assert.Equal(-300.50m, conto.SaldoIniziale);
+        Assert.Equal(HttpStatusCode.Created, risposta.StatusCode);
+        var json = await risposta.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("saldoIniziale", json);
+        Assert.DoesNotContain("dataSaldoIniziale", json);
     }
 
     // 4.1 — Duplicato nome → 409
@@ -111,46 +119,49 @@ public sealed class ModalitaPagamentoTests(DatabaseFixture database) : ApiTestBa
     public async Task Carta_collegata_a_un_conto()
     {
         var client = await NuovoUtenteAsync();
-        var conto = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Conto BancaX", TipoModalita.Conto));
+        var conto = await client.CreaContoAsync("Conto BancaX", client.UtenteId);
 
-        var carta = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Carta di credito", TipoModalita.Carta, ContoAddebitoId: conto.Id));
+        var bancomat = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Bancomat Mario", TipoModalita.Carta, ContoId: conto.Id));
 
-        Assert.Equal(conto.Id, carta.ContoAddebitoId);
+        Assert.Equal(conto.Id, bancomat.ContoId);
+        Assert.Equal("Conto BancaX", bancomat.ContoNome);
+        Assert.Equal(client.UtenteId, bancomat.IntestatarioUnicoContoId);
     }
 
-    // 4.3 — Carta collegata a non-conto → 400
     [Fact]
-    public async Task Carta_collegata_a_una_modalita_non_Conto_risponde_400()
+    public async Task Conto_collegato_per_tipi_diversi_da_Carta()
     {
         var client = await NuovoUtenteAsync();
-        var contanti = (await client.ModalitaAsync()).Single(m => m.Tipo == TipoModalita.Contanti);
+        var conto = await client.CreaContoAsync("Conto Anna");
 
-        var risposta = await client.PostAsync(client.Modalita, new ModalitaPagamentoRichiesta("Carta", TipoModalita.Carta, ContoAddebitoId: contanti.Id));
+        var satispay = await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Satispay", TipoModalita.PortafoglioDigitale, ContoId: conto.Id));
 
-        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Equal(conto.Id, satispay.ContoId);
+        Assert.Null(satispay.IntestatarioUnicoContoId);
     }
 
     [Fact]
-    public async Task Conto_di_addebito_su_una_modalita_non_Carta_risponde_400()
+    public async Task Conto_inesistente_risponde_400()
+    {
+        var client = await NuovoUtenteAsync();
+
+        var risposta = await client.PostAsync(client.Modalita, new ModalitaPagamentoRichiesta("Carta", TipoModalita.Carta, ContoId: int.MaxValue));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        var problema = await risposta.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>();
+        Assert.Contains("contoId", problema!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Cambio_di_tipo_con_conto_collegato_e_ammesso()
     {
         var client = await NuovoUtenteAsync();
         var conto = (await client.ModalitaAsync()).Single(m => m.Tipo == TipoModalita.Conto);
 
-        var risposta = await client.PostAsync(client.Modalita, new ModalitaPagamentoRichiesta("Satispay", TipoModalita.PortafoglioDigitale, ContoAddebitoId: conto.Id));
+        var risposta = await client.PutAsync($"{client.Modalita}/{conto.Id}",
+            new ModalitaPagamentoRichiesta(conto.Nome, TipoModalita.Altro, ContoId: conto.ContoId));
 
-        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
-    }
-
-    [Fact]
-    public async Task Conto_collegato_a_carte_non_cambia_tipo()
-    {
-        var client = await NuovoUtenteAsync();
-        var conto = (await client.ModalitaAsync()).Single(m => m.Tipo == TipoModalita.Conto);
-        await client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Carta", TipoModalita.Carta, ContoAddebitoId: conto.Id));
-
-        var risposta = await client.PutAsync($"{client.Modalita}/{conto.Id}", new ModalitaPagamentoRichiesta(conto.Nome, TipoModalita.Altro));
-
-        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
     }
 
     [Fact]

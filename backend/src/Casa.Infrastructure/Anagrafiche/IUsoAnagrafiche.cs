@@ -15,6 +15,8 @@ public interface IUsoAnagrafiche
     Task<bool> FornitoreUsatoAsync(int fornitoreId, CancellationToken cancellationToken);
 
     Task<bool> UtenzaUsataAsync(int utenzaId, CancellationToken cancellationToken);
+
+    Task<bool> ContoUsatoAsync(int contoId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -48,4 +50,8 @@ public sealed class UsoAnagraficheMovimenti(CasaDbContext db) : IUsoAnagrafiche
     public async Task<bool> UtenzaUsataAsync(int utenzaId, CancellationToken cancellationToken) =>
         await db.Bollette.AnyAsync(b => b.UtenzaId == utenzaId, cancellationToken)
         || await db.MovimentiRicorrenti.AnyAsync(r => r.UtenzaId == utenzaId, cancellationToken);
+
+    /// <summary>Con almeno una modalità collegata, attiva o no.</summary>
+    public Task<bool> ContoUsatoAsync(int contoId, CancellationToken cancellationToken) =>
+        db.ModalitaPagamento.AnyAsync(m => m.ContoId == contoId, cancellationToken);
 }

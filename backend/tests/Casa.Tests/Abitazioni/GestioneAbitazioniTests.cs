@@ -61,9 +61,10 @@ public sealed class GestioneAbitazioniTests(DatabaseFixture database) : Abitazio
         var casaId = (await nuova.Content.ReadFromJsonAsync<AbitazioneDto>(ClientAnagrafiche.Json))!.Id;
         await EntraAsync(mario, casaId, anna);
 
-        // Dati di ogni tipo, anche collegati fra loro: carta con conto di addebito, bolletta pagata, invito.
+        // Dati di ogni tipo, anche collegati fra loro: conto intestato con carta collegata, bolletta pagata, invito.
         var mare = await CaricaAsync(await ClientAnagrafiche.PerAbitazioneAsync(mario.Http, casaId));
-        var carta = await mare.Client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Carta", TipoModalita.Carta, ContoAddebitoId: mare.Conto));
+        var conto = await mare.Client.CreaContoAsync("Conto Mario", mare.Client.UtenteId);
+        var carta = await mare.Client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Carta", TipoModalita.Carta, ContoId: conto.Id));
         await mare.UscitaAsync(30m, Gennaio10, modalita: carta.Id);
         await mare.Client.CreaCategoriaAsync("Barca");
         var luce = await mare.LuceAsync();
@@ -91,6 +92,8 @@ public sealed class GestioneAbitazioniTests(DatabaseFixture database) : Abitazio
         + await db.MembriAbitazione.CountAsync(m => m.AbitazioneId == abitazioneId)
         + await Di(db.Categorie, abitazioneId)
         + await Di(db.ModalitaPagamento, abitazioneId)
+        + await Di(db.Conti, abitazioneId)
+        + await Di(db.IntestatariConti, abitazioneId)
         + await Di(db.Movimenti, abitazioneId)
         + await Di(db.Utenze, abitazioneId)
         + await Di(db.Bollette, abitazioneId)

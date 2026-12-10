@@ -28,6 +28,8 @@ public sealed class UsoAnagraficheTests(DatabaseFixture database) : IAsyncLifeti
         public Task<bool> FornitoreUsatoAsync(int fornitoreId, CancellationToken cancellationToken) => Task.FromResult(false);
 
         public Task<bool> UtenzaUsataAsync(int utenzaId, CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public Task<bool> ContoUsatoAsync(int contoId, CancellationToken cancellationToken) => Task.FromResult(false);
     }
 
     private readonly UsoFinto _uso = new();

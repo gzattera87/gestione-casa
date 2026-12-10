@@ -79,4 +79,25 @@ public sealed class ClientAnagrafiche
         risposta.EnsureSuccessStatusCode();
         return (await risposta.Content.ReadFromJsonAsync<ModalitaPagamentoDto>(Json))!;
     }
+
+    public string Conti => $"/api/v1/abitazioni/{AbitazioneId}/conti";
+
+    public async Task<List<ContoDto>> ContiAsync(string query = "") =>
+        (await Http.GetFromJsonAsync<List<ContoDto>>(Conti + query, Json))!;
+
+    public async Task<ContoDto> ContoAsync(int id) =>
+        (await Http.GetFromJsonAsync<ContoDto>($"{Conti}/{id}", Json))!;
+
+    public async Task<ContoDto> CreaContoAsync(ContoRichiesta richiesta)
+    {
+        var risposta = await PostAsync(Conti, richiesta);
+        risposta.EnsureSuccessStatusCode();
+        return (await risposta.Content.ReadFromJsonAsync<ContoDto>(Json))!;
+    }
+
+    public Task<ContoDto> CreaContoAsync(string nome, params int[] intestatari) =>
+        CreaContoAsync(new ContoRichiesta(nome, IntestatariUtenteIds: [.. intestatari]));
+
+    public async Task<SaldiContiDto> SaldiContiAsync() =>
+        (await Http.GetFromJsonAsync<SaldiContiDto>($"{Conti}/saldi", Json))!;
 }

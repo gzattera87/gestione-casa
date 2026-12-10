@@ -86,6 +86,57 @@ public sealed class MovimentiRipartitiTests(DatabaseFixture database) : Ripartiz
     }
 
     [Fact]
+    public async Task Modalita_senza_titolare_su_conto_personale_propone_l_intestatario()
+    {
+        var s = await ScenarioAsync();
+        var contoAnna = await s.Mario.Client.CreaContoAsync("Conto Anna", s.AnnaId);
+        var bonifico = await s.Mario.Client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Bonifico", TipoModalita.Conto, ContoId: contoAnna.Id));
+
+        var movimento = await s.Mario.CreaAsync(Uscita(s.Mario, 60m, bonifico.Id));
+
+        Assert.Equal(s.AnnaId, movimento.PagatoDaUtenteId);
+    }
+
+    [Fact]
+    public async Task Modalita_senza_titolare_su_conto_cointestato_non_ha_pagatore()
+    {
+        var s = await ScenarioAsync();
+        var famiglia = await s.Mario.Client.CreaContoAsync("Conto famiglia", s.MarioId, s.AnnaId);
+        var bonifico = await s.Mario.Client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Bonifico famiglia", TipoModalita.Conto, ContoId: famiglia.Id));
+
+        var movimento = await s.Mario.CreaAsync(Uscita(s.Mario, 60m, bonifico.Id));
+
+        Assert.Null(movimento.PagatoDaUtenteId);
+        Assert.Empty(movimento.Quote);
+    }
+
+    [Fact]
+    public async Task Titolare_della_modalita_prevale_sul_conto()
+    {
+        var s = await ScenarioAsync();
+        var famiglia = await s.Mario.Client.CreaContoAsync("Conto famiglia", s.MarioId, s.AnnaId);
+        var bancomat = await s.Mario.Client.CreaModalitaAsync(
+            new ModalitaPagamentoRichiesta("Bancomat Anna", TipoModalita.Carta, s.AnnaId, ContoId: famiglia.Id));
+
+        var movimento = await s.Anna.CreaAsync(Uscita(s.Anna, 60m, bancomat.Id));
+
+        Assert.Equal(s.AnnaId, movimento.PagatoDaUtenteId);
+    }
+
+    [Fact]
+    public async Task Intestatario_unico_ex_membro_non_e_proposto()
+    {
+        var s = await ScenarioAsync();
+        var contoAnna = await s.Mario.Client.CreaContoAsync("Conto Anna", s.AnnaId);
+        var bonifico = await s.Mario.Client.CreaModalitaAsync(new ModalitaPagamentoRichiesta("Bonifico", TipoModalita.Conto, ContoId: contoAnna.Id));
+        Assert.Equal(HttpStatusCode.NoContent, (await s.Anna.Client.Http.DeleteAsync(Url(s.Casa, "membri/me"))).StatusCode);
+
+        var movimento = await s.Mario.CreaAsync(Uscita(s.Mario, 60m, bonifico.Id));
+
+        Assert.Null(movimento.PagatoDaUtenteId);
+    }
+
+    [Fact]
     public async Task Conto_cointestato()
     {
         var s = await ScenarioAsync();

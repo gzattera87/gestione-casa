@@ -1,6 +1,6 @@
 namespace Casa.Domain;
 
-/// <summary>Strumento con cui si paga o si incassa (con cosa): conto, carta, contanti...</summary>
+/// <summary>Strumento con cui si paga o si incassa (con cosa): bonifico, carta, contanti...</summary>
 public class ModalitaPagamento : Entita, IDiAbitazione
 {
     public const int LunghezzaNome = 60;
@@ -14,13 +14,9 @@ public class ModalitaPagamento : Entita, IDiAbitazione
     public int? TitolareUtenteId { get; set; }
     public Utente? Titolare { get; set; }
 
-    /// <summary>Per una carta: il conto su cui viene addebitata (opzionale).</summary>
-    public int? ContoAddebitoId { get; set; }
-    public ModalitaPagamento? ContoAddebito { get; set; }
-
-    /// <summary>Saldo alla <see cref="DataSaldoIniziale"/>; può essere negativo.</summary>
-    public decimal SaldoIniziale { get; set; }
-    public DateOnly? DataSaldoIniziale { get; set; }
+    /// <summary>Conto su cui la modalità muove i soldi (opzionale): il saldo è del conto.</summary>
+    public int? ContoId { get; set; }
+    public Conto? Conto { get; set; }
 
     public string? Icona { get; set; }
     public short Ordine { get; set; }

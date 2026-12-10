@@ -63,9 +63,9 @@ const MODALITA = [
 ].map((m) => ({
   titolareUtenteId: null,
   titolareNome: null,
-  contoAddebitoId: null,
-  saldoIniziale: 0,
-  dataSaldoIniziale: null,
+  contoId: null,
+  contoNome: null,
+  intestatarioUnicoContoId: null,
   icona: null,
   ordine: m.id,
   ...m,

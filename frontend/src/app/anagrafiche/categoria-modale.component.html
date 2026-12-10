@@ -43,7 +43,6 @@
           placeholder="Nessuna"
           class="modalita-abituale"
           appLookupNuovo="modalita"
-          [lookupProprieta]="proprietaModalita()"
           (creata)="modalitaNuove.update((l) => [...l, $any($event)])"
         >
           <ion-select-option [value]="null">Nessuna</ion-select-option>

@@ -1,5 +1,4 @@
-import { CurrencyPipe } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import type { ReorderEndCustomEvent, ViewWillEnter } from '@ionic/angular';
 import {
   IonBackButton,
@@ -30,7 +29,7 @@ import { add, star, starOutline, trash } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { ModalitaPagamento, Saldi } from '../core/modelli';
+import type { ModalitaPagamento } from '../core/modelli';
 import { serveConnessione } from '../shared/serve-connessione';
 
 import { ETICHETTE_TIPO_MODALITA, ICONA_TIPO_MODALITA, registraIconeAnagrafiche } from './icone';
@@ -43,7 +42,6 @@ import { ModalitaPagamentoService } from './modalita-pagamento.service';
   templateUrl: 'modalita-pagamento.page.html',
   styleUrls: ['anagrafiche.page.scss'],
   imports: [
-    CurrencyPipe,
     IonHeader,
     IonToolbar,
     IonTitle,
@@ -74,8 +72,6 @@ export class ModalitaPagamentoPage implements ViewWillEnter {
 
   readonly etichette = ETICHETTE_TIPO_MODALITA;
   readonly modalita = signal<ModalitaPagamento[] | null>(null);
-  readonly saldi = signal<Saldi | null>(null);
-  private readonly saldoPerId = computed(() => new Map((this.saldi()?.modalita ?? []).map((s) => [s.id, s.saldo])));
   private primoIngresso = true;
 
   constructor() {
@@ -93,11 +89,7 @@ export class ModalitaPagamentoPage implements ViewWillEnter {
     return m.icona ?? ICONA_TIPO_MODALITA[m.tipo];
   }
 
-  nomeConto(id: number | null): string | null {
-    return id === null ? null : (this.modalita()?.find((m) => m.id === id)?.nome ?? null);
-  }
-
-  /** Al ritorno sulla pagina i saldi possono essere cambiati (nuovi movimenti). */
+  /** Al ritorno sulla pagina i dati possono essere cambiati (es. un conto creato o rinominato). */
   ionViewWillEnter(): void {
     if (this.primoIngresso) {
       this.primoIngresso = false;
@@ -108,19 +100,9 @@ export class ModalitaPagamentoPage implements ViewWillEnter {
     }
   }
 
-  /** Saldo corrente: calcolato dal server solo per le modalità attive. */
-  saldo(m: ModalitaPagamento): number | null {
-    return this.saldoPerId().get(m.id) ?? null;
-  }
-
   async carica(): Promise<void> {
     try {
-      const [modalita, saldi] = await Promise.all([
-        this.servizio.elenco({ includiInattive: true }),
-        this.servizio.saldi(),
-      ]);
-      this.modalita.set(modalita);
-      this.saldi.set(saldi);
+      this.modalita.set(await this.servizio.elenco({ includiInattive: true }));
     } catch (errore) {
       this.modalita.set([]);
       await this.mostraErrore(errore);
@@ -133,7 +115,7 @@ export class ModalitaPagamentoPage implements ViewWillEnter {
     }
     const modale = await this.modali.create({
       component: ModalitaModaleComponent,
-      componentProps: { modalita: modalita ?? null, tutte: this.modalita() ?? [] },
+      componentProps: { modalita: modalita ?? null },
     });
     await modale.present();
     const { role } = await modale.onWillDismiss();

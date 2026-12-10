@@ -129,7 +129,6 @@ export class MovimentoModaleComponent implements OnInit {
     modalita: this.modalitaTutte(),
     fornitori: this.fornitoriTutti(),
   }));
-  readonly proprietaModalita = computed(() => ({ tutte: this.modalitaTutte() }));
   /** Impostazioni della ripartizione dell'abitazione; null o disattivata = niente "Pagato da" e "Dividi". */
   readonly ripartizione = input<ImpostazioniRipartizione | null>(null);
 

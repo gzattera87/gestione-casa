@@ -1,0 +1,124 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ conto() ? 'Modifica conto' : 'Nuovo conto' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="nome"
+          label="Nome"
+          labelPlacement="stacked"
+          placeholder="Es. Conto BancaX"
+          [maxlength]="lunghezzaNome"
+          [counter]="true"
+          errorText="Il nome è obbligatorio (massimo 60 caratteri)."
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="istituto"
+          label="Istituto"
+          labelPlacement="stacked"
+          placeholder="Facoltativo, es. BancaX"
+          [maxlength]="lunghezzaIstituto"
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-select
+          class="intestatari"
+          formControlName="intestatariUtenteIds"
+          label="Intestatari"
+          interface="alert"
+          [multiple]="true"
+          placeholder="Nessuno (comune della casa)"
+        >
+          @for (i of intestatariProponibili(); track i.id) {
+            <ion-select-option [value]="i.id">{{ i.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      @if (conto()) {
+        <ion-item>
+          <ion-toggle formControlName="attivo">Attivo</ion-toggle>
+        </ion-item>
+      }
+    </ion-list>
+    <ion-note class="nota">Senza intestatari è un conto comune della casa; con più intestatari è cointestato.</ion-note>
+
+    <ion-list [inset]="true">
+      <ion-list-header><ion-label>Saldo iniziale</ion-label></ion-list-header>
+      <ion-item>
+        <ion-input
+          formControlName="saldoIniziale"
+          type="number"
+          inputmode="decimal"
+          step="0.01"
+          label="Importo (€)"
+          labelPlacement="stacked"
+          helperText="Può essere negativo, es. conto in rosso."
+          errorText="Importo non valido."
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="dataSaldoIniziale"
+          type="date"
+          label="Alla data"
+          labelPlacement="stacked"
+        ></ion-input>
+      </ion-item>
+    </ion-list>
+
+    @if (conto()) {
+      <ion-list [inset]="true" class="modalita-collegate">
+        <ion-list-header><ion-label>Modalità collegate</ion-label></ion-list-header>
+        @for (m of modalitaCollegate(); track m.id) {
+          <ion-item lines="inset">
+            <ion-label>
+              {{ m.nome }}
+              <p>
+                {{ etichetteTipo[m.tipo] }}
+                @if (!m.attiva) {
+                  · Disattivata
+                }
+              </p>
+            </ion-label>
+          </ion-item>
+        } @empty {
+          <ion-item lines="none"><ion-label color="medium">Nessuna modalità collegata</ion-label></ion-item>
+        }
+      </ion-list>
+      <ion-note class="nota">Per collegare una modalità al conto, sceglilo nella modalità di pagamento.</ion-note>
+    }
+
+    <ion-list-header><ion-label>Icona</ion-label></ion-list-header>
+    <div class="griglia" role="group" aria-label="Icona">
+      @for (icona of icone; track icona) {
+        <button
+          type="button"
+          class="scelta"
+          [class.selezionata]="(form.controls.icona.value ?? iconaPredefinita) === icona"
+          [attr.aria-pressed]="form.controls.icona.value === icona"
+          [attr.aria-label]="icona"
+          (click)="scegliIcona(icona)"
+        >
+          <ion-icon [name]="icona" aria-hidden="true"></ion-icon>
+        </button>
+      }
+    </div>
+
+    @if (errore(); as messaggio) {
+      <ion-note color="danger" class="nota" role="alert">{{ messaggio }}</ion-note>
+    }
+  </form>
+</ion-content>

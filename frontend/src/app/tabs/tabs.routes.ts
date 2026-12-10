@@ -59,6 +59,10 @@ export const routes: Routes = [
         loadComponent: () => import('../anagrafiche/categorie.page').then((m) => m.CategoriePage),
       },
       {
+        path: 'impostazioni/conti',
+        loadComponent: () => import('../anagrafiche/conti-anagrafica.page').then((m) => m.ContiAnagraficaPage),
+      },
+      {
         path: 'impostazioni/modalita-pagamento',
         loadComponent: () => import('../anagrafiche/modalita-pagamento.page').then((m) => m.ModalitaPagamentoPage),
       },

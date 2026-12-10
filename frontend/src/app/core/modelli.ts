@@ -103,10 +103,11 @@ export interface ModalitaPagamento {
   tipo: TipoModalita;
   titolareUtenteId: number | null;
   titolareNome: string | null;
-  contoAddebitoId: number | null;
-  saldoIniziale: number;
-  /** Data ISO (yyyy-MM-dd). */
-  dataSaldoIniziale: string | null;
+  /** Conto su cui la modalità muove i soldi (qualunque tipo); null = nessun conto, nessun saldo. */
+  contoId: number | null;
+  contoNome: string | null;
+  /** Unico intestatario del conto collegato, se ne ha esattamente uno: pagatore proposto senza titolare. */
+  intestatarioUnicoContoId: number | null;
   icona: string | null;
   ordine: number;
   predefinita: boolean;
@@ -118,12 +119,61 @@ export interface ModalitaPagamentoRichiesta {
   nome: string;
   tipo: TipoModalita;
   titolareUtenteId: number | null;
-  contoAddebitoId: number | null;
+  contoId: number | null;
+  icona: string | null;
+  ordine?: number | null;
+  attiva?: boolean | null;
+}
+
+/** Intestatario di un conto (anche ex membro). */
+export interface IntestatarioConto {
+  utenteId: number;
+  nome: string;
+}
+
+/**
+ * Conto dell'abitazione (dove sono i soldi): senza intestatari è comune, con uno personale,
+ * con più di uno cointestato. Il saldo somma i movimenti di tutte le modalità collegate.
+ */
+export interface Conto {
+  id: number;
+  nome: string;
+  istituto: string | null;
+  intestatari: IntestatarioConto[];
+  saldoIniziale: number;
+  /** Data ISO (yyyy-MM-dd). */
+  dataSaldoIniziale: string | null;
+  icona: string | null;
+  ordine: number;
+  attivo: boolean;
+  /** Modalità collegate (sola lettura). */
+  modalita: { id: number; nome: string; tipo: TipoModalita; attiva: boolean }[];
+}
+
+/** Body di creazione e modifica di un conto: in modifica gli intestatari sono sostituiti. */
+export interface ContoRichiesta {
+  nome: string;
+  istituto: string | null;
+  intestatariUtenteIds: number[];
   saldoIniziale: number;
   dataSaldoIniziale: string | null;
   icona: string | null;
   ordine?: number | null;
-  attiva?: boolean | null;
+  /** `true` in modifica riattiva un conto disattivato. */
+  attivo?: boolean | null;
+}
+
+export interface SaldoConto {
+  id: number;
+  nome: string;
+  intestatari: IntestatarioConto[];
+  saldo: number;
+}
+
+/** Risposta di GET /conti/saldi: conti attivi e totale. */
+export interface SaldiConti {
+  conti: SaldoConto[];
+  totale: number;
 }
 
 /** Fornitore o esercente dell'abitazione (supermercato, negozio, gestore di luce/gas/internet...). */
@@ -293,19 +343,6 @@ export interface Esecuzione {
   /** Bollette registrate dalle ricorrenze collegate a un'utenza (anche se pagate in automatico). */
   bolletteCreate: number;
   ricorrenze: { id: number; nome: string; creati: number; avvisi: string[]; bolletteCreate: number }[];
-}
-
-export interface SaldoModalita {
-  id: number;
-  nome: string;
-  tipo: TipoModalita;
-  saldo: number;
-}
-
-/** Risposta di GET /modalita-pagamento/saldi. */
-export interface Saldi {
-  modalita: SaldoModalita[];
-  totale: number;
 }
 
 export type TipoUtenza = 'Luce' | 'Gas' | 'Acqua' | 'Internet' | 'Telefono' | 'Rifiuti' | 'Condominio' | 'Altro';
