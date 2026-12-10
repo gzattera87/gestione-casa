@@ -1,7 +1,7 @@
 # modalita-pagamento Specification
 
 ## Purpose
-Descrivere i mezzi con cui l'abitazione incassa e paga (conti, carte, contanti, portafogli digitali), con titolare, saldo iniziale e modalità predefinita, e calcolarne il saldo corrente a partire dai movimenti registrati.
+Descrivere i mezzi con cui l'abitazione incassa e paga (conti, carte, contanti, portafogli digitali), con titolare, conto collegato opzionale e modalità predefinita. Le modalità non hanno un saldo proprio: il saldo è calcolato sul conto a cui sono collegate (capability `conti`).
 
 ## Requirements
 
