@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Casa.Tests.Infrastruttura;
 
 namespace Casa.Tests;
@@ -13,8 +15,24 @@ public sealed class AutenticazioneTests(DatabaseFixture database) : ApiTestBase(
         var risposta = await Factory.CreateClient().GetAsync("/health");
 
         Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        var corpo = await risposta.Content.ReadFromJsonAsync<JsonElement>();
         // Senza App:Ambiente si assume produzione.
-        Assert.Contains("\"ambiente\":\"produzione\"", await risposta.Content.ReadAsStringAsync());
+        Assert.Equal("produzione", corpo.GetProperty("ambiente").GetString());
+        var versione = corpo.GetProperty("versione").GetString();
+        Assert.Matches(@"^\d+\.\d+\.\d+\+[0-9A-Za-z.-]+$", versione);
+        // I test sono compilati senza metadati della CI.
+        Assert.Equal($"{VersioneRepository()}+dev", versione);
+    }
+
+    private static string VersioneRepository()
+    {
+        var cartella = new DirectoryInfo(AppContext.BaseDirectory);
+        while (cartella is not null && !File.Exists(Path.Combine(cartella.FullName, "VERSION")))
+        {
+            cartella = cartella.Parent;
+        }
+
+        return File.ReadAllText(Path.Combine(cartella!.FullName, "VERSION")).Trim();
     }
 
     [Fact]

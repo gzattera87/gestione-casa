@@ -1,12 +1,17 @@
 {
   "name": "casa",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "author": "Ionic Framework",
   "homepage": "https://ionicframework.com/",
   "scripts": {
     "ng": "ng",
+    "genera-versione": "node scripts/genera-versione.mjs",
+    "postinstall": "npm run genera-versione",
+    "prestart": "npm run genera-versione",
     "start": "ng serve",
+    "prebuild": "npm run genera-versione",
     "build": "ng build",
+    "prewatch": "npm run genera-versione",
     "watch": "ng build --watch --configuration development",
     "lint": "npm run eslint && npm run typecheck:e2e && npm run prettier -- --check",
     "lint:fix": "npm run eslint -- --fix && npm run prettier -- --write",
@@ -14,6 +19,7 @@
     "prettier": "prettier \"**/*.{ts,html}\"",
     "typecheck:e2e": "tsc -p tsconfig.e2e.json",
     "test": "npm run test:unit && npm run test:e2e",
+    "pretest:unit": "npm run genera-versione",
     "test:unit": "ng test --no-watch",
     "test:unit:watch": "ng test --watch",
     "test:e2e": "playwright test"

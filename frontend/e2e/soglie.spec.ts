@@ -109,7 +109,7 @@ async function prepara(page: Page): Promise<unknown[]> {
     }
     switch (url.pathname) {
       case '/health':
-        return route.fulfill({ json: { status: 'ok', ambiente: 'produzione' } });
+        return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
       case '/api/v1/me':
         return route.fulfill({
           json: {
