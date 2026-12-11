@@ -15,5 +15,11 @@ public class Abitazione : Entita
     /// <summary>Data da cui le uscite entrano nella ripartizione; obbligatoria se attiva.</summary>
     public DateOnly? RipartizioneDal { get; set; }
 
+    /// <summary>Categoria di uscita dei debiti saldati (dare/avere).</summary>
+    public int? CategoriaDebitiId { get; set; }
+
+    /// <summary>Categoria di entrata dei crediti incassati (dare/avere).</summary>
+    public int? CategoriaCreditiId { get; set; }
+
     public List<MembroAbitazione> Membri { get; set; } = [];
 }

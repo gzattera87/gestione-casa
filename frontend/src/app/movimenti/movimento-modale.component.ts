@@ -137,6 +137,9 @@ export class MovimentoModaleComponent implements OnInit {
   readonly salvataggio = signal(false);
   readonly errore = signal<string | null>(null);
 
+  /** Il saldo di una voce dare/avere si vede soltanto: si gestisce dalla sezione Dare/Avere. */
+  readonly solaLettura = computed(() => !!this.movimento()?.daDareAvere);
+
   readonly form = inject(FormBuilder).group({
     tipo: ['Uscita' as TipoMovimento, Validators.required],
     importo: ['', [Validators.required, importoValido]],
@@ -323,6 +326,11 @@ export class MovimentoModaleComponent implements OnInit {
         new FormControl(importo ? scriviImporto(importo) : '', { nonNullable: true }),
       );
     }
+
+    if (this.solaLettura()) {
+      this.form.disable();
+      this.quote.disable();
+    }
   }
 
   /** Scelta della modalità dall'utente (ionChange non scatta per i valori impostati dal codice). */
@@ -405,6 +413,9 @@ export class MovimentoModaleComponent implements OnInit {
   }
 
   async salva(): Promise<void> {
+    if (this.solaLettura()) {
+      return;
+    }
     const v = this.form.getRawValue();
     const giroconto = v.tipo === 'Giroconto';
     const mancante = giroconto ? !v.modalitaDestinazioneId : !v.categoriaId;

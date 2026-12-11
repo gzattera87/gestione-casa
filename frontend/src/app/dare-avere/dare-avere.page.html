@@ -1,0 +1,105 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-title>Dare / Avere</ion-title>
+    <ion-buttons slot="end">
+      <app-stato-offline></app-stato-offline>
+      <app-selettore-abitazione></app-selettore-abitazione>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar>
+    <ion-segment [value]="stato()" (ionChange)="filtra($any($event.detail.value))" aria-label="Stato delle voci">
+      <ion-segment-button value="aperte"><ion-label>Aperte</ion-label></ion-segment-button>
+      <ion-segment-button value="saldate"><ion-label>Saldate</ion-label></ion-segment-button>
+      <ion-segment-button value="tutte"><ion-label>Tutte</ion-label></ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (elenco(); as e) {
+  <ion-card class="totali">
+    <ion-card-content>
+      <div class="totale debiti">
+        <span>Devo</span>
+        <strong>{{ e.totali.debiti | currency: 'EUR' }}</strong>
+      </div>
+      <div class="totale crediti">
+        <span>Mi devono</span>
+        <strong>{{ e.totali.crediti | currency: 'EUR' }}</strong>
+      </div>
+      <div class="totale saldo">
+        <span>Saldo</span>
+        <strong [class.negativo]="e.totali.saldo < 0">{{ e.totali.saldo | currency: 'EUR' }}</strong>
+      </div>
+    </ion-card-content>
+  </ion-card>
+
+  @if (e.voci.length === 0) {
+  <div class="vuoto">
+    <ion-icon aria-hidden="true" name="swap-horizontal"></ion-icon>
+    <ion-text color="medium">
+      <p>{{ stato() === 'saldate' ? 'Nessuna voce saldata.' : 'Nessuna voce. Aggiungine una con il pulsante +.' }}</p>
+    </ion-text>
+  </div>
+  } @else {
+  <ion-list>
+    @for (v of e.voci; track v.id) {
+    <ion-item-sliding #sliding>
+      <ion-item class="voce" [button]="true" [detail]="false" (click)="apri(v)">
+        <ion-label>
+          <h2>{{ v.controparte }}</h2>
+          @if (v.descrizione) {
+          <p>{{ v.descrizione }}</p>
+          }
+          <p>
+            {{ v.data | date: 'd MMM yyyy' }} @if (v.saldata) { · Saldata il {{ v.dataSaldo | date: 'd MMM yyyy' }} · {{
+            v.modalitaSaldoNome }} }
+          </p>
+          <ion-chip [color]="v.tipo === 'Debito' ? 'danger' : 'success'">{{ v.tipo }}</ion-chip>
+        </ion-label>
+        <ion-note slot="end" class="importo">{{ v.importo | currency: 'EUR' }}</ion-note>
+      </ion-item>
+      <ion-item-options side="start">
+        @if (v.saldata) {
+        <ion-item-option class="annulla-saldo" color="medium" (click)="annullaSaldo(v, sliding)">
+          <ion-icon slot="start" name="arrow-undo" aria-hidden="true"></ion-icon>
+          Annulla saldo
+        </ion-item-option>
+        } @else {
+        <ion-item-option class="salda" color="success" (click)="salda(v, sliding)">
+          <ion-icon slot="start" name="checkmark-done" aria-hidden="true"></ion-icon>
+          Saldato
+        </ion-item-option>
+        }
+      </ion-item-options>
+      <ion-item-options side="end">
+        @if (!v.saldata) {
+        <ion-item-option class="modifica" color="primary" (click)="apri(v, sliding)">
+          <ion-icon slot="icon-only" name="create" aria-label="Modifica"></ion-icon>
+        </ion-item-option>
+        }
+        <ion-item-option class="elimina" color="danger" (click)="elimina(v, sliding)">
+          <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+        </ion-item-option>
+      </ion-item-options>
+    </ion-item-sliding>
+    }
+  </ion-list>
+  <ion-note class="suggerimento">
+    Scorri a destra per segnare come saldata o annullare il saldo, a sinistra per modificare o eliminare. Le voci le
+    vedi solo tu.
+  </ion-note>
+  } } @else {
+  <ion-list>
+    @for (i of [1, 2, 3]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 70%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="apri()" aria-label="Nuova voce">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

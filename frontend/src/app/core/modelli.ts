@@ -224,6 +224,8 @@ export interface Movimento {
   modificatoIl: string;
   /** Bolletta pagata con questo movimento: si gestisce dalla scheda Bollette. */
   bollettaId?: number | null;
+  /** Saldo di una voce dare/avere: in sola lettura; assente nei mesi salvati prima del campo. */
+  daDareAvere?: boolean;
   /** Soglie raggiunte: solo nella risposta di creazione e modifica (vuoto o assente altrove). */
   avvisiSoglia?: AvvisoSoglia[];
   /** Ricorrenza che ha generato il movimento (null per i movimenti inseriti a mano). */
@@ -709,4 +711,61 @@ export interface EsitoProva {
 export interface PreferenzeNotifiche {
   promemoriaBollette: boolean;
   giorniPreavviso: 1 | 3 | 7;
+}
+
+/** Debito = devo io; Credito = mi devono. */
+export type TipoVoceDareAvere = 'Debito' | 'Credito';
+
+export type StatoVoceDareAvere = 'aperte' | 'saldate' | 'tutte';
+
+/** Voce dare/avere: personale, la vede solo chi l'ha registrata. */
+export interface VoceDareAvere {
+  id: number;
+  tipo: TipoVoceDareAvere;
+  controparte: string;
+  importo: number;
+  /** Data ISO in cui è nato il debito o il credito. */
+  data: string;
+  descrizione: string | null;
+  saldata: boolean;
+  dataSaldo: string | null;
+  modalitaSaldoId: number | null;
+  modalitaSaldoNome: string | null;
+  movimentoId: number | null;
+  /** Soglie raggiunte: solo nella risposta del saldo. */
+  avvisiSoglia?: AvvisoSoglia[];
+}
+
+/** Risposta di GET /dare-avere: i totali sono sempre quelli delle voci aperte. */
+export interface ElencoDareAvere {
+  voci: VoceDareAvere[];
+  totali: { debiti: number; crediti: number; saldo: number };
+}
+
+export interface VoceDareAvereRichiesta {
+  tipo: TipoVoceDareAvere;
+  controparte: string;
+  importo: number;
+  data: string;
+  descrizione: string | null;
+}
+
+export interface SaldoRichiesta {
+  data: string;
+  modalitaPagamentoId: number;
+}
+
+/** Categorie dei movimenti generati dal saldo. */
+export interface ImpostazioniDareAvere {
+  categoriaDebitiId: number | null;
+  categoriaDebitiNome: string | null;
+  categoriaDebitiAttiva: boolean | null;
+  categoriaCreditiId: number | null;
+  categoriaCreditiNome: string | null;
+  categoriaCreditiAttiva: boolean | null;
+}
+
+export interface ImpostazioniDareAvereRichiesta {
+  categoriaDebitiId: number | null;
+  categoriaCreditiId: number | null;
 }

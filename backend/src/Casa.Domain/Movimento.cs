@@ -63,4 +63,7 @@ public class Movimento : Entita, IDiAbitazione
 
     /// <summary>Quote dei membri fissate al salvataggio; vuote se <see cref="Divisione"/> è null.</summary>
     public List<QuotaMovimento> Quote { get; set; } = [];
+
+    /// <summary>Voce dare/avere saldata con questo movimento: si elimina solo annullando il saldo.</summary>
+    public VoceDareAvere? VoceDareAvere { get; set; }
 }

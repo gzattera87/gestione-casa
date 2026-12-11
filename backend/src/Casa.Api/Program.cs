@@ -7,6 +7,7 @@ using Casa.Api.Autenticazione;
 using Casa.Api.Bollette;
 using Casa.Api.Comune;
 using Casa.Api.Dashboard;
+using Casa.Api.DareAvere;
 using Casa.Api.Importazioni;
 using Casa.Api.Movimenti;
 using Casa.Api.Notifiche;
@@ -63,6 +64,7 @@ builder.Services.AddSingleton<IModuloAbitazione, Casa.Api.Ripartizione.ContiEndp
 builder.Services.AddSingleton<IModuloAbitazione, RegolamentiEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, ImportazioneEndpoints>();
 builder.Services.AddSingleton<IModuloAbitazione, PreferenzeNotificheEndpoints>();
+builder.Services.AddSingleton<IModuloAbitazione, DareAvereEndpoints>();
 
 // Importazione Excel: i file (max 1 MB) restano in memoria, senza file temporanei su disco.
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>

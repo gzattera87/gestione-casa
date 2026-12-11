@@ -36,7 +36,9 @@ public sealed record MovimentoDto(
     DivisioneSpesa? Divisione = null,
     int? FornitoreId = null,
     string? FornitoreNome = null,
-    bool ImportoNascosto = false)
+    bool ImportoNascosto = false,
+    // Saldo di una voce dare/avere: l'Id della voce non si espone, è personale.
+    bool DaDareAvere = false)
 {
     /// <summary>Quote dei membri se l'uscita è ripartita, in ordine di <c>UtenteId</c>.</summary>
     public List<QuotaMovimentoDto> Quote { get; init; } = [];
@@ -270,6 +272,10 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         {
             return CollegatoABolletta("modificarlo");
         }
+        if (await DiVoceDareAvereAsync(db, id, utenteCorrente.Id, ct))
+        {
+            return CollegatoADareAvere("modificarlo");
+        }
 
         var errori = await VerificaRiferimentiAsync(db, richiesta, movimento, utenteCorrente.Id, ct);
         if (errori.Count > 0)
@@ -299,6 +305,10 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
         {
             return CollegatoABolletta("eliminarlo");
         }
+        if (await DiVoceDareAvereAsync(db, id, utenteCorrente.Id, ct))
+        {
+            return CollegatoADareAvere("eliminarlo");
+        }
 
         // Il vincolo FK della bolletta impedisce comunque di eliminare un movimento pagato nel frattempo.
         var eliminati = await db.Movimenti
@@ -315,6 +325,15 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
     private static ProblemHttpResult CollegatoABolletta(string azione) =>
         Problemi.Conflitto(
             $"Il movimento è il pagamento di una bolletta: per {azione} modifica la bolletta o annullane il pagamento dalla scheda Bollette.");
+
+    /// <summary>Solo tra i movimenti visibili: un'entrata di altri resta un 404.</summary>
+    private static Task<bool> DiVoceDareAvereAsync(CasaDbContext db, int id, int utenteId, CancellationToken ct) =>
+        db.Movimenti.Where(VisibilitaEntrate.Visibile(utenteId))
+            .AnyAsync(x => x.Id == id && x.VoceDareAvere != null, ct);
+
+    private static ProblemHttpResult CollegatoADareAvere(string azione) =>
+        Problemi.Conflitto(
+            $"Il movimento è il saldo di una voce dare/avere: per {azione} annulla il saldo dalla sezione Dare/Avere.");
 
     /// <summary>In modifica si accettano le anagrafiche disattivate già associate al movimento.</summary>
     private static Task<Dictionary<string, string[]>> VerificaRiferimentiAsync(
@@ -384,7 +403,8 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             x.Divisione,
             x.FornitoreId,
             x.Fornitore == null ? null : x.Fornitore.Nome,
-            x.Categoria != null && x.Categoria.ImportoNascosto)
+            x.Categoria != null && x.Categoria.ImportoNascosto,
+            x.VoceDareAvere != null)
         {
             Quote = x.Quote
                 .OrderBy(q => q.UtenteId)

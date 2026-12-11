@@ -26,6 +26,10 @@ export const routes: Routes = [
         runGuardsAndResolvers: 'always',
       },
       {
+        path: 'dare-avere',
+        loadComponent: () => import('../dare-avere/dare-avere.page').then((m) => m.DareAverePage),
+      },
+      {
         path: 'dashboard',
         loadComponent: () => import('../dashboard/dashboard.page').then((m) => m.DashboardPage),
       },
@@ -53,6 +57,11 @@ export const routes: Routes = [
         path: 'impostazioni/abitazioni/:id/ripartizione',
         loadComponent: () =>
           import('../ripartizione/impostazioni-ripartizione.page').then((m) => m.ImpostazioniRipartizionePage),
+      },
+      {
+        path: 'impostazioni/abitazioni/:id/dare-avere',
+        loadComponent: () =>
+          import('../dare-avere/impostazioni-dare-avere.page').then((m) => m.ImpostazioniDareAverePage),
       },
       {
         path: 'impostazioni/categorie',

@@ -403,8 +403,9 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
       await toast.present();
       return;
     }
-    if (movimento && !navigator.onLine) {
-      // Offline si inseriscono nuovi movimenti, non si modificano quelli già sul server.
+    if (movimento && !movimento.daDareAvere && !navigator.onLine) {
+      // Offline si inseriscono nuovi movimenti, non si modificano quelli già sul server
+      // (il saldo di una voce dare/avere si apre in sola lettura).
       await this.mostraErrore(new ServeConnessione());
       return;
     }
