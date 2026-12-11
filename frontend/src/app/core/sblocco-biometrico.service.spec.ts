@@ -4,8 +4,8 @@ import { Preferences } from '@capacitor/preferences';
 import { vi } from 'vitest';
 
 import { AuthService } from './auth.service';
-import { SbloccoBiometricoService, eDispositivoMobile } from './sblocco-biometrico.service';
-import { CHIAVE_SBLOCCO } from './sblocco-config';
+import { SbloccoBiometricoService, type TimeoutBlocco, eDispositivoMobile } from './sblocco-biometrico.service';
+import { CHIAVE_NASCOSTO, CHIAVE_SBLOCCO, cancellaConfigSblocco } from './sblocco-config';
 import { aBase64Url } from './webauthn';
 
 const ID = new Uint8Array([7, 7, 7]);
@@ -34,15 +34,16 @@ describe('SbloccoBiometricoService', () => {
     return TestBed.inject(SbloccoBiometricoService);
   }
 
-  async function salvaConfig(uid: string): Promise<void> {
+  async function salvaConfig(uid: string, timeoutMinuti?: TimeoutBlocco): Promise<void> {
     await Preferences.set({
       key: CHIAVE_SBLOCCO,
-      value: JSON.stringify({ uid, credentialId: aBase64Url(ID), attivatoIl: '2026-12-08T00:00:00Z' }),
+      value: JSON.stringify({ uid, credentialId: aBase64Url(ID), attivatoIl: '2026-12-08T00:00:00Z', timeoutMinuti }),
     });
   }
 
   beforeEach(async () => {
     await Preferences.clear();
+    localStorage.removeItem(CHIAVE_NASCOSTO);
     utente.set({ uid: 'uid-mario', email: 'mario@example.com', displayName: 'Mario' });
     piattaformaDisponibile = true;
     create = vi.fn();
@@ -115,6 +116,67 @@ describe('SbloccoBiometricoService', () => {
 
       expect(s.attivo()).toBe(false);
       expect((await Preferences.get({ key: CHIAVE_SBLOCCO })).value).toBeNull();
+    });
+  });
+
+  describe('tempo di blocco', () => {
+    it('configurazione senza il campo: 5 minuti', async () => {
+      await salvaConfig('uid-mario');
+      const s = imposta();
+      await s.inizializza();
+      expect(s.timeoutMinuti()).toBe(5);
+    });
+
+    it('la scelta resta salvata anche per una nuova istanza', async () => {
+      await salvaConfig('uid-mario');
+      const prima = imposta();
+      await prima.inizializza();
+      await prima.impostaTimeout(15);
+      expect(prima.timeoutMinuti()).toBe(15);
+
+      TestBed.resetTestingModule();
+      const dopo = imposta();
+      await dopo.inizializza();
+      expect(dopo.timeoutMinuti()).toBe(15);
+    });
+  });
+
+  describe('ricarica dopo un uscita in background', () => {
+    async function avvia(assenzaMs: number, timeout?: TimeoutBlocco): Promise<SbloccoBiometricoService> {
+      await salvaConfig('uid-mario', timeout);
+      localStorage.setItem(CHIAVE_NASCOSTO, String(Date.now() - assenzaMs));
+      const s = imposta();
+      await s.inizializza();
+      return s;
+    }
+
+    it('entro il tempo di blocco parte sbloccata e consuma l uscita', async () => {
+      const s = await avvia(2 * 60_000);
+      expect(s.bloccato()).toBe(false);
+      expect(await s.attendiSblocco()).toBe(true);
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBeNull();
+    });
+
+    it('oltre il tempo di blocco parte bloccata e consuma l uscita', async () => {
+      const s = await avvia(6 * 60_000);
+      expect(s.bloccato()).toBe(true);
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBeNull();
+    });
+
+    it('usa il tempo di blocco scelto', async () => {
+      const s = await avvia(10 * 60_000, 15);
+      expect(s.bloccato()).toBe(false);
+    });
+
+    it('con l orologio spostato indietro parte bloccata', async () => {
+      const s = await avvia(-60_000);
+      expect(s.bloccato()).toBe(true);
+    });
+
+    it('la pulizia della configurazione rimuove l uscita', async () => {
+      localStorage.setItem(CHIAVE_NASCOSTO, String(Date.now()));
+      await cancellaConfigSblocco();
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBeNull();
     });
   });
 
@@ -227,8 +289,8 @@ describe('SbloccoBiometricoService', () => {
       Object.defineProperty(document, 'visibilityState', { get: () => visibilita, configurable: true });
     });
 
-    async function sbloccato(): Promise<SbloccoBiometricoService> {
-      await salvaConfig('uid-mario');
+    async function sbloccato(timeout?: TimeoutBlocco): Promise<SbloccoBiometricoService> {
+      await salvaConfig('uid-mario', timeout);
       get.mockResolvedValue(asserzione());
       const s = imposta();
       await s.inizializza();
@@ -237,30 +299,95 @@ describe('SbloccoBiometricoService', () => {
       return s;
     }
 
-    it('dopo 59 secondi non si blocca', async () => {
-      const s = await sbloccato();
+    function assenza(ms: number): void {
       cambia('hidden');
-      vi.advanceTimersByTime(59_000);
+      vi.advanceTimersByTime(ms);
       cambia('visible');
+    }
+
+    it('con il predefinito, dopo 4 minuti non si blocca', async () => {
+      const s = await sbloccato();
+      assenza(4 * 60_000);
       expect(s.bloccato()).toBe(false);
     });
 
-    it('dopo 61 secondi si blocca', async () => {
+    it('con il predefinito, dopo 6 minuti si blocca', async () => {
       const s = await sbloccato();
-      cambia('hidden');
-      vi.advanceTimersByTime(61_000);
-      cambia('visible');
+      assenza(6 * 60_000);
       expect(s.bloccato()).toBe(true);
+    });
+
+    it('con "Subito" qualsiasi assenza blocca', async () => {
+      const s = await sbloccato(0);
+      assenza(1);
+      expect(s.bloccato()).toBe(true);
+    });
+
+    it('con 15 minuti si blocca solo oltre i 15 minuti', async () => {
+      const s = await sbloccato(15);
+      assenza(14 * 60_000);
+      expect(s.bloccato()).toBe(false);
+      assenza(16 * 60_000);
+      expect(s.bloccato()).toBe(true);
+    });
+
+    it('salva il primo istante di uscita e lo rimuove al ritorno', async () => {
+      const s = await sbloccato();
+      const uscita = String(Date.now());
+      cambia('hidden');
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBe(uscita);
+
+      vi.advanceTimersByTime(1_000);
+      cambia('hidden');
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBe(uscita);
+
+      cambia('visible');
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBeNull();
+      expect(s.bloccato()).toBe(false);
+    });
+
+    it('l hidden di una ricarica a pagina visibile non conta come uscita', async () => {
+      await sbloccato();
+
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
+      cambia('hidden');
+
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBeNull();
+    });
+
+    it('da bloccata non registra l uscita: una ricarica non salta la verifica', async () => {
+      await salvaConfig('uid-mario');
+      const s = imposta();
+      await s.inizializza();
+
+      cambia('hidden');
+
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBeNull();
+    });
+
+    it('il prompt di sistema durante lo sblocco non conta come uscita', async () => {
+      await salvaConfig('uid-mario', 0);
+      get.mockImplementation(async () => {
+        cambia('hidden');
+        cambia('visible');
+        return asserzione();
+      });
+      const s = imposta();
+      await s.inizializza();
+
+      expect(await s.sblocca()).toBe(true);
+
+      expect(s.bloccato()).toBe(false);
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBeNull();
     });
 
     it('senza sblocco attivo non si blocca mai', async () => {
       const s = imposta();
       await s.inizializza();
       vi.useFakeTimers();
-      cambia('hidden');
-      vi.advanceTimersByTime(120_000);
-      cambia('visible');
+      assenza(60 * 60_000);
       expect(s.bloccato()).toBe(false);
+      expect(localStorage.getItem(CHIAVE_NASCOSTO)).toBeNull();
     });
   });
 });

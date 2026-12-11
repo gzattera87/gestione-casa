@@ -33,6 +33,8 @@ describe('ImpostazioniPage: sblocco biometrico', () => {
     inizializza: vi.fn().mockResolvedValue(undefined),
     attiva: vi.fn(),
     disattiva: vi.fn().mockResolvedValue(undefined),
+    timeoutMinuti: signal(5),
+    impostaTimeout: vi.fn().mockResolvedValue(undefined),
   };
   const toast = { create: vi.fn().mockResolvedValue({ present: vi.fn() }) };
 
@@ -83,6 +85,29 @@ describe('ImpostazioniPage: sblocco biometrico', () => {
     const toggle = crea().el.querySelector('ion-toggle.sblocco-biometrico') as HTMLIonToggleElement | null;
     expect(toggle).not.toBeNull();
     expect(toggle!.checked).toBe(false);
+  });
+
+  it('a sblocco spento non mostra la scelta del tempo di blocco', () => {
+    disponibile.set(true);
+    expect(crea().el.querySelector('ion-select.tempo-blocco')).toBeNull();
+  });
+
+  it('a sblocco attivo mostra il tempo di blocco, 5 minuti', () => {
+    disponibile.set(true);
+    attivo.set(true);
+    const select = crea().el.querySelector('ion-select.tempo-blocco') as HTMLIonSelectElement | null;
+    expect(select).not.toBeNull();
+    expect(select!.value).toBe(5);
+  });
+
+  it('cambiare il tempo di blocco lo salva', () => {
+    disponibile.set(true);
+    attivo.set(true);
+    const select = crea().el.querySelector('ion-select.tempo-blocco')!;
+
+    select.dispatchEvent(new CustomEvent('ionChange', { detail: { value: 15 } }));
+
+    expect(sblocco.impostaTimeout).toHaveBeenCalledWith(15);
   });
 
   it('attivazione riuscita mostra una conferma', async () => {

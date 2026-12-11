@@ -46,11 +46,27 @@
       >
         <ion-label>
           <h2>Sblocco con impronta / Face ID</h2>
-          <p>Chiede la biometria all'apertura dell'app</p>
+          <p>Chiede la biometria all'apertura e dopo un'assenza</p>
         </ion-label>
       </ion-toggle>
     </ion-item>
-    }
+    @if (sbloccoAttivo()) {
+    <ion-item>
+      <ion-select
+        class="tempo-blocco"
+        label="Blocca dopo"
+        interface="popover"
+        [value]="timeoutMinuti()"
+        (ionChange)="cambiaTimeout($event)"
+      >
+        <ion-select-option [value]="0">Subito</ion-select-option>
+        <ion-select-option [value]="1">1 minuto</ion-select-option>
+        <ion-select-option [value]="5">5 minuti</ion-select-option>
+        <ion-select-option [value]="15">15 minuti</ion-select-option>
+        <ion-select-option [value]="30">30 minuti</ion-select-option>
+      </ion-select>
+    </ion-item>
+    } }
   </ion-list>
 
   <app-notifiche-impostazioni></app-notifiche-impostazioni>

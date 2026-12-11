@@ -10,10 +10,13 @@ import {
   IonLabel,
   IonList,
   IonListHeader,
+  IonSelect,
+  IonSelectOption,
   IonSkeletonText,
   IonTitle,
   IonToggle,
   IonToolbar,
+  type SelectCustomEvent,
   type ToggleCustomEvent,
   ToastController,
 } from '@ionic/angular';
@@ -36,7 +39,7 @@ import { AuthService } from '../core/auth.service';
 import { ArchivioUtenteService } from '../core/offline/archivio-locale';
 import { CodaMovimentiService } from '../core/offline/coda-movimenti.service';
 import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
-import { SbloccoBiometricoService } from '../core/sblocco-biometrico.service';
+import { SbloccoBiometricoService, type TimeoutBlocco } from '../core/sblocco-biometrico.service';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
@@ -58,6 +61,8 @@ import { NotificheImpostazioniComponent } from './notifiche-impostazioni.compone
     IonLabel,
     IonSkeletonText,
     IonToggle,
+    IonSelect,
+    IonSelectOption,
     RouterLink,
     SelettoreAbitazioneComponent,
     StatoOfflineComponent,
@@ -80,6 +85,7 @@ export class ImpostazioniPage {
   readonly abitazione = this.abitazioneCorrente.abitazione;
   readonly biometriaDisponibile = this.sblocco.disponibile;
   readonly sbloccoAttivo = this.sblocco.attivo;
+  readonly timeoutMinuti = this.sblocco.timeoutMinuti;
   readonly inCorso = signal(false);
 
   constructor() {
@@ -105,6 +111,10 @@ export class ImpostazioniPage {
     } finally {
       this.inCorso.set(false);
     }
+  }
+
+  async cambiaTimeout(evento: SelectCustomEvent<TimeoutBlocco>): Promise<void> {
+    await this.sblocco.impostaTimeout(evento.detail.value);
   }
 
   /**
