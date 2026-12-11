@@ -1,14 +1,18 @@
 <ion-header>
   <ion-toolbar>
     <ion-buttons slot="start">
-      <ion-button (click)="annulla()">Annulla</ion-button>
+      <ion-button (click)="annulla()">{{ solaLettura() ? 'Chiudi' : 'Annulla' }}</ion-button>
     </ion-buttons>
-    <ion-title>{{ movimento() || inCoda() ? 'Modifica movimento' : 'Nuovo movimento' }}</ion-title>
-    <ion-buttons slot="end">
-      <ion-button [strong]="true" [disabled]="salvataggio() || divisioneIncompleta()" (click)="salva()"
-        >Salva</ion-button
-      >
-    </ion-buttons>
+    <ion-title>{{
+      solaLettura() ? 'Movimento' : movimento() || inCoda() ? 'Modifica movimento' : 'Nuovo movimento'
+    }}</ion-title>
+    @if (!solaLettura()) {
+      <ion-buttons slot="end">
+        <ion-button [strong]="true" [disabled]="salvataggio() || divisioneIncompleta()" (click)="salva()"
+          >Salva</ion-button
+        >
+      </ion-buttons>
+    }
   </ion-toolbar>
   <ion-toolbar>
     <ion-segment [formControl]="form.controls.tipo" aria-label="Tipo di movimento">
@@ -20,6 +24,12 @@
 </ion-header>
 
 <ion-content>
+  @if (solaLettura()) {
+    <ion-note class="ion-padding da-dare-avere" style="display: block"
+      >Generato dal saldo di una voce dare/avere: per modificarlo o eliminarlo annulla il saldo dalla sezione
+      Dare/Avere.</ion-note
+    >
+  }
   <form [formGroup]="form" (ngSubmit)="salva()">
     <ion-list [inset]="true">
       <ion-item>

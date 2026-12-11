@@ -2,7 +2,7 @@ import { Component, type OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { pieChart, receipt, settings, swapVertical } from 'ionicons/icons';
+import { pieChart, receipt, settings, swapHorizontal, swapVertical } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { NotificheService } from '../core/notifiche.service';
@@ -23,7 +23,7 @@ export class TabsPage implements OnInit {
   readonly errore = signal<string | null>(null);
 
   constructor() {
-    addIcons({ swapVertical, receipt, pieChart, settings });
+    addIcons({ swapVertical, receipt, swapHorizontal, pieChart, settings });
   }
 
   ngOnInit(): void {

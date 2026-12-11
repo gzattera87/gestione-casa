@@ -1,0 +1,64 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ voce() ? 'Modifica voce' : 'Nuova voce' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar>
+    <ion-segment [formControl]="form.controls.tipo" aria-label="Debito o credito">
+      <ion-segment-button value="Debito"><ion-label>Debito (devo io)</ion-label></ion-segment-button>
+      <ion-segment-button value="Credito"><ion-label>Credito (mi devono)</ion-label></ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="controparte"
+          label="Controparte"
+          labelPlacement="stacked"
+          placeholder="Nome della persona"
+          [maxlength]="80"
+          autocomplete="off"
+          (ionInput)="cerca($any($event.detail.value) ?? '')"
+        ></ion-input>
+      </ion-item>
+      @for (c of suggerimenti(); track c) {
+        <ion-item class="suggerimento" [button]="true" [detail]="false" (click)="scegli(c)">
+          <ion-label color="primary">{{ c }}</ion-label>
+        </ion-item>
+      }
+      <ion-item>
+        <ion-input
+          formControlName="importo"
+          label="Importo (€)"
+          labelPlacement="stacked"
+          inputmode="decimal"
+          placeholder="0,00"
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input formControlName="data" type="date" label="Data" labelPlacement="stacked"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="descrizione"
+          label="Descrizione"
+          labelPlacement="stacked"
+          placeholder="Facoltativa"
+          [maxlength]="200"
+        ></ion-input>
+      </ion-item>
+    </ion-list>
+  </form>
+  @if (errore(); as messaggio) {
+    <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+  }
+</ion-content>

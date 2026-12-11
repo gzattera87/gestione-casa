@@ -1,0 +1,65 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="'/tabs/impostazioni/abitazioni/' + id()" text="Abitazione"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Dare / Avere</ion-title>
+    @if (amministratore()) {
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  @if (impostazioni()) {
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-select
+          formControlName="categoriaDebitiId"
+          class="debiti"
+          label="Debiti saldati"
+          interface="action-sheet"
+          placeholder="Nessuna"
+        >
+          <ion-select-option [value]="null">Nessuna</ion-select-option>
+          @for (c of categorieDebiti(); track c.id) {
+          <ion-select-option [value]="c.id">{{ c.nome }}{{ c.attiva ? '' : ' (disattivata)' }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-select
+          formControlName="categoriaCreditiId"
+          class="crediti"
+          label="Crediti incassati"
+          interface="action-sheet"
+          placeholder="Nessuna"
+        >
+          <ion-select-option [value]="null">Nessuna</ion-select-option>
+          @for (c of categorieCrediti(); track c.id) {
+          <ion-select-option [value]="c.id">{{ c.nome }}{{ c.attiva ? '' : ' (disattivata)' }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+    </ion-list>
+  </form>
+  <ion-note class="ion-padding-horizontal" style="display: block">
+    Quando un debito viene saldato si registra un'uscita nella prima categoria; quando un credito viene incassato,
+    un'entrata nella seconda. Cambiandole, i movimenti già registrati restano dove sono.
+  </ion-note>
+
+  @if (!amministratore()) {
+  <ion-note class="ion-padding sola-lettura" style="display: block" color="medium"
+    >Solo un Amministratore può modificare queste categorie.</ion-note
+  >
+  } } @else if (!errore()) {
+  <ion-list [inset]="true">
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+  </ion-list>
+  } @if (errore(); as messaggio) {
+  <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+  }
+</ion-content>

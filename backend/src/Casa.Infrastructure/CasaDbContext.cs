@@ -32,6 +32,7 @@ public class CasaDbContext(
     public DbSet<Regolamento> Regolamenti => Set<Regolamento>();
     public DbSet<DispositivoNotifiche> DispositiviNotifiche => Set<DispositivoNotifiche>();
     public DbSet<PromemoriaInviato> PromemoriaInviati => Set<PromemoriaInviato>();
+    public DbSet<VoceDareAvere> VociDareAvere => Set<VoceDareAvere>();
 
     /// <summary>
     /// Id usato dal filtro globale. Null se nessuna abitazione è impostata: in quel caso

@@ -30,6 +30,12 @@ namespace Casa.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CategoriaCreditiId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CategoriaDebitiId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("CreatoIl")
                         .HasColumnType("timestamptz");
 
@@ -54,6 +60,10 @@ namespace Casa.Infrastructure.Migrations
                         .HasColumnType("date");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Id", "CategoriaCreditiId");
+
+                    b.HasIndex("Id", "CategoriaDebitiId");
 
                     b.ToTable("Abitazione", t =>
                         {
@@ -1095,6 +1105,85 @@ namespace Casa.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Casa.Domain.VoceDareAvere", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AbitazioneId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Controparte")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("CreatoDaUtenteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Descrizione")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal>("Importo")
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTimeOffset>("ModificatoIl")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int?>("MovimentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<short>("Tipo")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatoDaUtenteId");
+
+                    b.HasIndex("MovimentoId")
+                        .IsUnique()
+                        .HasFilter("\"MovimentoId\" IS NOT NULL");
+
+                    b.HasIndex("AbitazioneId", "MovimentoId")
+                        .IsUnique();
+
+                    b.HasIndex("AbitazioneId", "CreatoDaUtenteId", "Data");
+
+                    b.ToTable("VoceDareAvere", t =>
+                        {
+                            t.HasCheckConstraint("CK_VoceDareAvere_Controparte", "length(btrim(\"Controparte\")) > 0");
+
+                            t.HasCheckConstraint("CK_VoceDareAvere_Importo", "\"Importo\" > 0");
+
+                            t.HasCheckConstraint("CK_VoceDareAvere_Tipo", "\"Tipo\" IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Casa.Domain.Abitazione", b =>
+                {
+                    b.HasOne("Casa.Domain.Categoria", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "CategoriaCreditiId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Casa.Domain.Categoria", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "CategoriaDebitiId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
             modelBuilder.Entity("Casa.Domain.Bolletta", b =>
                 {
                     b.HasOne("Casa.Domain.Abitazione", null)
@@ -1540,6 +1629,31 @@ namespace Casa.Infrastructure.Migrations
                     b.Navigation("ModalitaPagamento");
                 });
 
+            modelBuilder.Entity("Casa.Domain.VoceDareAvere", b =>
+                {
+                    b.HasOne("Casa.Domain.Abitazione", null)
+                        .WithMany()
+                        .HasForeignKey("AbitazioneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Utente", "CreatoDa")
+                        .WithMany()
+                        .HasForeignKey("CreatoDaUtenteId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Casa.Domain.Movimento", "Movimento")
+                        .WithOne("VoceDareAvere")
+                        .HasForeignKey("Casa.Domain.VoceDareAvere", "AbitazioneId", "MovimentoId")
+                        .HasPrincipalKey("Casa.Domain.Movimento", "AbitazioneId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("CreatoDa");
+
+                    b.Navigation("Movimento");
+                });
+
             modelBuilder.Entity("Casa.Domain.Abitazione", b =>
                 {
                     b.Navigation("Membri");
@@ -1562,6 +1676,8 @@ namespace Casa.Infrastructure.Migrations
                     b.Navigation("Bolletta");
 
                     b.Navigation("Quote");
+
+                    b.Navigation("VoceDareAvere");
                 });
 
             modelBuilder.Entity("Casa.Domain.Utente", b =>

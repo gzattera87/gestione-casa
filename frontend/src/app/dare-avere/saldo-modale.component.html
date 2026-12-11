@@ -1,0 +1,69 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ debito() ? 'Salda debito' : 'Incassa credito' }}</ion-title>
+    @if (categoria()) {
+      <ion-buttons slot="end">
+        <ion-button [strong]="true" [disabled]="salvataggio()" (click)="conferma()">Conferma</ion-button>
+      </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-list [inset]="true">
+    <ion-item lines="none">
+      <ion-label>
+        <h2>{{ voce().controparte }}</h2>
+        <p>{{ debito() ? 'Devo pagare' : 'Mi deve' }}</p>
+      </ion-label>
+      <ion-note slot="end">
+        <strong>{{ voce().importo | currency: 'EUR' }}</strong>
+      </ion-note>
+    </ion-item>
+  </ion-list>
+
+  @if (categoria(); as c) {
+    <form [formGroup]="form" (ngSubmit)="conferma()">
+      <ion-list [inset]="true">
+        <ion-item>
+          <ion-input formControlName="data" type="date" label="Data del saldo" labelPlacement="stacked"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-select
+            formControlName="modalitaPagamentoId"
+            [label]="debito() ? 'Pagato con' : 'Incassato su'"
+            interface="action-sheet"
+            placeholder="Scegli"
+            appLookupNuovo="modalita"
+            (creata)="modalitaNuove.update((l) => [...l, $any($event)])"
+          >
+            @for (m of modalitaProposte(); track m.id) {
+              <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
+            }
+            <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
+          </ion-select>
+        </ion-item>
+      </ion-list>
+    </form>
+    <ion-note class="ion-padding-horizontal" style="display: block">
+      Verrà registrato un movimento di {{ debito() ? 'uscita' : 'entrata' }} su "{{ c.nome }}". Per eliminarlo annulla
+      il saldo.
+    </ion-note>
+  } @else {
+    <ion-note color="warning" class="ion-padding non-configurata" role="alert" style="display: block">
+      La categoria per i {{ debito() ? 'debiti' : 'crediti' }} non è configurata o è disattivata.
+      {{ amministratore() ? '' : 'Chiedi a un Amministratore di impostarla nelle impostazioni dare/avere.' }}
+    </ion-note>
+    @if (amministratore()) {
+      <ion-button class="ion-padding-horizontal configura" expand="block" (click)="configura()"
+        >Configura le categorie</ion-button
+      >
+    }
+  }
+  @if (errore(); as messaggio) {
+    <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+  }
+</ion-content>

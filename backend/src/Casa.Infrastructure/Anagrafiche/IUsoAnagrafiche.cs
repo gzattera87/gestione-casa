@@ -27,7 +27,9 @@ public sealed class UsoAnagraficheMovimenti(CasaDbContext db) : IUsoAnagrafiche
 {
     public async Task<bool> CategoriaUsataAsync(int categoriaId, CancellationToken cancellationToken) =>
         await db.Movimenti.AnyAsync(m => m.CategoriaId == categoriaId, cancellationToken)
-        || await db.MovimentiRicorrenti.AnyAsync(r => r.CategoriaId == categoriaId, cancellationToken);
+        || await db.MovimentiRicorrenti.AnyAsync(r => r.CategoriaId == categoriaId, cancellationToken)
+        || await db.Abitazioni.AnyAsync(
+            a => a.CategoriaDebitiId == categoriaId || a.CategoriaCreditiId == categoriaId, cancellationToken);
 
     public async Task<bool> ModalitaPagamentoUsataAsync(int modalitaPagamentoId, CancellationToken cancellationToken) =>
         await db.Movimenti.AnyAsync(

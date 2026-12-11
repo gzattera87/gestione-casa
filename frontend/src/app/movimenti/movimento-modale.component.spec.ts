@@ -108,6 +108,32 @@ describe('MovimentoModaleComponent', () => {
 
   afterEach(() => onLine.mockRestore());
 
+  it('un saldo dare/avere è in sola lettura con la nota e non si salva', async () => {
+    const fixture = TestBed.createComponent(MovimentoModaleComponent);
+    fixture.componentRef.setInput('categorie', CATEGORIE);
+    fixture.componentRef.setInput('modalita', MODALITA);
+    fixture.componentRef.setInput('movimento', {
+      id: 8,
+      tipo: 'Uscita',
+      data: '2027-02-10',
+      importo: 50,
+      categoriaId: 1,
+      modalitaPagamentoId: 10,
+      modalitaDestinazioneId: null,
+      descrizione: 'Debito verso Paolo',
+      daDareAvere: true,
+    } as Movimento);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    await fixture.componentInstance.salva();
+
+    expect(fixture.componentInstance.form.disabled).toBe(true);
+    expect(el.querySelector('.da-dare-avere')?.textContent).toContain('Generato dal saldo di una voce dare/avere');
+    expect([...el.querySelectorAll('ion-button')].some((b) => b.textContent?.includes('Salva'))).toBe(false);
+    expect(servizio.modifica).not.toHaveBeenCalled();
+  });
+
   describe('offline', () => {
     it('Spesa al supermercato senza rete: in coda con il messaggio dedicato', async () => {
       onLine.mockReturnValue(false);
