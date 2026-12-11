@@ -107,10 +107,11 @@ describe('ContiAnagraficaPage', () => {
       'Cointestato · Mario, Anna',
       'Comune della casa',
     ]);
-    const saldi = fixture.nativeElement.querySelectorAll('.conto ion-note.saldo') as NodeListOf<HTMLElement>;
+    const saldi = fixture.nativeElement.querySelectorAll('.conto ion-note.saldo') as NodeListOf<HTMLIonNoteElement>;
     expect(saldi).toHaveLength(3);
-    expect(saldi[0].getAttribute('color')).toBeNull();
-    expect(saldi[1].getAttribute('color')).toBe('danger');
+    // La proprietà è immediata; l'attributo lo scrive Ionic al render, in modo asincrono.
+    expect(saldi[0].color).toBeUndefined();
+    expect(saldi[1].color).toBe('danger');
     expect(testi(fixture, '.saldo.totale')[0]).toMatch(/1[.,]049[.,]50/);
     expect(fixture.nativeElement.querySelector('.banner-cache')).toBeNull();
   });
