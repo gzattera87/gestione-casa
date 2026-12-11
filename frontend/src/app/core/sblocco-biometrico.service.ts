@@ -1,17 +1,20 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Preferences } from '@capacitor/preferences';
 
 import { AuthService } from './auth.service';
-import { CHIAVE_SBLOCCO, cancellaConfigSblocco } from './sblocco-config';
+import { CHIAVE_NASCOSTO, CHIAVE_SBLOCCO, cancellaConfigSblocco } from './sblocco-config';
 import { creaCredenziale, verificaCredenziale } from './webauthn';
 
-/** Dopo quanto tempo in background l'app si blocca di nuovo. */
-export const SOGLIA_BACKGROUND_MS = 60_000;
+/** Minuti in background dopo i quali l'app si blocca di nuovo (0 = subito). */
+export type TimeoutBlocco = 0 | 1 | 5 | 15 | 30;
+
+const TIMEOUT_PREDEFINITO: TimeoutBlocco = 5;
 
 interface ConfigSblocco {
   uid: string;
   credentialId: string;
   attivatoIl: string;
+  timeoutMinuti?: TimeoutBlocco;
 }
 
 type NavigatorMobile = Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> & {
@@ -55,6 +58,10 @@ export class SbloccoBiometricoService {
   private inizializzazione: Promise<void> | null = null;
   private inAttesa: ((sbloccato: boolean) => void)[] = [];
   private nascostoIl: number | null = null;
+  /** Il prompt biometrico di sistema può nascondere l'app: non è un'uscita. */
+  private verificaInCorso = false;
+  /** La pagina sta per essere ricaricata o chiusa. */
+  private inScaricamento = false;
 
   /** L'opzione si può offrire su questo dispositivo. */
   readonly disponibile = this._disponibile.asReadonly();
@@ -65,6 +72,8 @@ export class SbloccoBiometricoService {
     return !!config && !!utente && config.uid === utente.uid;
   });
   readonly bloccato = this._bloccato.asReadonly();
+  /** Tempo di blocco scelto su questo dispositivo. */
+  readonly timeoutMinuti = computed(() => this.config()?.timeoutMinuti ?? TIMEOUT_PREDEFINITO);
 
   constructor() {
     // Logout, da qualsiasi punto dell'app: lo sblocco si disattiva sul dispositivo.
@@ -75,7 +84,15 @@ export class SbloccoBiometricoService {
         void cancellaConfigSblocco();
       }
     });
-    document.addEventListener('visibilitychange', () => this.cambioVisibilita());
+    const visibilita = () => this.cambioVisibilita();
+    // Ricaricando una pagina visibile arriva anche "hidden", dopo "pagehide": non è un passaggio in background.
+    const scaricamento = (evento: PageTransitionEvent) => (this.inScaricamento = !evento.persisted);
+    document.addEventListener('visibilitychange', visibilita);
+    window.addEventListener('pagehide', scaricamento);
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', visibilita);
+      window.removeEventListener('pagehide', scaricamento);
+    });
   }
 
   /** Legge configurazione e disponibilità una volta; all'avvio l'app parte bloccata se serve. */
@@ -89,7 +106,12 @@ export class SbloccoBiometricoService {
       this._disponibile.set(disponibile);
       this.config.set(value ? (JSON.parse(value) as ConfigSblocco) : null);
       if (this.attivo()) {
-        this._bloccato.set(true);
+        // Una ricarica entro il tempo di blocco vale come ritorno dal background.
+        const salvato = localStorage.getItem(CHIAVE_NASCOSTO);
+        localStorage.removeItem(CHIAVE_NASCOSTO);
+        const assenza = salvato === null ? NaN : Date.now() - Number(salvato);
+        // Senza uscita registrata (NaN) o con l'orologio spostato indietro si blocca.
+        this._bloccato.set(!(assenza >= 0 && assenza <= this.timeoutMs()));
       }
     })();
     return this.inizializzazione;
@@ -114,7 +136,7 @@ export class SbloccoBiometricoService {
       this.rilascia(true);
       return true;
     }
-    const riuscito = await verificaCredenziale(config.credentialId);
+    const riuscito = await this.duranteVerifica(() => verificaCredenziale(config.credentialId));
     if (riuscito) {
       this.rilascia(true);
     }
@@ -134,7 +156,9 @@ export class SbloccoBiometricoService {
       return false;
     }
     try {
-      const credentialId = await creaCredenziale(utente.email ?? utente.displayName ?? 'Casa');
+      const credentialId = await this.duranteVerifica(() =>
+        creaCredenziale(utente.email ?? utente.displayName ?? 'Casa'),
+      );
       const config: ConfigSblocco = { uid: utente.uid, credentialId, attivatoIl: new Date().toISOString() };
       await Preferences.set({ key: CHIAVE_SBLOCCO, value: JSON.stringify(config) });
       this.config.set(config);
@@ -142,6 +166,16 @@ export class SbloccoBiometricoService {
     } catch {
       return false;
     }
+  }
+
+  async impostaTimeout(minuti: TimeoutBlocco): Promise<void> {
+    const attuale = this.config();
+    if (!attuale) {
+      return;
+    }
+    const config: ConfigSblocco = { ...attuale, timeoutMinuti: minuti };
+    this.config.set(config);
+    await Preferences.set({ key: CHIAVE_SBLOCCO, value: JSON.stringify(config) });
   }
 
   async disattiva(): Promise<void> {
@@ -160,21 +194,49 @@ export class SbloccoBiometricoService {
 
   private rilascia(sbloccato: boolean): void {
     this._bloccato.set(false);
-    this.nascostoIl = null;
+    this.dimenticaUscita();
     const inAttesa = this.inAttesa;
     this.inAttesa = [];
     inAttesa.forEach((resolve) => resolve(sbloccato));
   }
 
   private cambioVisibilita(): void {
+    if (this.verificaInCorso || this.inScaricamento) {
+      return;
+    }
     if (document.visibilityState === 'hidden') {
-      this.nascostoIl ??= Date.now();
+      // Solo da sbloccata: altrimenti una ricarica salterebbe la verifica.
+      if (this.attivo() && !this._bloccato()) {
+        this.nascostoIl ??= Date.now();
+        // localStorage è sincrono: la pagina può essere scaricata subito dopo.
+        if (localStorage.getItem(CHIAVE_NASCOSTO) === null) {
+          localStorage.setItem(CHIAVE_NASCOSTO, String(this.nascostoIl));
+        }
+      }
       return;
     }
     const nascostoIl = this.nascostoIl;
-    this.nascostoIl = null;
-    if (nascostoIl !== null && Date.now() - nascostoIl > SOGLIA_BACKGROUND_MS) {
+    this.dimenticaUscita();
+    if (nascostoIl !== null && Date.now() - nascostoIl > this.timeoutMs()) {
       this.blocca();
+    }
+  }
+
+  private dimenticaUscita(): void {
+    this.nascostoIl = null;
+    localStorage.removeItem(CHIAVE_NASCOSTO);
+  }
+
+  private timeoutMs(): number {
+    return this.timeoutMinuti() * 60_000;
+  }
+
+  private async duranteVerifica<T>(verifica: () => Promise<T>): Promise<T> {
+    this.verificaInCorso = true;
+    try {
+      return await verifica();
+    } finally {
+      this.verificaInCorso = false;
     }
   }
 }
