@@ -22,13 +22,13 @@
 
 ## 4. CI/CD e documentazione
 
-- [ ] 4.1 In `.github/workflows/frontend.yml` aggiungere `VERSION` ai `paths` e sostituire `npx ng build --configuration production` con `npm run build -- --configuration production`; verificare nel log della run che `versione.ts` contenga `<run>.<sha7>`
-- [ ] 4.2 In `.github/workflows/backend.yml` aggiungere `VERSION` ai `paths` e passare a `docker build` `--build-arg VERSIONE=$(cat ../VERSION)` e `--build-arg METADATI_VERSIONE=${{ github.run_number }}.${GITHUB_SHA::7}`; verificare dopo il deploy che `/health` di Cloud Run riporti la versione completa
+- [x] 4.1 In `.github/workflows/frontend.yml` aggiungere `VERSION` ai `paths` e sostituire `npx ng build --configuration production` con `npm run build -- --configuration production`; verificare nel log della run che `versione.ts` contenga `<run>.<sha7>`
+- [x] 4.2 In `.github/workflows/backend.yml` aggiungere `VERSION` ai `paths` e passare a `docker build` `--build-arg VERSIONE=$(cat ../VERSION)` e `--build-arg METADATI_VERSIONE=${{ github.run_number }}.${GITHUB_SHA::7}`; verificare dopo il deploy che `/health` di Cloud Run riporti la versione completa
 - [x] 4.3 Scrivere `docs/versioning.md` (dove sta la versione, come rilasciarne una nuova modificando `VERSION` e `package.json`, formato dei metadati, significato dell'avviso di disallineamento); verificare che i comandi indicati funzionino come descritti
 
 ## 5. Verifica d'insieme
 
-- [ ] 5.1 Dopo il merge su `main` controllare che entrambi i workflow partano, che `/health` in produzione e la pagina Impostazioni della PWA mostrino `1.0.0+<run>.<sha>` e che non compaia l'avviso di disallineamento
+- [x] 5.1 Dopo il merge su `main` controllare che entrambi i workflow partano, che `/health` in produzione e la pagina Impostazioni della PWA mostrino `1.0.0+<run>.<sha>` e che non compaia l'avviso di disallineamento
 
 ## Workflow follow-up
 
