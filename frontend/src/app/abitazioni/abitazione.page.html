@@ -57,11 +57,7 @@
         <p>{{ amministratore() ? 'Attiva, data di inizio e quote dei membri' : 'Come si dividono le spese' }}</p>
       </ion-label>
     </ion-item>
-    <ion-item
-      [button]="true"
-      class="dare-avere"
-      [routerLink]="['/tabs/impostazioni/abitazioni', a.id, 'dare-avere']"
-    >
+    <ion-item [button]="true" class="dare-avere" [routerLink]="['/tabs/impostazioni/abitazioni', a.id, 'dare-avere']">
       <ion-icon aria-hidden="true" name="swap-horizontal" slot="start"></ion-icon>
       <ion-label>
         <h2>Dare / Avere</h2>
