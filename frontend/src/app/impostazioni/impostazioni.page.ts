@@ -1,4 +1,4 @@
-import { Component, Injector, inject, signal } from '@angular/core';
+import { Component, Injector, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   AlertController,
@@ -10,6 +10,7 @@ import {
   IonLabel,
   IonList,
   IonListHeader,
+  IonNote,
   IonSelect,
   IonSelectOption,
   IonSkeletonText,
@@ -32,14 +33,17 @@ import {
   repeat,
   storefront,
   wallet,
+  warning,
 } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import { AmbienteService } from '../core/ambiente.service';
 import { AuthService } from '../core/auth.service';
 import { ArchivioUtenteService } from '../core/offline/archivio-locale';
 import { CodaMovimentiService } from '../core/offline/coda-movimenti.service';
 import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 import { SbloccoBiometricoService, type TimeoutBlocco } from '../core/sblocco-biometrico.service';
+import { stessaVersioneSemantica, versioneApp } from '../core/versione';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
@@ -59,6 +63,7 @@ import { NotificheImpostazioniComponent } from './notifiche-impostazioni.compone
     IonItem,
     IonIcon,
     IonLabel,
+    IonNote,
     IonSkeletonText,
     IonToggle,
     IonSelect,
@@ -87,9 +92,28 @@ export class ImpostazioniPage {
   readonly sbloccoAttivo = this.sblocco.attivo;
   readonly timeoutMinuti = this.sblocco.timeoutMinuti;
   readonly inCorso = signal(false);
+  readonly versioneApp = versioneApp;
+  readonly versioneApi = inject(AmbienteService).versioneApi;
+  /** Deploy parziale o PWA in cache: i soli metadati di build diversi non contano. */
+  readonly versioniDiverse = computed(() => {
+    const api = this.versioneApi();
+    return api !== null && !stessaVersioneSemantica(this.versioneApp, api);
+  });
 
   constructor() {
-    addIcons({ personCircle, home, logOut, pricetags, business, wallet, storefront, flash, fingerPrint, repeat });
+    addIcons({
+      personCircle,
+      home,
+      logOut,
+      pricetags,
+      business,
+      wallet,
+      storefront,
+      flash,
+      fingerPrint,
+      repeat,
+      warning,
+    });
     void this.sblocco.inizializza();
   }
 

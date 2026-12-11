@@ -5,12 +5,14 @@ import { AlertController, ToastController, type ToggleCustomEvent } from '@ionic
 import { vi } from 'vitest';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
+import { AmbienteService } from '../core/ambiente.service';
 import { AuthService } from '../core/auth.service';
 import { NotificheService } from '../core/notifiche.service';
 import { ArchivioUtenteService } from '../core/offline/archivio-locale';
 import { CodaMovimentiService } from '../core/offline/coda-movimenti.service';
 import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 import { SbloccoBiometricoService } from '../core/sblocco-biometrico.service';
+import { versioneApp } from '../core/versione';
 
 import { ImpostazioniPage } from './impostazioni.page';
 
@@ -47,6 +49,7 @@ describe('ImpostazioniPage: sblocco biometrico', () => {
       imports: [ImpostazioniPage],
       providers: [
         provideRouter([]),
+        { provide: AmbienteService, useValue: { versioneApi: signal(null) } },
         { provide: AuthService, useValue: { esci: vi.fn() } },
         { provide: NotificheService, useValue: notificheFinte() },
         {
@@ -136,6 +139,80 @@ describe('ImpostazioniPage: sblocco biometrico', () => {
   });
 });
 
+describe('ImpostazioniPage: informazioni sulle versioni', () => {
+  const versioneApi = signal<string | null>(null);
+  const semantica = versioneApp.split('+')[0];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ImpostazioniPage],
+      providers: [
+        provideRouter([]),
+        { provide: AmbienteService, useValue: { versioneApi } },
+        { provide: AuthService, useValue: { esci: vi.fn() } },
+        { provide: NotificheService, useValue: notificheFinte() },
+        {
+          provide: AbitazioneCorrenteService,
+          useValue: {
+            me: signal(null),
+            abitazione: signal(null),
+            abitazioni: signal([]),
+            abitazioneId: signal(null),
+          },
+        },
+        {
+          provide: SbloccoBiometricoService,
+          useValue: {
+            disponibile: signal(false),
+            attivo: signal(false),
+            inizializza: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        { provide: ToastController, useValue: { create: vi.fn() } },
+        { provide: AlertController, useValue: { create: vi.fn() } },
+      ],
+    }).compileComponents();
+  });
+
+  function mostra(api: string | null): { app: string; api: string; avviso: Element | null } {
+    versioneApi.set(api);
+    const fixture = TestBed.createComponent(ImpostazioniPage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const nota = (classe: string) => el.querySelector(`ion-item.${classe} ion-note`)!.textContent!.trim();
+    return { app: nota('versione-app'), api: nota('versione-api'), avviso: el.querySelector('.versioni-diverse') };
+  }
+
+  it('versioni allineate: mostra entrambe senza avvisi', () => {
+    const pagina = mostra(versioneApp);
+
+    expect(pagina.app).toBe(versioneApp);
+    expect(pagina.api).toBe(versioneApp);
+    expect(pagina.avviso).toBeNull();
+  });
+
+  it('solo metadati diversi: nessun avviso', () => {
+    const pagina = mostra(`${semantica}+44.def5678`);
+
+    expect(pagina.api).toBe(`${semantica}+44.def5678`);
+    expect(pagina.avviso).toBeNull();
+  });
+
+  it('versioni disallineate: mostra l avviso', () => {
+    const pagina = mostra('999.0.0+45.abc1234');
+
+    expect(pagina.avviso?.textContent).toContain('App e API hanno versioni diverse');
+  });
+
+  it('API non raggiungibili: "non disponibile" senza avvisi', () => {
+    const pagina = mostra(null);
+
+    expect(pagina.app).toBe(versioneApp);
+    expect(pagina.api).toBe('non disponibile');
+    expect(pagina.avviso).toBeNull();
+  });
+});
+
 describe('ImpostazioniPage: logout con movimenti non sincronizzati', () => {
   const numero = signal(0);
   const ordine: string[] = [];
@@ -159,6 +236,7 @@ describe('ImpostazioniPage: logout con movimenti non sincronizzati', () => {
       imports: [ImpostazioniPage],
       providers: [
         provideRouter([]),
+        { provide: AmbienteService, useValue: { versioneApi: signal(null) } },
         { provide: AuthService, useValue: auth },
         { provide: NotificheService, useValue: notificheFinte() },
         {

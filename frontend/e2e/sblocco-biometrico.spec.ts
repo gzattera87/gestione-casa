@@ -52,7 +52,7 @@ async function prepara(page: Page): Promise<Contesto> {
   await page.route(`${API}/**`, async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/health') {
-      return route.fulfill({ json: { status: 'ok', ambiente: 'produzione' } });
+      return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
     }
     chiamateApi.push(url.pathname);
     if (url.pathname === '/api/v1/me') {

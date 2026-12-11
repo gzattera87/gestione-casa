@@ -14,6 +14,9 @@ export class AmbienteService {
 
   readonly ambiente = signal<string | null>(null);
 
+  /** Versione completa delle API, o null se il backend non la dichiara o non risponde. */
+  readonly versioneApi = signal<string | null>(null);
+
   /** Etichetta da mostrare, o null in produzione (o se il backend non risponde). */
   readonly etichetta = computed(() => {
     const ambiente = this.ambiente();
@@ -22,8 +25,11 @@ export class AmbienteService {
 
   async carica(): Promise<void> {
     try {
-      const risposta = await firstValueFrom(this.http.get<{ ambiente?: string }>(`${environment.apiUrl}/health`));
+      const risposta = await firstValueFrom(
+        this.http.get<{ ambiente?: string; versione?: string }>(`${environment.apiUrl}/health`),
+      );
       this.ambiente.set(risposta.ambiente ?? null);
+      this.versioneApi.set(risposta.versione ?? null);
     } catch {
       // Backend irraggiungibile: nessuna etichetta, gli errori li mostrano le pagine.
     }

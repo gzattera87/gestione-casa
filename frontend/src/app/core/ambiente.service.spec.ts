@@ -38,6 +38,26 @@ describe('AmbienteService', () => {
     expect(servizio.etichetta()).toBeNull();
   });
 
+  it('legge la versione delle API', async () => {
+    await caricaCon({ status: 'ok', ambiente: 'produzione', versione: '1.2.0+45.abc1234' });
+
+    expect(servizio.versioneApi()).toBe('1.2.0+45.abc1234');
+  });
+
+  it('versione delle API nulla se /health non la dichiara', async () => {
+    await caricaCon({ status: 'ok', ambiente: 'produzione' });
+
+    expect(servizio.versioneApi()).toBeNull();
+  });
+
+  it('versione delle API nulla se il backend non risponde', async () => {
+    const caricamento = servizio.carica();
+    http.expectOne(`${environment.apiUrl}/health`).error(new ProgressEvent('error'));
+    await caricamento;
+
+    expect(servizio.versioneApi()).toBeNull();
+  });
+
   it('non mostra nulla se il backend non risponde', async () => {
     const caricamento = servizio.carica();
     http.expectOne(`${environment.apiUrl}/health`).error(new ProgressEvent('error'));

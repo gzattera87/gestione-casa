@@ -11,9 +11,9 @@ name: Frontend
 on:
   push:
     branches: [main]
-    paths: ['frontend/**', '.github/workflows/frontend.yml']
+    paths: ['frontend/**', 'VERSION', '.github/workflows/frontend.yml']
   pull_request:
-    paths: ['frontend/**', '.github/workflows/frontend.yml']
+    paths: ['frontend/**', 'VERSION', '.github/workflows/frontend.yml']
   workflow_dispatch:
 
 defaults:
@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test:unit
-      - run: npx ng build --configuration production
+      - run: npm run build -- --configuration production
       - uses: actions/upload-artifact@v7
         with:
           name: www

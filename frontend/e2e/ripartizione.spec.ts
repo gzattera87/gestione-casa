@@ -135,7 +135,7 @@ async function prepara(page: Page, attiva: boolean): Promise<Stato> {
     const regolato = stato.regolamentiInviati.length > 0;
     switch (url.pathname) {
       case '/health':
-        return route.fulfill({ json: { status: 'ok', ambiente: 'produzione' } });
+        return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
       case '/api/v1/me':
         return route.fulfill({
           json: {

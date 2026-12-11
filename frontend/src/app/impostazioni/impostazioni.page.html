@@ -101,6 +101,26 @@
     </ion-item>
   </ion-list>
 
+  <ion-list [inset]="true" class="informazioni">
+    <ion-list-header>
+      <ion-label>Informazioni</ion-label>
+    </ion-list-header>
+    <ion-item class="versione-app">
+      <ion-label>App</ion-label>
+      <ion-note slot="end">{{ versioneApp }}</ion-note>
+    </ion-item>
+    <ion-item class="versione-api">
+      <ion-label>API</ion-label>
+      <ion-note slot="end">{{ versioneApi() ?? 'non disponibile' }}</ion-note>
+    </ion-item>
+    @if (versioniDiverse()) {
+    <ion-item class="versioni-diverse">
+      <ion-icon aria-hidden="true" name="warning" slot="start" color="warning"></ion-icon>
+      <ion-label color="warning" class="ion-text-wrap">App e API hanno versioni diverse</ion-label>
+    </ion-item>
+    }
+  </ion-list>
+
   <ion-list [inset]="true">
     <ion-item [button]="true" [detail]="false" (click)="esci()">
       <ion-icon aria-hidden="true" name="log-out" slot="start" color="danger"></ion-icon>

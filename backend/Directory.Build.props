@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Versione dell'app (docs/versioning.md): la parte semantica viene dal file VERSION nella radice del
+    repository, i metadati di build dalla CI. Nel build Docker il file VERSION non è nel contesto:
+    VersionPrefix e VersionMetadata arrivano dagli ARG del Dockerfile.
+  -->
+  <PropertyGroup>
+    <FileVersione>$(MSBuildThisFileDirectory)../VERSION</FileVersione>
+    <VersionPrefix Condition="Exists('$(FileVersione)')">$([System.IO.File]::ReadAllText('$(FileVersione)').Trim())</VersionPrefix>
+    <VersionPrefix Condition="'$(VersionPrefix)' == ''">0.0.0</VersionPrefix>
+    <VersionMetadata Condition="'$(VersionMetadata)' == ''">dev</VersionMetadata>
+    <InformationalVersion>$(VersionPrefix)+$(VersionMetadata)</InformationalVersion>
+    <!-- Altrimenti l'SDK accoda lo SHA completo del commit. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

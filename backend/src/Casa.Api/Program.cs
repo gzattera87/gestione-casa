@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Casa.Api.Abitazioni;
@@ -122,7 +123,11 @@ if (string.IsNullOrWhiteSpace(ambiente))
     ambiente = "produzione";
 }
 
-app.MapGet("/health", () => TypedResults.Ok(new { status = "ok", ambiente }))
+// Versione completa dell'immagine in esecuzione (es. 1.0.0+45.abc1234), da Directory.Build.props.
+var versione = typeof(Program).Assembly
+    .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+
+app.MapGet("/health", () => TypedResults.Ok(new { status = "ok", ambiente, versione }))
     .AllowAnonymous()
     .WithName("Health");
 

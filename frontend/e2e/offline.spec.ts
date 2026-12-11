@@ -96,7 +96,7 @@ function rispondi(route: Route, backend: Backend) {
   const richiesta = route.request();
   const url = new URL(richiesta.url());
   if (url.pathname === '/health') {
-    return route.fulfill({ json: { status: 'ok', ambiente: 'produzione' } });
+    return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
   }
   if (backend.irraggiungibile) {
     return route.abort('internetdisconnected');

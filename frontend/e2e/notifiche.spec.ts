@@ -57,7 +57,7 @@ async function prepara(page: Page): Promise<Chiamata[]> {
     const percorso = new URL(richiesta.url()).pathname;
     const metodo = richiesta.method();
     if (percorso === '/health') {
-      return route.fulfill({ json: { status: 'ok', ambiente: 'produzione' } });
+      return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
     }
     const body = richiesta.postData() ? (richiesta.postDataJSON() as unknown) : null;
     chiamate.push({ metodo, percorso, body });
