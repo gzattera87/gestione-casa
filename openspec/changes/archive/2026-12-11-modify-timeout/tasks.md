@@ -49,7 +49,7 @@ Nessun task Backend: la change non tocca API, DB o migration.
 - [x] 3.2 Eseguire `npm run test:unit` e
   `npx playwright test e2e/sblocco-biometrico.spec.ts` in `frontend/`.
   Verifica: tutti verdi.
-- [ ] 3.3 Prova manuale sullo smartphone (PWA installata), con sblocco attivo e
+- [x] 3.3 Prova manuale sullo smartphone (PWA installata), con sblocco attivo e
   5 minuti. Verifica:
   - passare a un'altra app per ~30 s e tornare: nessuna impronta;
   - restare via più di 5 minuti: impronta richiesta.
