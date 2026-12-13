@@ -20,7 +20,7 @@
 ## 4. Verifica d'insieme
 
 - [x] 4.1 Eseguire `npm run lint`, `npm run test:unit` e `npm run test:e2e` nel frontend, poi `openspec validate modify-layout --strict`; verificare che passino tutti
-- [ ] 4.2 Prova manuale su telefono (PWA installata): navigare tra le quattro voci, aprire Bollette/Dashboard/Impostazioni dal menu, chiuderlo con Indietro e con tocco sullo sfondo, aprire un promemoria di scadenza e controllare che "La mia area" sia evidenziata
+- [x] 4.2 Prova manuale su telefono (PWA installata): navigare tra le quattro voci, aprire Bollette/Dashboard/Impostazioni dal menu, chiuderlo con Indietro e con tocco sullo sfondo, aprire un promemoria di scadenza e controllare che "La mia area" sia evidenziata
 
 ## Workflow follow-up
 
