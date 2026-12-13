@@ -1,0 +1,12 @@
+@if (aperto()) {
+  <button type="button" class="sfondo" tabindex="-1" aria-label="Chiudi il menu" (click)="annulla()"></button>
+
+  <div class="ventaglio" id="mia-area-menu" role="menu" aria-label="La mia area">
+    @for (voce of voci; track voce.sezione) {
+      <button #voce type="button" class="voce" role="menuitem" (click)="scegli(voce.sezione)">
+        <span class="etichetta">{{ voce.etichetta }}</span>
+        <span class="tondo"><ion-icon aria-hidden="true" [name]="voce.icona"></ion-icon></span>
+      </button>
+    }
+  </div>
+}
