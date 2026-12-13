@@ -41,4 +41,4 @@
 ## 7. Verifica d'insieme
 
 - [x] 7.1 Eseguire `dotnet test`, `npm run lint` e `npm run test:unit` nel frontend, poi `openspec validate add-shop-list --strict`; verificare che passino tutti
-- [ ] 7.2 Prova manuale nell'app: creare due liste, aggiungere articoli da due membri, spuntare e rimuovere gli acquistati, stampare il PDF e spuntare a penna una copia stampata, inviare la lista su WhatsApp da telefono, aprire la lista in modalità aereo e stamparla
+- [x] 7.2 Prova manuale nell'app: creare due liste, aggiungere articoli da due membri, spuntare e rimuovere gli acquistati, stampare il PDF e spuntare a penna una copia stampata, inviare la lista su WhatsApp da telefono, aprire la lista in modalità aereo e stamparla
