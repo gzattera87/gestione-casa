@@ -1,0 +1,116 @@
+:host {
+  display: contents;
+  /* Altezza di ion-tab-bar: lo sfondo si ferma sopra la barra, che resta toccabile. */
+  --altezza-barra: 56px;
+}
+
+:host-context(.ios) {
+  --altezza-barra: 50px;
+}
+
+.sfondo,
+.ventaglio {
+  position: fixed;
+  z-index: 1000;
+}
+
+.sfondo {
+  top: 0;
+  right: 0;
+  bottom: calc(var(--altezza-barra) + var(--ion-safe-area-bottom, 0px));
+  left: 0;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.45);
+  animation: compari 150ms ease-out;
+}
+
+/*
+ * Il centro dei tondi cade sul centro dell'ultima delle quattro voci (1/8 della larghezza). Il ventaglio
+ * parte sopra il FAB "+" delle pagine (10px + 56px): toccando dov'era il "+" si chiude solo il menu.
+ */
+.ventaglio {
+  right: calc(12.5% - 20px);
+  bottom: calc(var(--altezza-barra) + var(--ion-safe-area-bottom, 0px) + 78px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.voce {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  transform-origin: bottom right;
+  animation: sali 150ms ease-out backwards;
+}
+
+/* Dal basso verso l'alto, a partire dalla voce più vicina alla barra. */
+.voce:nth-child(2) {
+  animation-delay: 30ms;
+}
+
+.voce:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.etichetta,
+.tondo {
+  background: var(--ion-background-color, #fff);
+  color: var(--ion-text-color, #000);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+.etichetta {
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tondo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 20px;
+}
+
+.voce:focus-visible {
+  outline: none;
+}
+
+.voce:focus-visible .tondo,
+.voce:focus-visible .etichetta {
+  outline: 2px solid var(--ion-color-primary, #0054e9);
+  outline-offset: 2px;
+}
+
+@keyframes compari {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sali {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sfondo,
+  .voce {
+    animation: none;
+  }
+}

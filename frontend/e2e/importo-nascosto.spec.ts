@@ -134,7 +134,8 @@ test("l'importo nascosto si mostra con l'occhio e torna nascosto cambiando sched
   await expect(stipendio.getByRole('button', { name: 'Nascondi importo', exact: true })).toBeVisible();
   await expect(page.locator('app-movimento-modale')).toHaveCount(0);
 
-  await page.locator('ion-tab-button[tab="bollette"]').click();
+  await page.getByRole('button', { name: 'La mia area' }).click();
+  await page.getByRole('menuitem', { name: 'Bollette' }).click();
   await expect(page).toHaveURL(/\/tabs\/bollette/);
   await page.locator('ion-tab-button[tab="movimenti"]').click();
 

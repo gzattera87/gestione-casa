@@ -1,7 +1,7 @@
 import { type Page, type Route, expect, test } from '@playwright/test';
 
 /*
- * Lista della spesa su uno schermo da 360 px: tab bar a sei voci leggibile, spunta, PDF, WhatsApp e
+ * Lista della spesa su uno schermo da 360 px: tab bar a quattro voci leggibile, spunta, PDF, WhatsApp e
  * consultazione senza rete. Sessione Firebase finta e backend simulato.
  */
 
@@ -102,9 +102,9 @@ test('lista della spesa a 360 px: tab, spunta, PDF, WhatsApp e offline', async (
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'canShare', { value: undefined }));
   await page.goto('/tabs/spesa');
 
-  // Sei schede, tutte intere: nessuna etichetta tagliata o fuori schermo.
-  const etichette = page.locator('ion-tab-button ion-label');
-  await expect(etichette).toHaveText(['Movimenti', 'Bollette', 'Spesa', 'Dare/Avere', 'Dashboard', 'Impostazioni']);
+  // Quattro voci, tutte intere: nessuna etichetta tagliata o fuori schermo.
+  const etichette = page.locator('ion-tab-bar ion-label');
+  await expect(etichette).toHaveText(['Movimenti', 'Spesa', 'Dare/Avere', 'La mia area']);
   await page.screenshot({ path: 'test-results/spesa-elenco-360.png' });
   const tagliate = await etichette.evaluateAll((elementi) =>
     elementi
