@@ -40,7 +40,8 @@ Le azioni sotto mostrano **"Serve la connessione"** e non salvano nulla:
 - categorie, modalità, conti (anche «+ Nuovo…» nel campo Conto della
   modalità), utenze, ricorrenze, soglie;
 - abitazioni, membri e inviti;
-- regolamenti e impostazioni di ripartizione.
+- regolamenti e impostazioni di ripartizione;
+- liste della spesa (vedi [Lista della spesa](#lista-della-spesa));
 - importazione di movimenti da Excel (vedi [Importare spese da Excel](importare-spese-da-excel.md)).
 
 Altre differenze offline:
@@ -52,6 +53,26 @@ Altre differenze offline:
   predefinita.
 - La pagina Bollette non mostra il banner con la data dei dati. Resta solo il
   chip "Offline" nell'intestazione.
+
+## Lista della spesa
+
+Le liste della spesa si **consultano** offline, ma non si modificano.
+
+- **Cosa resta sul dispositivo.** L'elenco delle liste e il contenuto di ogni
+  lista aperta online (le ultime 20 per abitazione), con il banner
+  "Offline · dati del gg/mm alle hh:mm". Una lista mai aperta su quel
+  dispositivo mostra "Dati non disponibili offline".
+- **Stampa PDF e Condividi su WhatsApp** funzionano anche offline: usano i
+  dati salvati e si preparano sul telefono. Il messaggio di WhatsApp parte
+  quando torna la rete.
+- **Modifiche solo online.** Creare, rinominare ed eliminare le liste,
+  aggiungere, modificare, spuntare ed eliminare gli articoli e "Rimuovi
+  acquistati" mostrano "Serve la connessione": nulla viene salvato o messo in
+  coda.
+- Quando torna la connessione la pagina ricarica i dati dal server.
+
+Per spuntare senza rete al supermercato si può stampare la lista: ogni
+articolo ha una casella vuota.
 
 ## Invio della coda
 

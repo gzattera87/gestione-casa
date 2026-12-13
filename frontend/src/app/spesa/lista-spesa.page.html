@@ -1,0 +1,91 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/spesa" text="Spesa"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ lista()?.nome }}</ion-title>
+    <ion-buttons slot="end">
+      <app-stato-offline></app-stato-offline>
+      <ion-button class="azioni" (click)="menu()" [disabled]="!lista()" aria-label="Azioni della lista">
+        <ion-icon slot="icon-only" name="ellipsis-vertical" aria-hidden="true"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar class="rapido">
+    <ion-input
+      class="nome-rapido"
+      aria-label="Aggiungi un articolo"
+      placeholder="Aggiungi un articolo e premi invio"
+      enterkeyhint="done"
+      autocomplete="off"
+      [maxlength]="80"
+      [value]="nuovo()"
+      (ionInput)="nuovo.set($any($event.detail.value) ?? '')"
+      (keydown.enter)="aggiungi()"
+    ></ion-input>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="aggiorna($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (salvatoIl(); as il) {
+  <div class="banner-cache" role="status">
+    <ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>
+    Offline · dati del {{ il | date: 'dd/MM' }} alle {{ il | date: 'HH:mm' }}
+  </div>
+  } @if (nonDisponibile()) {
+  <ion-text color="medium" class="vuoto non-disponibile"><p>Dati non disponibili offline</p></ion-text>
+  } @else if (erroreLettura()) {
+  <ion-text color="medium" class="vuoto">
+    <p>Impossibile caricare la lista. Trascina in basso per riprovare.</p>
+  </ion-text>
+  } @else if (lista(); as l) { @if (l.articoli.length === 0) {
+  <ion-text color="medium" class="vuoto"><p>La lista è vuota.</p></ion-text>
+  } @else {
+  <ion-list>
+    @for (a of l.articoli; track a.id) {
+    <ion-item-sliding #sliding>
+      <ion-item class="articolo" [class.acquistato]="a.acquistato">
+        <ion-checkbox
+          slot="start"
+          [attr.aria-label]="a.nome"
+          [checked]="a.acquistato"
+          (ionChange)="spunta(a, $event)"
+        ></ion-checkbox>
+        <ion-label (click)="apri(a)">
+          <h2>{{ a.nome }}</h2>
+          @if (a.quantita || a.nota) {
+          <p class="dettagli">{{ a.quantita }} @if (a.quantita && a.nota) { · } {{ a.nota }}</p>
+          } @if (a.acquistato) {
+          <p class="autore">acquistato da {{ a.acquistatoDaNome }}</p>
+          }
+        </ion-label>
+      </ion-item>
+      <ion-item-options side="end">
+        <ion-item-option class="modifica" color="primary" (click)="apri(a, sliding)">
+          <ion-icon slot="icon-only" name="create" aria-label="Modifica"></ion-icon>
+        </ion-item-option>
+        <ion-item-option class="elimina" color="danger" (click)="elimina(a, sliding)">
+          <ion-icon slot="icon-only" name="trash" aria-label="Elimina"></ion-icon>
+        </ion-item-option>
+      </ion-item-options>
+    </ion-item-sliding>
+    }
+  </ion-list>
+  } } @else {
+  <ion-list>
+    @for (i of [1, 2, 3]; track i) {
+    <ion-item><ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text></ion-item>
+    }
+  </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="apri()" aria-label="Nuovo articolo">
+      <ion-icon name="add" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

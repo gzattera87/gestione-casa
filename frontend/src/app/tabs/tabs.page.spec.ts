@@ -34,12 +34,13 @@ describe('TabsPage', () => {
     expect(component).toBeTruthy();
   });
 
-  it('ha la scheda Dare/Avere tra Bollette e Dashboard', () => {
+  it('ha le schede Spesa e Dare/Avere tra Bollette e Dashboard', () => {
     const schede = [...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-tab-button ion-label')];
 
     expect(schede.map((s) => s.textContent?.trim())).toEqual([
       'Movimenti',
       'Bollette',
+      'Spesa',
       'Dare/Avere',
       'Dashboard',
       'Impostazioni',
