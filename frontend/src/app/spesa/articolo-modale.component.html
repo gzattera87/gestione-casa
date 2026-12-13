@@ -1,0 +1,49 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ articolo() ? 'Modifica articolo' : 'Nuovo articolo' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="nome"
+          label="Nome"
+          labelPlacement="stacked"
+          placeholder="es. Latte"
+          [maxlength]="80"
+          autocomplete="off"
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="quantita"
+          label="Quantità"
+          labelPlacement="stacked"
+          placeholder="Facoltativa (es. 2 kg, x3)"
+          [maxlength]="30"
+        ></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-input
+          formControlName="nota"
+          label="Nota"
+          labelPlacement="stacked"
+          placeholder="Facoltativa"
+          [maxlength]="200"
+        ></ion-input>
+      </ion-item>
+    </ion-list>
+  </form>
+  @if (errore(); as messaggio) {
+    <ion-note color="danger" class="ion-padding" role="alert" style="display: block">{{ messaggio }}</ion-note>
+  }
+</ion-content>

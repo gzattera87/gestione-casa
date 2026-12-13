@@ -26,6 +26,14 @@ export const routes: Routes = [
         runGuardsAndResolvers: 'always',
       },
       {
+        path: 'spesa',
+        loadComponent: () => import('../spesa/liste-spesa.page').then((m) => m.ListeSpesaPage),
+      },
+      {
+        path: 'spesa/:id',
+        loadComponent: () => import('../spesa/lista-spesa.page').then((m) => m.ListaSpesaPage),
+      },
+      {
         path: 'dare-avere',
         loadComponent: () => import('../dare-avere/dare-avere.page').then((m) => m.DareAverePage),
       },

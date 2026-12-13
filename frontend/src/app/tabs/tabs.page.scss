@@ -1,1 +1,12 @@
+/* Sei schede devono stare anche su 360 px: larghezza in base all'etichetta, margini e testo ridotti. */
+ion-tab-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  --padding-start: 2px;
+  --padding-end: 2px;
+}
 
+ion-tab-button ion-label {
+  font-size: 11px;
+  letter-spacing: 0;
+}

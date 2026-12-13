@@ -769,3 +769,34 @@ export interface ImpostazioniDareAvereRichiesta {
   categoriaDebitiId: number | null;
   categoriaCreditiId: number | null;
 }
+
+export interface ListaSpesaRiepilogo {
+  id: number;
+  nome: string;
+  daAcquistare: number;
+  totale: number;
+}
+
+export interface ArticoloSpesa {
+  id: number;
+  nome: string;
+  quantita: string | null;
+  nota: string | null;
+  acquistato: boolean;
+  acquistatoIl: string | null;
+  acquistatoDaNome: string | null;
+  creatoDaNome: string;
+}
+
+/** Articoli nell'ordine da mostrare: da acquistare, poi acquistati dal più recente. */
+export interface ListaSpesa {
+  id: number;
+  nome: string;
+  articoli: ArticoloSpesa[];
+}
+
+export interface ArticoloSpesaRichiesta {
+  nome: string;
+  quantita: string | null;
+  nota: string | null;
+}

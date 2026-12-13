@@ -64,7 +64,15 @@
             ],
             "styles": ["src/global.scss", "src/theme/variables.scss"],
             "scripts": [],
-            "allowedCommonJsDependencies": ["tesseract.js", "regenerator-runtime"],
+            "allowedCommonJsDependencies": [
+              "tesseract.js",
+              "regenerator-runtime",
+              "canvg",
+              "core-js",
+              "html2canvas",
+              "raf",
+              "rgbcolor"
+            ],
             "browser": "src/main.ts"
           },
           "configurations": {
