@@ -18,10 +18,10 @@
     <ion-list [inset]="true">
       <ion-item>
         <ion-select
+          appLookupRicerca
           formControlName="categoriaDebitiId"
           class="debiti"
           label="Debiti saldati"
-          interface="action-sheet"
           placeholder="Nessuna"
         >
           <ion-select-option [value]="null">Nessuna</ion-select-option>
@@ -32,10 +32,10 @@
       </ion-item>
       <ion-item>
         <ion-select
+          appLookupRicerca
           formControlName="categoriaCreditiId"
           class="crediti"
           label="Crediti incassati"
-          interface="action-sheet"
           placeholder="Nessuna"
         >
           <ion-select-option [value]="null">Nessuna</ion-select-option>

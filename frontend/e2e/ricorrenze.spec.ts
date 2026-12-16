@@ -1,5 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { scegliVoce } from './scelta';
+
 /*
  * Movimenti ricorrenti: creazione con anteprima delle prossime date e registrazione automatica
  * dei movimenti dovuti all'apertura della scheda Movimenti. Sessione Firebase finta e backend simulato.
@@ -173,8 +175,7 @@ test("crea una ricorrenza mensile vedendo l'anteprima delle prossime date", asyn
   const modale = page.locator('app-ricorrenza-modale');
   await modale.locator('ion-input[formcontrolname="nome"] input').fill('Affitto');
   await modale.locator('ion-input.importo input').fill('750');
-  await modale.locator('ion-select[formcontrolname="categoriaId"]').click();
-  await page.locator('ion-action-sheet button').filter({ hasText: 'Casa' }).click();
+  await scegliVoce(page, modale.locator('ion-select[formcontrolname="categoriaId"]'), 'Casa');
   await modale.locator('ion-input[formcontrolname="dataInizio"] input').fill('2027-01-31');
 
   await expect(modale.locator('.data-prevista')).toHaveText(['31/01/2027', '28/02/2027', '31/03/2027']);

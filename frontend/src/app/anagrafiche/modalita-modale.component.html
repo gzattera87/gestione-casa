@@ -33,10 +33,10 @@
       </ion-item>
       <ion-item>
         <ion-select
+          appLookupRicerca
           class="conto"
           formControlName="contoId"
           label="Conto"
-          interface="popover"
           placeholder="Nessun conto"
           appLookupNuovo="conto"
           (creata)="contoCreato($any($event))"

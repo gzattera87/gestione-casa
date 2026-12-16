@@ -3,6 +3,7 @@ import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import type { Categoria, Fornitore, ModalitaPagamento } from '../core/modelli';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { CategoriaModaleComponent } from './categoria-modale.component';
 import { CategorieService } from './categorie.service';
@@ -371,5 +372,11 @@ describe('CategoriaModaleComponent', () => {
       await nuova.salva();
       expect(servizio.crea).toHaveBeenLastCalledWith(expect.objectContaining({ importoNascosto: true }));
     });
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', () => {
+    const fixture = creaFixture();
+
+    expect(campiConRicerca(fixture)).toEqual(['modalitaPagamentoId', 'fornitoreId']);
   });
 });

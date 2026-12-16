@@ -1,5 +1,7 @@
 import { type Page, type Route, expect, test } from '@playwright/test';
 
+import { scegliVoce } from './scelta';
+
 /*
  * Uso offline: due uscite registrate senza rete, ricarica dell'app offline con dati e coda ancora
  * presenti, ritorno online con invio automatico e nessun doppione anche se una risposta va persa.
@@ -159,8 +161,7 @@ async function registraUscita(page: Page, importo: string): Promise<void> {
   await page.getByRole('button', { name: 'Nuovo movimento' }).click();
   const modale = page.locator('app-movimento-modale');
   await modale.locator('ion-input.importo input').fill(importo);
-  await modale.locator('ion-select[formcontrolname="categoriaId"]').click();
-  await page.locator('ion-action-sheet button').filter({ hasText: 'Spesa alimentare' }).click();
+  await scegliVoce(page, modale.locator('ion-select[formcontrolname="categoriaId"]'), 'Spesa alimentare', 'alim');
   await modale.getByRole('button', { name: 'Salva' }).click();
   await expect(modale).toBeHidden();
 }

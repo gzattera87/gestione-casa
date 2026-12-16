@@ -1,5 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { scegliVoce } from './scelta';
+
 /*
  * Ripartizione delle spese: attivazione dalle Impostazioni dell'abitazione, uscita pagata con la
  * carta di un membro (pagatore proposto) e conti tra membri con regolamento da un trasferimento
@@ -225,12 +227,10 @@ test("un'uscita con la carta di Anna propone Anna come pagatore", async ({ page 
   await page.getByRole('button', { name: 'Nuovo movimento' }).click();
   const modale = page.locator('app-movimento-modale');
   await modale.locator('ion-input.importo input').fill('60');
-  await modale.locator('ion-select[formcontrolname="categoriaId"]').click();
-  await page.locator('ion-action-sheet button').filter({ hasText: 'Spesa alimentare' }).click();
+  await scegliVoce(page, modale.locator('ion-select[formcontrolname="categoriaId"]'), 'Spesa alimentare');
   await expect(modale.locator('ion-select.pagato-da')).toContainText('Soldi comuni');
 
-  await modale.locator('ion-select.modalita-pagamento').click();
-  await page.locator('ion-action-sheet button').filter({ hasText: 'Carta Anna' }).click();
+  await scegliVoce(page, modale.locator('ion-select.modalita-pagamento'), 'Carta Anna');
   await expect(modale.locator('ion-select.pagato-da')).toContainText('Anna');
   await expect(modale.locator('ion-segment.divisione')).toBeVisible();
 

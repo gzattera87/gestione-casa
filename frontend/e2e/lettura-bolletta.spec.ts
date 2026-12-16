@@ -84,6 +84,8 @@ async function prepara(page: Page): Promise<{ chiamate: string[]; corpi: string[
       case '/health':
         return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
       case '/api/v1/me':
+        // Profilo lento: «+» premuto prima che l'abitazione sia nota.
+        await new Promise((fine) => setTimeout(fine, 1500));
         return route.fulfill({
           json: {
             id: 1,

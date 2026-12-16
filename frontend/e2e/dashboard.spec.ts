@@ -1,5 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { scegliVoce } from './scelta';
+
 /*
  * Scheda Dashboard end-to-end, con sessione Firebase finta nello storage e backend simulato
  * (profilo "Pixel 7"). I grafici sono disegnati davvero da Chart.js sul canvas.
@@ -280,8 +282,7 @@ test('utenze per categoria: riepilogo e filtro su grafico mensile e costo unitar
   await expect(sezione.locator('ion-item.categoria').first()).toContainText('di cui conguagli');
   await expect(page.locator('.sezione-costi canvas')).toHaveCount(2);
 
-  await sezione.locator('ion-select.filtro-categoria').click();
-  await page.locator('ion-popover ion-item', { hasText: 'Spesa energetica' }).click();
+  await scegliVoce(page, sezione.locator('ion-select.filtro-categoria'), 'Spesa energetica');
 
   // Resta solo la Luce: un grafico del costo unitario e nessun Gas nel mensile.
   await expect(page.locator('.sezione-costi canvas')).toHaveCount(1);

@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 import type { Bolletta, ModalitaPagamento } from '../core/modelli';
 import { oggiIso } from '../movimenti/importi';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { BolletteService } from './bollette.service';
 import { PagamentoModaleComponent } from './pagamento-modale.component';
@@ -85,5 +86,14 @@ describe('PagamentoModaleComponent', () => {
 
     expect(servizio.paga).toHaveBeenCalledWith(5, { data: '2027-01-18', modalitaPagamentoId: 11 });
     expect(modale.dismiss).toHaveBeenCalledWith({ id: 5, stato: 'Pagata' }, 'pagata');
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', () => {
+    const fixture = TestBed.createComponent(PagamentoModaleComponent);
+    fixture.componentRef.setInput('bolletta', BOLLETTA);
+    fixture.componentRef.setInput('modalita', MODALITA);
+    fixture.detectChanges();
+
+    expect(campiConRicerca(fixture)).toEqual(['modalitaPagamentoId']);
   });
 });

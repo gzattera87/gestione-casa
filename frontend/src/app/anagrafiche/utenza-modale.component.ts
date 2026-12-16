@@ -30,6 +30,7 @@ import type {
   UtenzaRichiesta,
 } from '../core/modelli';
 import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 import { ETICHETTE_TIPO_UTENZA, ETICHETTE_UNITA, unitaPredefinita } from './utenze';
 import { UtenzeService } from './utenze.service';
@@ -55,6 +56,7 @@ import { UtenzeService } from './utenze.service';
     IonItem,
     IonLabel,
     IonInput,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonToggle,

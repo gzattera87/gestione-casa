@@ -7,6 +7,7 @@ import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import type { Utenza } from '../core/modelli';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { BollettaModaleComponent } from './bolletta-modale.component';
 import { BolletteService } from './bollette.service';
@@ -215,6 +216,14 @@ describe('BollettaModaleComponent', () => {
 
     expect(c.errore()).toContain('periodo');
     expect(servizio.crea).not.toHaveBeenCalled();
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', () => {
+    const fixture = TestBed.createComponent(BollettaModaleComponent);
+    fixture.componentRef.setInput('utenze', UTENZE);
+    fixture.detectChanges();
+
+    expect(campiConRicerca(fixture)).toEqual(['utenzaId']);
   });
 });
 

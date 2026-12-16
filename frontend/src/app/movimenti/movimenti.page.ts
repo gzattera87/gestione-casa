@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import type { ViewWillEnter, ViewWillLeave } from '@ionic/angular';
+import type { ModalOptions, ViewWillEnter, ViewWillLeave } from '@ionic/angular';
 import {
   AlertController,
   IonBadge,
@@ -70,6 +70,7 @@ import { ConnettivitaService } from '../core/offline/connettivita.service';
 import { StatoSincronizzazioneService } from '../core/offline/stato-sincronizzazione.service';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
+import { PrimaLettura } from '../shared/prima-lettura';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
@@ -170,7 +171,9 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
   /** Anche i disattivati: il modale mostra quello già indicato nel movimento. */
   readonly fornitori = signal<Fornitore[]>([]);
   /** Il modale si apre con le anagrafiche già lette (server o dispositivo). */
-  private primaLetturaAnagrafiche: Promise<void> = Promise.resolve();
+  private readonly letturaAnagrafiche = new PrimaLettura();
+  /** Un modale richiesto e non ancora presentato: le richieste successive si ignorano. */
+  private aperturaInCorso = false;
   /** Impostazioni della ripartizione: il modale mostra "Pagato da" e "Dividi" solo se attiva. */
   readonly ripartizione = signal<ImpostazioniRipartizione | null>(null);
 
@@ -254,7 +257,12 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
       const abitazioneId = this.abitazioneCorrente.abitazioneId();
       if (abitazioneId !== null) {
         untracked(() => {
-          this.primaLetturaAnagrafiche = this.caricaAnagrafiche();
+          // Quelle dell'abitazione precedente non vanno proposte, nemmeno se la lettura fallisce.
+          this.categorie.set([]);
+          this.modalita.set([]);
+          this.fornitori.set([]);
+          this.ripartizione.set(null);
+          this.letturaAnagrafiche.avvia(this.caricaAnagrafiche());
           void this.generaRicorrenze(abitazioneId);
         });
       }
@@ -409,8 +417,7 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
       await this.mostraErrore(new ServeConnessione());
       return;
     }
-    await this.primaLetturaAnagrafiche;
-    const modale = await this.modali.create({
+    const modale = await this.presentaModulo(() => ({
       component: MovimentoModaleComponent,
       componentProps: {
         movimento: movimento ?? null,
@@ -419,8 +426,10 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
         fornitori: this.fornitori(),
         ripartizione: this.ripartizione(),
       },
-    });
-    await modale.present();
+    }));
+    if (!modale) {
+      return;
+    }
     const { data, role } = await modale.onWillDismiss<Movimento>();
     if (role === 'salvato') {
       await mostraAvvisiSoglia(this.toast, data?.avvisiSoglia);
@@ -453,8 +462,7 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
     if (!this.correggibile(operazione)) {
       return;
     }
-    await this.primaLetturaAnagrafiche;
-    const modale = await this.modali.create({
+    const modale = await this.presentaModulo(() => ({
       component: MovimentoModaleComponent,
       componentProps: {
         inCoda: operazione,
@@ -463,9 +471,27 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
         fornitori: this.fornitori(),
         ripartizione: this.ripartizione(),
       },
-    });
-    await modale.present();
-    await modale.onWillDismiss();
+    }));
+    await modale?.onWillDismiss();
+  }
+
+  /**
+   * Attende le anagrafiche e presenta il modulo; `opzioni` si legge dopo l'attesa.
+   * Null se un altro modulo è già in apertura.
+   */
+  private async presentaModulo(opzioni: () => ModalOptions): Promise<HTMLIonModalElement | null> {
+    if (this.aperturaInCorso) {
+      return null;
+    }
+    this.aperturaInCorso = true;
+    try {
+      await this.letturaAnagrafiche.pronta();
+      const modale = await this.modali.create(opzioni());
+      await modale.present();
+      return modale;
+    } finally {
+      this.aperturaInCorso = false;
+    }
   }
 
   /** Da correggere per "non più membro": l'abitazione non accetta più movimenti, si può solo scartare. */
@@ -556,26 +582,41 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
   }
 
   private async caricaAnagrafiche(): Promise<void> {
+    const abitazioneId = this.abitazioneCorrente.abitazioneId();
+    // Una risposta che arriva dopo il cambio di abitazione si scarta.
+    const superata = () => abitazioneId !== this.abitazioneCorrente.abitazioneId();
     try {
       const [categorie, modalita] = await Promise.all([
         this.categorieService.elenco({ includiInattive: true }),
         this.modalitaService.elenco({ includiInattive: true }),
       ]);
+      if (superata()) {
+        return;
+      }
       this.categorie.set(categorie);
       this.modalita.set(modalita);
     } catch (errore) {
       await this.mostraErrore(errore);
     }
     try {
-      this.fornitori.set(await this.fornitoriService.elenco({ includiInattive: true }));
+      const fornitori = await this.fornitoriService.elenco({ includiInattive: true });
+      if (superata()) {
+        return;
+      }
+      this.fornitori.set(fornitori);
     } catch {
       // Senza fornitori (es. offline mai scaricati) il campo propone solo "Nessuno".
     }
     try {
-      this.ripartizione.set(await this.ripartizioneService.impostazioni());
+      const ripartizione = await this.ripartizioneService.impostazioni();
+      if (!superata()) {
+        this.ripartizione.set(ripartizione);
+      }
     } catch {
       // Senza impostazioni il modale funziona come con la ripartizione disattivata.
-      this.ripartizione.set(null);
+      if (!superata()) {
+        this.ripartizione.set(null);
+      }
     }
   }
 

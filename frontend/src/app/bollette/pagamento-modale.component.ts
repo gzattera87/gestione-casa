@@ -23,6 +23,7 @@ import { messaggioErrore } from '../core/errori';
 import type { Bolletta, ModalitaPagamento } from '../core/modelli';
 import { oggiIso } from '../movimenti/importi';
 import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 import { BolletteService } from './bollette.service';
 
@@ -48,6 +49,7 @@ import { BolletteService } from './bollette.service';
     IonItem,
     IonLabel,
     IonInput,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonNote,

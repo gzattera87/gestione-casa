@@ -45,6 +45,7 @@ import {
 import { ConnettivitaService, erroreDiRete } from '../core/offline/connettivita.service';
 import { SOLDI_COMUNI, centesimi, dividiResto, leggiQuota, propostaPagatore } from '../ripartizione/divisione';
 import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 import { SERVE_CONNESSIONE } from '../shared/serve-connessione';
 
 import { leggiImporto, oggiIso, scriviImporto } from './importi';
@@ -85,6 +86,7 @@ export const MESSAGGIO_IN_CODA = 'Salvato sul dispositivo, verrà inviato appena
     IonList,
     IonItem,
     IonInput,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonNote,

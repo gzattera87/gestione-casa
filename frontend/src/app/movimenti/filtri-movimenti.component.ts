@@ -16,6 +16,7 @@ import {
 } from '@ionic/angular';
 
 import type { Categoria, FiltriMovimenti, Fornitore, ModalitaPagamento, TipoMovimento } from '../core/modelli';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 export interface Autore {
   id: number;
@@ -48,7 +49,7 @@ export interface Autore {
           </ion-select>
         </ion-item>
         <ion-item>
-          <ion-select formControlName="categoriaId" label="Categoria" interface="action-sheet">
+          <ion-select appLookupRicerca formControlName="categoriaId" label="Categoria">
             <ion-select-option [value]="null">Tutte</ion-select-option>
             @for (c of categorie(); track c.id) {
               <ion-select-option [value]="c.id"
@@ -58,7 +59,7 @@ export interface Autore {
           </ion-select>
         </ion-item>
         <ion-item>
-          <ion-select formControlName="modalitaId" label="Modalità" interface="action-sheet">
+          <ion-select appLookupRicerca formControlName="modalitaId" label="Modalità">
             <ion-select-option [value]="null">Tutte</ion-select-option>
             @for (m of modalita(); track m.id) {
               <ion-select-option [value]="m.id">{{ m.nome }}</ion-select-option>
@@ -66,7 +67,7 @@ export interface Autore {
           </ion-select>
         </ion-item>
         <ion-item>
-          <ion-select formControlName="fornitoreId" label="Fornitore" interface="action-sheet" class="fornitore">
+          <ion-select appLookupRicerca formControlName="fornitoreId" label="Fornitore" class="fornitore">
             <ion-select-option [value]="null">Tutti</ion-select-option>
             @for (f of fornitori(); track f.id) {
               <ion-select-option [value]="f.id">{{ f.nome }}{{ f.attiva ? '' : ' (disattivato)' }}</ion-select-option>
@@ -94,6 +95,7 @@ export interface Autore {
     IonContent,
     IonList,
     IonItem,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
   ],

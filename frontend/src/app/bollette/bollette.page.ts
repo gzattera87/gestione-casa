@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { ViewWillEnter } from '@ionic/angular';
+import type { ModalOptions, ViewWillEnter } from '@ionic/angular';
 import {
   AlertController,
   IonButtons,
@@ -38,6 +38,8 @@ import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { Bolletta, Categoria, FiltriBollette, ModalitaPagamento, Utenza } from '../core/modelli';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
+import { PrimaLettura } from '../shared/prima-lettura';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { serveConnessione } from '../shared/serve-connessione';
 import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
@@ -64,6 +66,7 @@ import { COLORE_STATO, ETICHETTE_STATO } from './stato';
     IonTitle,
     IonButtons,
     IonContent,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonList,
@@ -116,6 +119,10 @@ export class BollettePage implements ViewWillEnter {
 
   private richiesta = 0;
   private primoIngresso = true;
+  /** I moduli si aprono con le anagrafiche già lette (server o dispositivo). */
+  private readonly letturaAnagrafiche = new PrimaLettura();
+  /** Un modale richiesto e non ancora presentato: le richieste successive si ignorano. */
+  private aperturaInCorso = false;
 
   constructor() {
     addIcons({ add, arrowUndo, card, receipt, repeatOutline, trash });
@@ -130,7 +137,13 @@ export class BollettePage implements ViewWillEnter {
     });
     effect(() => {
       if (this.abitazioneCorrente.abitazioneId() !== null) {
-        untracked(() => void this.caricaAnagrafiche());
+        untracked(() => {
+          // Quelle dell'abitazione precedente non vanno proposte, nemmeno se la lettura fallisce.
+          this.utenze.set([]);
+          this.modalita.set([]);
+          this.categorie.set([]);
+          this.letturaAnagrafiche.avvia(this.caricaAnagrafiche());
+        });
       }
     });
     // Alla prima apertura dell'abitazione nella sessione (qui o in Movimenti): bollette e movimenti ricorrenti dovuti.
@@ -162,11 +175,13 @@ export class BollettePage implements ViewWillEnter {
     if (await serveConnessione(this.toast)) {
       return;
     }
-    const modale = await this.modali.create({
+    const modale = await this.presentaModulo(() => ({
       component: BollettaModaleComponent,
       componentProps: { bolletta: bolletta ?? null, utenze: this.utenze() },
-    });
-    await modale.present();
+    }));
+    if (!modale) {
+      return;
+    }
     const { data, role } = await modale.onWillDismiss<Bolletta>();
     if (role === 'salvata') {
       if (data?.avvisi.length) {
@@ -181,7 +196,7 @@ export class BollettePage implements ViewWillEnter {
       return;
     }
     await sliding?.close();
-    const modale = await this.modali.create({
+    const modale = await this.presentaModulo(() => ({
       component: PagamentoModaleComponent,
       componentProps: {
         bolletta,
@@ -191,8 +206,10 @@ export class BollettePage implements ViewWillEnter {
       },
       breakpoints: [0, 0.7, 1],
       initialBreakpoint: 0.7,
-    });
-    await modale.present();
+    }));
+    if (!modale) {
+      return;
+    }
     const { data, role } = await modale.onWillDismiss<Bolletta>();
     if (role === 'pagata') {
       await mostraAvvisiSoglia(this.toast, data?.avvisiSoglia);
@@ -237,6 +254,25 @@ export class BollettePage implements ViewWillEnter {
     }
   }
 
+  /**
+   * Attende le anagrafiche e presenta il modulo; `opzioni` si legge dopo l'attesa.
+   * Null se un altro modulo è già in apertura.
+   */
+  private async presentaModulo(opzioni: () => ModalOptions): Promise<HTMLIonModalElement | null> {
+    if (this.aperturaInCorso) {
+      return null;
+    }
+    this.aperturaInCorso = true;
+    try {
+      await this.letturaAnagrafiche.pronta();
+      const modale = await this.modali.create(opzioni());
+      await modale.present();
+      return modale;
+    } finally {
+      this.aperturaInCorso = false;
+    }
+  }
+
   private async conferma(titolo: string, messaggio: string, azione: string): Promise<boolean> {
     const alert = await this.alert.create({
       header: titolo,
@@ -271,12 +307,16 @@ export class BollettePage implements ViewWillEnter {
   }
 
   private async caricaAnagrafiche(): Promise<void> {
+    const abitazioneId = this.abitazioneCorrente.abitazioneId();
     try {
       const [utenze, modalita, categorie] = await Promise.all([
         this.utenzeService.elenco({ includiInattive: true }),
         this.modalitaService.elenco({ includiInattive: true }),
         this.categorieService.elenco({ includiInattive: true }),
       ]);
+      if (abitazioneId !== this.abitazioneCorrente.abitazioneId()) {
+        return; // Risposta arrivata dopo il cambio di abitazione.
+      }
       this.utenze.set(utenze);
       this.modalita.set(modalita);
       this.categorie.set(categorie);

@@ -155,9 +155,9 @@
     <ion-list lines="none">
       <ion-item>
         <ion-select
+          appLookupRicerca
           class="filtro-categoria"
           label="Mostra nei grafici"
-          interface="popover"
           [value]="filtro()"
           (ionChange)="categoriaScelta.set($event.detail.value)"
         >

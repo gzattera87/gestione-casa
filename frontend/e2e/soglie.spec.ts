@@ -1,5 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { scegliVoce } from './scelta';
+
 /*
  * Nuovo movimento con soglie di spesa: modalità abituale della categoria proposta e avviso soglia
  * mostrato come toast dopo il salvataggio. Sessione Firebase finta e backend simulato.
@@ -111,6 +113,8 @@ async function prepara(page: Page): Promise<unknown[]> {
       case '/health':
         return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
       case '/api/v1/me':
+        // Profilo lento: «+» premuto prima che l'abitazione sia nota.
+        await new Promise((fine) => setTimeout(fine, 1500));
         return route.fulfill({
           json: {
             id: 1,
@@ -151,8 +155,7 @@ test("la categoria propone la sua modalità abituale e il salvataggio mostra l'a
   await expect(modalita).toHaveText('Conto corrente');
 
   await modale.locator('ion-input.importo input').fill('50');
-  await modale.locator('ion-select[formcontrolname="categoriaId"]').click();
-  await page.locator('ion-action-sheet button').filter({ hasText: 'Spesa alimentare' }).click();
+  await scegliVoce(page, modale.locator('ion-select[formcontrolname="categoriaId"]'), 'Spesa alimentare');
   await expect(modalita).toHaveText('Bancomat');
 
   await modale.getByRole('button', { name: 'Salva' }).click();

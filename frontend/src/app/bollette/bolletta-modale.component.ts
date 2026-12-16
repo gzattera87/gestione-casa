@@ -32,6 +32,7 @@ import { SIMBOLO_UNITA } from '../anagrafiche/utenze';
 import { messaggioErrore } from '../core/errori';
 import type { Bolletta, BollettaRichiesta, Utenza } from '../core/modelli';
 import { leggiConsumo, leggiImportoConSegno, scriviImporto } from '../movimenti/importi';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 import { BolletteService } from './bollette.service';
 import type { NomeCampoLetto } from './lettura/estrai-dati-bolletta';
@@ -94,6 +95,7 @@ const consumoValido = (controllo: AbstractControl): ValidationErrors | null =>
     IonItem,
     IonLabel,
     IonInput,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonTextarea,

@@ -25,6 +25,7 @@ import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { Conto, ModalitaPagamento, ModalitaPagamentoRichiesta, TipoModalita } from '../core/modelli';
 import { LookupNuovoDirective, NUOVO } from '../shared/lookup-nuovo/lookup-nuovo.directive';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 import { ContiService } from './conti.service';
 import { ETICHETTE_TIPO_MODALITA, ICONA_TIPO_MODALITA, NOMI_ICONE, registraIconeAnagrafiche } from './icone';
@@ -57,6 +58,7 @@ type OpzioneConto = Opzione & Pick<Conto, 'attivo'>;
     IonItem,
     IonLabel,
     IonInput,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonToggle,
