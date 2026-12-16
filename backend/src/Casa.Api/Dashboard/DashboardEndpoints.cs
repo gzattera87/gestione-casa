@@ -22,6 +22,8 @@ public sealed class DashboardEndpoints : IModuloAbitazione
     /// <summary>Ampiezza predefinita dell'intervallo del costo unitario, in mesi (mese corrente incluso).</summary>
     public const int MesiCostiUnitari = 24;
 
+    public const string SenzaCategoria = "Senza categoria";
+
     private const string FormatoMese = "yyyy-MM";
 
     public void Map(RouteGroupBuilder abitazione)
@@ -191,7 +193,7 @@ public sealed class DashboardEndpoints : IModuloAbitazione
         var fine = new DateOnly(a, 12, 31);
         var bollette = await db.Bollette.AsNoTracking()
             .Where(b => b.PeriodoAl >= inizio && b.PeriodoDal <= fine)
-            .Select(b => new { b.UtenzaId, b.PeriodoDal, b.PeriodoAl, b.Importo })
+            .Select(b => new { b.UtenzaId, b.PeriodoDal, b.PeriodoAl, b.Importo, b.Conguaglio, b.QuotaConguaglio })
             .ToListAsync(ct);
 
         // La ripartizione proporzionale ai giorni resta nella funzione di dominio già testata:
@@ -219,19 +221,73 @@ public sealed class DashboardEndpoints : IModuloAbitazione
         var idUtenze = totaliUtenza.Keys.ToList();
         var utenze = (await db.Utenze.AsNoTracking()
                 .Where(u => idUtenze.Contains(u.Id))
-                .Select(u => new { u.Id, u.Nome, u.Tipo, u.Attiva })
+                .Select(u => new { u.Id, u.Nome, u.Tipo, u.Attiva, u.CategoriaUtenzaId })
                 .ToListAsync(ct))
-            .Select(u => new UtenzaRiepilogoDto(u.Id, u.Nome, u.Tipo, u.Attiva, totaliUtenza[u.Id]))
+            .Select(u => new UtenzaRiepilogoDto(u.Id, u.Nome, u.Tipo, u.Attiva, totaliUtenza[u.Id], u.CategoriaUtenzaId))
             .OrderByDescending(u => u.Totale)
             .ThenBy(u => u.Nome)
             .ToList();
+
+        // Conguagli: la quota indicata (o l'intera bolletta) ripartita sullo stesso periodo.
+        var conguagli = bollette
+            .Where(b => b.Conguaglio)
+            .SelectMany(b => RipartizioneMensile.Calcola(b.PeriodoDal, b.PeriodoAl, b.QuotaConguaglio ?? b.Importo)
+                .Where(q => q.Anno == a || q.Anno == a - 1)
+                .Select(q => (b.UtenzaId, q.Anno, q.Importo)))
+            .ToList();
+        var categorie = await CategorieUtenzaAsync(
+            db, a, quote.Select(q => (q.UtenzaId, q.Anno, q.Mese, q.Importo)).ToList(), conguagli, ct);
 
         return TypedResults.Ok(new UtenzeAnnoDto(
             a,
             mesi,
             mesi.Sum(m => m.Totale),
             mesi.Sum(m => m.TotaleAnnoPrecedente),
-            utenze));
+            utenze,
+            categorie));
+    }
+
+    /// <summary>
+    /// Le quote raggruppate per categoria dell'utenza: la loro somma coincide con il totale utenze
+    /// dei due anni.
+    /// </summary>
+    private static async Task<List<CategoriaUtenzaRiepilogoDto>> CategorieUtenzaAsync(
+        CasaDbContext db,
+        int anno,
+        List<(int UtenzaId, int Anno, int Mese, decimal Importo)> quote,
+        List<(int UtenzaId, int Anno, decimal Importo)> conguagli,
+        CancellationToken ct)
+    {
+        var idUtenze = quote.Select(q => q.UtenzaId).Distinct().ToList();
+        var categoriaDi = await db.Utenze.AsNoTracking()
+            .Where(u => idUtenze.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.CategoriaUtenzaId, ct);
+        var nomi = await db.CategorieUtenza.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Nome, ct);
+
+        return quote
+            .GroupBy(q => categoriaDi[q.UtenzaId])
+            .Select(g =>
+            {
+                var mesi = Enumerable.Range(1, 12)
+                    .Select(mese => new MeseCategoriaUtenzaDto(
+                        mese,
+                        g.Where(q => q.Anno == anno && q.Mese == mese).Sum(q => q.Importo),
+                        g.Where(q => q.Anno == anno - 1 && q.Mese == mese).Sum(q => q.Importo)))
+                    .ToList();
+                var proprie = conguagli.Where(c => categoriaDi[c.UtenzaId] == g.Key).ToList();
+                return new CategoriaUtenzaRiepilogoDto(
+                    g.Key,
+                    g.Key is { } id ? nomi[id] : SenzaCategoria,
+                    mesi.Sum(m => m.Totale),
+                    mesi.Sum(m => m.TotaleAnnoPrecedente),
+                    proprie.Where(c => c.Anno == anno).Sum(c => c.Importo),
+                    proprie.Where(c => c.Anno == anno - 1).Sum(c => c.Importo),
+                    mesi);
+            })
+            .OrderBy(c => c.Id is null)
+            .ThenByDescending(c => c.Totale)
+            .ThenBy(c => c.Nome)
+            .ToList();
     }
 
     /// <summary>
@@ -286,6 +342,7 @@ public sealed class DashboardEndpoints : IModuloAbitazione
                 UtenzaNome = b.Utenza.Nome,
                 UtenzaTipo = b.Utenza.Tipo,
                 b.Utenza.UnitaMisura,
+                b.Utenza.CategoriaUtenzaId,
                 b.PeriodoDal,
                 b.PeriodoAl,
                 Consumo = b.Consumo!.Value,
@@ -294,7 +351,7 @@ public sealed class DashboardEndpoints : IModuloAbitazione
             .ToListAsync(ct);
 
         var serie = punti
-            .GroupBy(p => new { p.UtenzaId, p.UtenzaNome, p.UtenzaTipo, p.UnitaMisura })
+            .GroupBy(p => new { p.UtenzaId, p.UtenzaNome, p.UtenzaTipo, p.UnitaMisura, p.CategoriaUtenzaId })
             .Select(g => new SerieCostoUnitarioDto(
                 g.Key.UtenzaId,
                 g.Key.UtenzaNome,
@@ -307,7 +364,8 @@ public sealed class DashboardEndpoints : IModuloAbitazione
                         p.Consumo,
                         p.Importo,
                         Bolletta.CalcolaCostoUnitario(p.Importo, p.Consumo)!.Value))
-                    .ToList()))
+                    .ToList(),
+                g.Key.CategoriaUtenzaId))
             .OrderBy(s => s.UnitaMisura)
             .ThenBy(s => s.Nome)
             .ToList();

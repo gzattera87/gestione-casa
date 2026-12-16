@@ -43,6 +43,12 @@ internal sealed class UtenzaConfigurazione : IEntityTypeConfiguration<Utenza>
             .HasPrincipalKey(f => new { f.AbitazioneId, f.Id })
             .OnDelete(DeleteBehavior.NoAction);
 
+        builder.HasOne(u => u.CategoriaUtenza)
+            .WithMany()
+            .HasForeignKey(u => new { u.AbitazioneId, u.CategoriaUtenzaId })
+            .HasPrincipalKey(c => new { c.AbitazioneId, c.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+
         // Destinazione delle FK composite (AbitazioneId, UtenzaId) di Bolletta e MovimentoRicorrente.
         builder.HasAlternateKey(u => new { u.AbitazioneId, u.Id });
     }

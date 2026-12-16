@@ -20,7 +20,15 @@ import {
 } from '@ionic/angular';
 
 import { messaggioErrore } from '../core/errori';
-import type { Fornitore, ModalitaPagamento, TipoUtenza, UnitaMisura, Utenza, UtenzaRichiesta } from '../core/modelli';
+import type {
+  CategoriaUtenza,
+  Fornitore,
+  ModalitaPagamento,
+  TipoUtenza,
+  UnitaMisura,
+  Utenza,
+  UtenzaRichiesta,
+} from '../core/modelli';
 import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
 
 import { ETICHETTE_TIPO_UTENZA, ETICHETTE_UNITA, unitaPredefinita } from './utenze';
@@ -70,6 +78,12 @@ export class UtenzaModaleComponent implements OnInit {
   readonly fornitoriNuovi = signal<Fornitore[]>([]);
   readonly fornitoriTutti = computed(() => conAggiunte(this.fornitori(), this.fornitoriNuovi()));
 
+  /** Categorie utenze dell'abitazione, anche disattivate (per mostrare quella già assegnata). */
+  readonly categorie = input<CategoriaUtenza[]>([]);
+  /** Voci create in linea dal campo «+ Nuovo…». */
+  readonly categorieNuove = signal<CategoriaUtenza[]>([]);
+  readonly categorieTutte = computed(() => conAggiunte(this.categorie(), this.categorieNuove()));
+
   /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
   readonly nuovo = NUOVO;
 
@@ -82,6 +96,7 @@ export class UtenzaModaleComponent implements OnInit {
     nome: ['', [Validators.required, Validators.maxLength(60), Validators.pattern(/\S/)]],
     tipo: ['Luce' as TipoUtenza, Validators.required],
     fornitoreId: [null as number | null],
+    categoriaUtenzaId: [null as number | null],
     codiceFornitura: ['', Validators.maxLength(40)],
     unitaMisura: [unitaPredefinita('Luce'), Validators.required],
     modalitaPagamentoId: [null as number | null],
@@ -97,6 +112,11 @@ export class UtenzaModaleComponent implements OnInit {
   /** Fornitori attivi, più quello già indicato sull'utenza (anche se disattivato). */
   readonly fornitoriProposti = computed(() =>
     this.fornitoriTutti().filter((f) => f.attiva || f.id === this.utenza()?.fornitoreId),
+  );
+
+  /** Categorie attive, più quella già assegnata all'utenza (anche se disattivata). */
+  readonly categorieProposte = computed(() =>
+    this.categorieTutte().filter((c) => c.attiva || c.id === this.utenza()?.categoriaUtenzaId),
   );
 
   constructor() {
@@ -115,6 +135,7 @@ export class UtenzaModaleComponent implements OnInit {
           nome: u.nome,
           tipo: u.tipo,
           fornitoreId: u.fornitoreId ?? null,
+          categoriaUtenzaId: u.categoriaUtenzaId ?? null,
           codiceFornitura: u.codiceFornitura ?? '',
           unitaMisura: u.unitaMisura,
           modalitaPagamentoId: u.modalitaPagamentoId,
@@ -141,6 +162,7 @@ export class UtenzaModaleComponent implements OnInit {
       nome: (v.nome ?? '').trim(),
       tipo: v.tipo ?? 'Altro',
       fornitoreId: v.fornitoreId,
+      categoriaUtenzaId: v.categoriaUtenzaId,
       codiceFornitura: v.codiceFornitura?.trim() || null,
       unitaMisura: v.unitaMisura,
       modalitaPagamentoId: v.modalitaPagamentoId,

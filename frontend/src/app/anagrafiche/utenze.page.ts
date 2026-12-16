@@ -26,9 +26,10 @@ import { add, trash } from 'ionicons/icons';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { Fornitore, ModalitaPagamento, Utenza } from '../core/modelli';
+import type { CategoriaUtenza, Fornitore, ModalitaPagamento, Utenza } from '../core/modelli';
 import { serveConnessione } from '../shared/serve-connessione';
 
+import { CategorieUtenzaService } from './categorie-utenza.service';
 import { FornitoriService } from './fornitori.service';
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
 import { UtenzaModaleComponent } from './utenza-modale.component';
@@ -65,6 +66,7 @@ export class UtenzePage {
   private readonly servizio = inject(UtenzeService);
   private readonly modalitaService = inject(ModalitaPagamentoService);
   private readonly fornitoriService = inject(FornitoriService);
+  private readonly categorieService = inject(CategorieUtenzaService);
   private readonly abitazioneCorrente = inject(AbitazioneCorrenteService);
   private readonly modali = inject(ModalController);
   private readonly toast = inject(ToastController);
@@ -106,14 +108,18 @@ export class UtenzePage {
     }
     // Anche i disattivati: il modale mostra quello già indicato sull'utenza.
     let fornitori: Fornitore[] = [];
+    let categorie: CategoriaUtenza[] = [];
     try {
-      fornitori = await this.fornitoriService.elenco({ includiInattive: true });
+      [fornitori, categorie] = await Promise.all([
+        this.fornitoriService.elenco({ includiInattive: true }),
+        this.categorieService.elenco({ includiInattive: true }),
+      ]);
     } catch (errore) {
       await this.mostraErrore(errore);
     }
     const modale = await this.modali.create({
       component: UtenzaModaleComponent,
-      componentProps: { utenza: utenza ?? null, modalita: this.modalita(), fornitori },
+      componentProps: { utenza: utenza ?? null, modalita: this.modalita(), fornitori, categorie },
     });
     await modale.present();
     const { role } = await modale.onWillDismiss();

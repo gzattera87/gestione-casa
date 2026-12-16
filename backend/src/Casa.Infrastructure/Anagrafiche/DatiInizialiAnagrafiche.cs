@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Casa.Infrastructure.Anagrafiche;
 
-/// <summary>Categorie, conto e modalità di pagamento comuni, creati in ogni nuova abitazione.</summary>
+/// <summary>Categorie, categoria utenze, conto e modalità di pagamento comuni, creati in ogni nuova abitazione.</summary>
 public sealed class DatiInizialiAnagrafiche : IDatiInizialiAbitazione
 {
     /// <summary>Categoria di sistema per le uscite delle bollette.</summary>
@@ -53,6 +53,12 @@ public sealed class DatiInizialiAnagrafiche : IDatiInizialiAbitazione
                 });
             }
         }
+
+        db.CategorieUtenza.Add(new CategoriaUtenza
+        {
+            AbitazioneId = abitazione.Id,
+            Nome = CategoriaUtenza.SpesaEnergetica,
+        });
 
         // Conto comune della casa, senza intestatari, a cui è collegata la modalità omonima.
         var conto = new Conto

@@ -15,6 +15,9 @@ public class Utenza : Entita, IDiAbitazione
     /// <summary>POD, PDR, matricola: attributo descrittivo, non chiave.</summary>
     public string? CodiceFornitura { get; set; }
 
+    public int? CategoriaUtenzaId { get; set; }
+    public CategoriaUtenza? CategoriaUtenza { get; set; }
+
     public UnitaMisura UnitaMisura { get; set; }
 
     /// <summary>Modalità abituale, proposta quando si paga una bolletta (opzionale).</summary>

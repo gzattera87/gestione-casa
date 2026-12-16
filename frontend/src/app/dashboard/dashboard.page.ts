@@ -19,6 +19,8 @@ import {
   IonNote,
   IonRefresher,
   IonRefresherContent,
+  IonSelect,
+  IonSelectOption,
   IonSkeletonText,
   IonText,
   IonTitle,
@@ -38,7 +40,10 @@ import { GraficoLineeComponent } from '../shared/grafici/grafico-linee.component
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
+import type { FiltroCategoria } from './calcoli';
 import {
+  filtraCosti,
+  filtraUtenze,
   formattaVariazione,
   graficiCostoUnitario,
   meseMassimo,
@@ -96,6 +101,8 @@ const MESI_ESTESI = [
     IonIcon,
     IonText,
     IonSkeletonText,
+    IonSelect,
+    IonSelectOption,
     GraficoBarreComponent,
     GraficoLineeComponent,
     SelettoreAbitazioneComponent,
@@ -124,6 +131,33 @@ export class DashboardPage implements ViewWillEnter {
     const me = this.abitazioneCorrente.me()?.id;
     return this.conti()?.membri.find((m) => m.utenteId === me)?.saldo ?? null;
   });
+
+  /** Filtro scelto per il costo utenze mensile e il costo unitario. */
+  readonly categoriaScelta = signal<FiltroCategoria>('tutte');
+
+  /** Il filtro applicato: "tutte" anche quando la categoria scelta non ha dati nei due anni mostrati. */
+  readonly filtro = computed<FiltroCategoria>(() => {
+    const scelta = this.categoriaScelta();
+    return this.utenze()?.categorie?.some((c) => c.id === scelta) ? scelta : 'tutte';
+  });
+
+  /** Totale, variazione e conguagli di ogni categoria di utenza. */
+  readonly categorie = computed(() =>
+    (this.utenze()?.categorie ?? []).map((c) => ({ ...c, variazione: variazione(c.totale, c.totaleAnnoPrecedente) })),
+  );
+
+  /** Almeno una bolletta dei due anni è di un'utenza con categoria. */
+  readonly haCategorie = computed(() => this.categorie().some((c) => c.id !== null));
+
+  private readonly utenzeFiltrate = computed(() => {
+    const u = this.utenze();
+    return u ? filtraUtenze(u, this.filtro()) : null;
+  });
+
+  /** Il grafico mensile si mostra con bollette nell'anno, o col filtro attivo per il confronto. */
+  readonly mostraGraficoUtenze = computed(
+    () => this.filtro() !== 'tutte' || (this.utenzeFiltrate()?.utenze.length ?? 0) > 0,
+  );
 
   private richiesta = 0;
   private primoIngresso = true;
@@ -190,16 +224,16 @@ export class DashboardPage implements ViewWillEnter {
   });
 
   readonly serieUtenze = computed(() => {
-    const u = this.utenze();
+    const u = this.utenzeFiltrate();
     return u ? serieUtenze(u) : [];
   });
 
   readonly confrontoUtenze = computed(() => {
-    const u = this.utenze();
+    const u = this.utenzeFiltrate();
     return u ? { nome: String(u.anno - 1), valori: u.mesi.map((m) => m.totaleAnnoPrecedente) } : null;
   });
 
-  readonly graficiCosti = computed(() => graficiCostoUnitario(this.costi()?.serie ?? []));
+  readonly graficiCosti = computed(() => graficiCostoUnitario(filtraCosti(this.costi()?.serie ?? [], this.filtro())));
 
   /** Totale più alto tra i membri: la barra di ciascuno è proporzionale a questo. */
   readonly massimoMembri = computed(() => Math.max(0, ...(this.spese()?.membri.map((m) => m.totale) ?? [])));
@@ -216,7 +250,7 @@ export class DashboardPage implements ViewWillEnter {
   });
 
   readonly descrizioneUtenze = computed(() => {
-    const u = this.utenze();
+    const u = this.utenzeFiltrate();
     return u
       ? descrizioneAnno(
           `Costo utenze ${u.anno} per mese di consumo`,
@@ -228,6 +262,12 @@ export class DashboardPage implements ViewWillEnter {
 
   constructor() {
     addIcons({ chevronBack, chevronForward, pieChart, trendingDown, trendingUp });
+
+    // Le categorie sono dell'abitazione: cambiandola il filtro torna a "Tutte".
+    effect(() => {
+      this.abitazioneCorrente.abitazioneId();
+      untracked(() => this.categoriaScelta.set('tutte'));
+    });
 
     // Ricarica quando cambiano abitazione o anno.
     effect(() => {

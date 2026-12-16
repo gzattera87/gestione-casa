@@ -146,13 +146,58 @@
     </ion-card-content>
   </ion-card>
 
+  <ion-card class="sezione-categorie">
+    <ion-card-header>
+      <ion-card-title>Utenze per categoria</ion-card-title>
+      <ion-card-subtitle>Per periodo di consumo · {{ anno() }}</ion-card-subtitle>
+    </ion-card-header>
+    @if (haCategorie()) {
+    <ion-list lines="none">
+      <ion-item>
+        <ion-select
+          class="filtro-categoria"
+          label="Mostra nei grafici"
+          interface="popover"
+          [value]="filtro()"
+          (ionChange)="categoriaScelta.set($event.detail.value)"
+        >
+          <ion-select-option value="tutte">Tutte</ion-select-option>
+          @for (c of categorie(); track c.id) {
+          <ion-select-option [value]="c.id">{{ c.nome }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      @for (c of categorie(); track c.id) {
+      <ion-item class="categoria">
+        <ion-label>
+          <h3>{{ c.nome }}</h3>
+          <p class="variazione-categoria">
+            @if (c.variazione; as v) { @if (v.icona) {
+            <ion-icon aria-hidden="true" [name]="v.icona"></ion-icon>
+            } {{ v.testo }} rispetto al {{ anno() - 1 }} } @else { Nessun dato per il {{ anno() - 1 }} }
+          </p>
+          <p class="conguagli">di cui conguagli {{ c.conguagli | currency: 'EUR' }}</p>
+        </ion-label>
+        <ion-note slot="end" class="importo">{{ c.totale | currency: 'EUR' }}</ion-note>
+      </ion-item>
+      }
+    </ion-list>
+    } @else {
+    <ion-card-content>
+      <ion-note class="invito-categorie"
+        >Assegna una categoria alle utenze in Impostazioni → Utenze per vedere quanto costano insieme.</ion-note
+      >
+    </ion-card-content>
+    }
+  </ion-card>
+
   <ion-card class="sezione-utenze">
     <ion-card-header>
       <ion-card-title>Utenze per mese</ion-card-title>
       <ion-card-subtitle>Per periodo di consumo · linea tratteggiata: {{ anno() - 1 }}</ion-card-subtitle>
     </ion-card-header>
     <ion-card-content>
-      @if (utenze()!.utenze.length > 0) {
+      @if (mostraGraficoUtenze()) {
       <app-grafico-barre
         [etichette]="etichetteMesi"
         [serie]="serieUtenze()"

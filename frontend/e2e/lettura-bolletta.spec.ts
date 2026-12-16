@@ -176,6 +176,8 @@ test('carica un PDF digitale: il modulo si precompila ed evidenzia, si corregge 
   expect(Object.keys(richiesta).sort()).toEqual(
     [
       'utenzaId',
+      'conguaglio',
+      'quotaConguaglio',
       'periodoDal',
       'periodoAl',
       'importo',

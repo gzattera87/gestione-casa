@@ -49,6 +49,8 @@ public sealed class BollettaRicorrenzaTests
         var ricorrenza = Internet(new DateOnly(2027, 2, 1));
 
         var bolletta = ricorrenza.GeneraBollettaProssima(Fibra(), CategoriaUtenze);
+        Assert.False(bolletta.Conguaglio);
+        Assert.Null(bolletta.QuotaConguaglio);
 
         Assert.Equal((5, 29.90m, new DateOnly(2027, 2, 1)), (bolletta.UtenzaId, bolletta.Importo, bolletta.DataScadenza));
         Assert.Equal((new DateOnly(2027, 2, 1), new DateOnly(2027, 2, 28)), (bolletta.PeriodoDal, bolletta.PeriodoAl));

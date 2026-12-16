@@ -61,6 +61,21 @@ describe('LookupNuovoDirective', () => {
     expect(c.controllo.value).toBe(9);
   });
 
+  it('categoria utenza: apre la sua modale', async () => {
+    modale.onWillDismiss.mockResolvedValue({ data: null, role: 'cancel' });
+    TestBed.overrideTemplate(
+      OspiteComponent,
+      `<ion-select [formControl]="controllo" appLookupNuovo="categoria-utenza">
+        <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
+      </ion-select>`,
+    );
+    const c = crea();
+    c.controllo.setValue(NUOVO);
+    await vi.waitFor(() => expect(modali.create).toHaveBeenCalled(), { timeout: 5000 });
+    const { component } = modali.create.mock.calls[0][0] as { component: { name: string } };
+    expect(component.name).toContain('CategoriaUtenzaModaleComponent');
+  });
+
   it('annullamento: il campo torna al valore precedente e non crea nulla', async () => {
     modale.onWillDismiss.mockResolvedValue({ data: null, role: 'cancel' });
     const c = crea();

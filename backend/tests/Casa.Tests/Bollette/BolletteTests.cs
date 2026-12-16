@@ -89,6 +89,78 @@ public sealed class BolletteTests(DatabaseFixture database) : BolletteTestBase(d
         Assert.Equal(-35.20m, bolletta.Importo);
     }
 
+    // bollette — Bolletta di conguaglio e quota di conguaglio.
+    [Theory]
+    [InlineData(240, true, null, true, null)]
+    [InlineData(-20, false, null, true, null)]
+    [InlineData(300, true, 120, true, 120)]
+    [InlineData(80, true, -30, true, -30)]
+    [InlineData(-20, false, -5, true, -5)]
+    [InlineData(100, false, 40, false, null)]
+    [InlineData(100, false, 0, false, null)]
+    public async Task Conguaglio_e_quota_salvati_secondo_le_regole(
+        int importo, bool richiesto, int? quota, bool conguaglio, int? quotaSalvata)
+    {
+        var casa = await NuovaCasaAsync();
+        var gas = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Gas", TipoUtenza.Gas));
+
+        var creata = await casa.CreaBollettaAsync(
+            BollettaLuce(gas.Id, importo) with { Conguaglio = richiesto, QuotaConguaglio = quota });
+        var letta = await casa.BollettaAsync(creata.Id);
+
+        Assert.Equal((conguaglio, (decimal?)quotaSalvata, (decimal)importo), (letta.Conguaglio, letta.QuotaConguaglio, letta.Importo));
+        Assert.Equal(letta.Conguaglio, Assert.Single(await casa.ElencoAsync()).Conguaglio);
+    }
+
+    [Fact]
+    public async Task Quota_zero_risponde_400_sul_campo_quotaConguaglio()
+    {
+        var casa = await NuovaCasaAsync();
+        var luce = await casa.LuceAsync();
+
+        var risposta = await casa.Client.PostAsync(
+            casa.Bollette(), BollettaLuce(luce.Id) with { Conguaglio = true, QuotaConguaglio = 0m });
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Contains("\"quotaConguaglio\"", await risposta.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Conguaglio_modificabile_su_bolletta_pagata_senza_toccare_il_movimento()
+    {
+        var casa = await NuovaCasaAsync();
+        var luce = await casa.LuceAsync();
+        var richiesta = BollettaLuce(luce.Id);
+        var creata = await casa.CreaBollettaAsync(richiesta);
+        (await casa.PagaAsync(creata.Id, Gennaio18, casa.Conto)).EnsureSuccessStatusCode();
+        var prima = await casa.BollettaAsync(creata.Id);
+        var url = $"{casa.Bollette()}/{creata.Id}";
+
+        (await casa.Client.PutAsync(url, richiesta with { Conguaglio = true, QuotaConguaglio = 50m })).EnsureSuccessStatusCode();
+        var segnata = await casa.BollettaAsync(creata.Id);
+        (await casa.Client.PutAsync(url, richiesta)).EnsureSuccessStatusCode();
+        var tolta = await casa.BollettaAsync(creata.Id);
+
+        Assert.Equal((true, 50m), (segnata.Conguaglio, segnata.QuotaConguaglio));
+        Assert.Equal((prima.Importo, prima.MovimentoId, prima.Stato), (segnata.Importo, segnata.MovimentoId, segnata.Stato));
+        Assert.Equal((false, (decimal?)null), (tolta.Conguaglio, tolta.QuotaConguaglio));
+    }
+
+    [Fact]
+    public async Task Conguaglio_di_una_bolletta_di_un_altra_abitazione_risponde_404()
+    {
+        var milano = await NuovaCasaAsync("Anna");
+        var mare = await NuovaCasaAsync("Mario");
+        var luce = await mare.LuceAsync();
+        var bolletta = await mare.CreaBollettaAsync(BollettaLuce(luce.Id));
+
+        var risposta = await milano.Client.PutAsync(
+            $"{milano.Bollette()}/{bolletta.Id}", BollettaLuce(luce.Id) with { Conguaglio = true });
+
+        Assert.Equal(HttpStatusCode.NotFound, risposta.StatusCode);
+        Assert.False((await mare.BollettaAsync(bolletta.Id)).Conguaglio);
+    }
+
     [Fact]
     public async Task Periodo_sovrapposto_salva_con_avviso()
     {

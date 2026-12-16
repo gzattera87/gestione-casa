@@ -67,6 +67,20 @@ public sealed class DatiInizialiTests(DatabaseFixture database) : ApiTestBase(da
         Assert.Equal(1, conti);
     }
 
+    // categorie-utenza — Categoria utenza iniziale.
+    [Fact]
+    public async Task Nuova_abitazione_ha_la_categoria_utenze_spesa_energetica()
+    {
+        var client = await ClientAnagrafiche.CreaAsync(Factory.ClientPer(TokenDiProva.NuovoUid()));
+
+        var categorie = await ConDbAsync(db => db.CategorieUtenza.IgnoreQueryFilters()
+            .Where(c => c.AbitazioneId == client.AbitazioneId)
+            .ToListAsync());
+
+        var categoria = Assert.Single(categorie);
+        Assert.Equal(("Spesa energetica", true), (categoria.Nome, categoria.Attiva));
+    }
+
     [Fact]
     public async Task Ogni_abitazione_ha_i_propri_dati_iniziali()
     {

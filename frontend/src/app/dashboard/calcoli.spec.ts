@@ -2,6 +2,8 @@ import type { CategoriaRiepilogo, SerieCostoUnitario, SpeseAnno, UtenzeAnno } fr
 
 import {
   etichettaPeriodo,
+  filtraCosti,
+  filtraUtenze,
   formattaVariazione,
   graficiCostoUnitario,
   meseMassimo,
@@ -150,5 +152,76 @@ describe('etichettaPeriodo e meseMassimo', () => {
   it('trova il mese più alto, null se tutti zero', () => {
     expect(meseMassimo([0, 5, 9, 9, 1])).toBe(2);
     expect(meseMassimo([0, 0])).toBeNull();
+  });
+});
+
+describe('filtro per categoria', () => {
+  const mesi = (totale: number, precedente: number) =>
+    Array.from({ length: 12 }, (_, i) => ({
+      mese: i + 1,
+      totale: i === 0 ? totale : 0,
+      totaleAnnoPrecedente: i === 0 ? precedente : 0,
+    }));
+  const categoria = (id: number | null, totale: number, precedente: number) => ({
+    id,
+    nome: id === null ? 'Senza categoria' : 'Energia',
+    totale,
+    totaleAnnoPrecedente: precedente,
+    conguagli: 0,
+    conguagliAnnoPrecedente: 0,
+    mesi: mesi(totale, precedente),
+  });
+  const utenza = (id: number, nome: string, categoriaUtenzaId: number | null, totale: number) => ({
+    id,
+    nome,
+    tipo: 'Luce' as const,
+    attiva: true,
+    totale,
+    categoriaUtenzaId,
+  });
+  const dati = {
+    anno: 2027,
+    mesi: mesi(1960, 1500).map((m, i) => ({
+      ...m,
+      utenze:
+        i === 0
+          ? [
+              { utenzaId: 1, importo: 700 },
+              { utenzaId: 2, importo: 900 },
+              { utenzaId: 3, importo: 360 },
+            ]
+          : [],
+    })),
+    totale: 1960,
+    totaleAnnoPrecedente: 1500,
+    utenze: [utenza(1, 'Luce casa', 5, 700), utenza(2, 'Gas', 5, 900), utenza(3, 'Fibra', null, 360)],
+    categorie: [categoria(5, 1600, 1200), categoria(null, 360, 300)],
+  };
+
+  it('restringe utenze, mesi e confronto alla categoria scelta', () => {
+    const filtrate = filtraUtenze(dati, 5);
+
+    expect(filtrate.utenze.map((u) => u.nome)).toEqual(['Luce casa', 'Gas']);
+    expect(filtrate.mesi[0]!.totale).toBe(1600);
+    expect(filtrate.mesi[0]!.totaleAnnoPrecedente).toBe(1200);
+    expect(filtrate.mesi[0]!.utenze.map((u) => u.utenzaId)).toEqual([1, 2]);
+    expect(filtrate.totale).toBe(1600);
+    expect(filtraUtenze(dati, null).utenze.map((u) => u.nome)).toEqual(['Fibra']);
+    expect(filtraUtenze(dati, 'tutte')).toBe(dati);
+  });
+
+  it('restringe le serie del costo unitario', () => {
+    const serie = [1, 2].map((id) => ({
+      utenzaId: id,
+      nome: String(id),
+      tipo: 'Luce' as const,
+      unitaMisura: 'kWh' as const,
+      punti: [],
+      categoriaUtenzaId: id === 1 ? 5 : null,
+    }));
+
+    expect(filtraCosti(serie, 5).map((s) => s.utenzaId)).toEqual([1]);
+    expect(filtraCosti(serie, null).map((s) => s.utenzaId)).toEqual([2]);
+    expect(filtraCosti(serie, 'tutte')).toHaveLength(2);
   });
 });

@@ -1,7 +1,7 @@
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import type { OnDestroy, OnInit } from '@angular/core';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import type { AbstractControl, ValidationErrors } from '@angular/forms';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
@@ -21,6 +21,7 @@ import {
   IonSelectOption,
   IonTextarea,
   IonTitle,
+  IonToggle,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
@@ -40,6 +41,9 @@ import { costoUnitario } from './stato';
 
 const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
   leggiImportoConSegno(controllo.value) === null ? { importo: true } : null;
+
+const quotaValida = (controllo: AbstractControl): ValidationErrors | null =>
+  controllo.value && leggiImportoConSegno(controllo.value) === null ? { importo: true } : null;
 
 const consumoValido = (controllo: AbstractControl): ValidationErrors | null =>
   controllo.value && leggiConsumo(controllo.value) === null ? { consumo: true } : null;
@@ -96,6 +100,7 @@ const consumoValido = (controllo: AbstractControl): ValidationErrors | null =>
     IonNote,
     IonIcon,
     IonProgressBar,
+    IonToggle,
   ],
 })
 export class BollettaModaleComponent implements OnInit, OnDestroy {
@@ -126,6 +131,8 @@ export class BollettaModaleComponent implements OnInit, OnDestroy {
     periodoAl: ['', Validators.required],
     consumo: ['', consumoValido],
     importo: ['', [Validators.required, importoValido]],
+    conguaglio: [false],
+    quotaConguaglio: ['', quotaValida],
     dataScadenza: ['', Validators.required],
     note: ['', Validators.maxLength(500)],
   });
@@ -149,6 +156,11 @@ export class BollettaModaleComponent implements OnInit, OnDestroy {
 
   readonly aCredito = computed(() => (leggiImportoConSegno(this.valori().importo) ?? 0) < 0);
 
+  /** Conguaglio scelto dall'utente, o imposto da un importo negativo (il toggle è allora bloccato). */
+  readonly conguaglio = computed(() => this.aCredito() || !!this.valori().conguaglio);
+  /** Scelta dell'utente prima che un importo negativo bloccasse il toggle. */
+  private sceltaConguaglio = false;
+
   /** Messaggio sull'esito dell'ultima lettura, o null. */
   readonly esitoLettura = computed(() => {
     switch (this.lettura.stato()) {
@@ -171,6 +183,24 @@ export class BollettaModaleComponent implements OnInit, OnDestroy {
 
   constructor() {
     addIcons({ cameraOutline, documentAttachOutline, scanOutline });
+    const { importo, conguaglio, quotaConguaglio } = this.form.controls;
+    // Senza conguaglio la quota non si conserva (e il campo, nascosto, non deve bloccare il salvataggio).
+    conguaglio.valueChanges.pipe(takeUntilDestroyed()).subscribe((attivo) => {
+      if (!attivo) {
+        quotaConguaglio.setValue('');
+      }
+    });
+    importo.valueChanges.pipe(takeUntilDestroyed()).subscribe((testo) => {
+      const negativo = (leggiImportoConSegno(testo) ?? 0) < 0;
+      if (negativo && conguaglio.enabled) {
+        this.sceltaConguaglio = !!conguaglio.value;
+        conguaglio.setValue(true);
+        conguaglio.disable();
+      } else if (!negativo && conguaglio.disabled) {
+        conguaglio.enable();
+        conguaglio.setValue(this.sceltaConguaglio);
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -255,6 +285,8 @@ export class BollettaModaleComponent implements OnInit, OnDestroy {
         periodoAl: b.periodoAl,
         consumo: b.consumo === null ? '' : String(b.consumo).replace('.', ','),
         importo: scriviImporto(b.importo),
+        conguaglio: b.conguaglio ?? b.importo < 0,
+        quotaConguaglio: b.quotaConguaglio == null ? '' : scriviImporto(b.quotaConguaglio),
         dataScadenza: b.dataScadenza,
         note: b.note ?? '',
       });
@@ -292,6 +324,8 @@ export class BollettaModaleComponent implements OnInit, OnDestroy {
       numeroDocumento: v.numeroDocumento?.trim() || null,
       dataEmissione: v.dataEmissione || null,
       note: v.note?.trim() || null,
+      conguaglio: this.conguaglio(),
+      quotaConguaglio: this.conguaglio() && v.quotaConguaglio ? leggiImportoConSegno(v.quotaConguaglio) : null,
     };
     const bolletta = this.bolletta();
 

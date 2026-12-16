@@ -4,14 +4,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
 import { ModalController, ToastController } from '@ionic/angular';
 
-import type { Categoria, Conto, Fornitore, ModalitaPagamento } from '../../core/modelli';
+import type { Categoria, CategoriaUtenza, Conto, Fornitore, ModalitaPagamento } from '../../core/modelli';
 import { serveConnessione } from '../serve-connessione';
 
 /** Valore speciale dell'opzione «+ Nuovo…»: non è mai un id (gli id sono positivi) e non resta nel campo. */
 export const NUOVO = -1;
 
-export type TipoLookup = 'categoria' | 'modalita' | 'fornitore' | 'conto';
-export type VoceAnagrafica = Categoria | ModalitaPagamento | Fornitore | Conto;
+export type TipoLookup = 'categoria' | 'modalita' | 'fornitore' | 'conto' | 'categoria-utenza';
+export type VoceAnagrafica = Categoria | ModalitaPagamento | Fornitore | Conto | CategoriaUtenza;
 
 /** Elenco base più le voci create in linea, per nome come l'elenco del server. */
 export function conAggiunte<T extends { id: number; nome: string }>(base: T[], aggiunte: T[]): T[] {
@@ -23,7 +23,7 @@ export function conAggiunte<T extends { id: number; nome: string }>(base: T[], a
 }
 
 /**
- * Su un `ion-select` collegato a un form control che sceglie una categoria, una modalità, un fornitore o un conto
+ * Su un `ion-select` collegato a un form control che sceglie una categoria (anche di utenza), una modalità, un fornitore o un conto
  * aggiunge il comportamento dell'opzione «+ Nuovo…» (`<ion-select-option [value]="nuovo">`): apre la modale
  * di creazione sopra il modulo in corso, e al salvataggio emette la voce creata e la seleziona.
  * Annullando, o offline, il campo torna al valore di prima.
@@ -70,7 +70,9 @@ export class LookupNuovoDirective implements OnInit {
           ? (await import('../../anagrafiche/modalita-modale.component')).ModalitaModaleComponent
           : tipo === 'conto'
             ? (await import('../../anagrafiche/conto-modale.component')).ContoModaleComponent
-            : (await import('../../anagrafiche/fornitore-modale.component')).FornitoreModaleComponent;
+            : tipo === 'categoria-utenza'
+              ? (await import('../../anagrafiche/categoria-utenza-modale.component')).CategoriaUtenzaModaleComponent
+              : (await import('../../anagrafiche/fornitore-modale.component')).FornitoreModaleComponent;
     const modale = await this.modali.create({ component: componente, componentProps: this.proprieta() });
     await modale.present();
     const { data, role } = await modale.onWillDismiss<VoceAnagrafica>();

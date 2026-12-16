@@ -91,6 +91,25 @@ function entrate(anno: number, vuoto: boolean) {
   };
 }
 
+/** Mesi di una categoria di utenza, ricavati dalle quote delle sue utenze. */
+function categoria(id: number | null, nome: string, mesi: { totale: number }[]) {
+  const conPrecedente = mesi.map((m, i) => ({
+    mese: i + 1,
+    totale: m.totale,
+    totaleAnnoPrecedente: m.totale === 0 ? 0 : m.totale + 5,
+  }));
+  const totale = conPrecedente.reduce((s, m) => s + m.totale, 0);
+  return {
+    id,
+    nome,
+    totale,
+    totaleAnnoPrecedente: conPrecedente.reduce((s, m) => s + m.totaleAnnoPrecedente, 0),
+    conguagli: totale === 0 ? 0 : 40,
+    conguagliAnnoPrecedente: 0,
+    mesi: conPrecedente,
+  };
+}
+
 function utenze(anno: number, vuoto: boolean) {
   const mesi = Array.from({ length: 12 }, (_, i) => {
     const luce = vuoto ? 0 : 55 + (i % 3) * 4;
@@ -115,8 +134,22 @@ function utenze(anno: number, vuoto: boolean) {
     utenze: vuoto
       ? []
       : [
-          { id: 10, nome: 'Luce casa', tipo: 'Luce', attiva: true, totale: 700 },
-          { id: 11, nome: 'Gas', tipo: 'Gas', attiva: true, totale: 760 },
+          { id: 10, nome: 'Luce casa', tipo: 'Luce', attiva: true, totale: 700, categoriaUtenzaId: 1 },
+          { id: 11, nome: 'Gas', tipo: 'Gas', attiva: true, totale: 760, categoriaUtenzaId: null },
+        ],
+    categorie: vuoto
+      ? []
+      : [
+          categoria(
+            1,
+            'Spesa energetica',
+            mesi.map((m) => ({ totale: m.utenze[0]!.importo })),
+          ),
+          categoria(
+            null,
+            'Senza categoria',
+            mesi.map((m) => ({ totale: m.utenze[1]!.importo })),
+          ),
         ],
   };
 }
@@ -141,6 +174,7 @@ function costi(vuoto: boolean) {
             nome: 'Luce casa',
             tipo: 'Luce',
             unitaMisura: 'kWh',
+            categoriaUtenzaId: 1,
             punti: [
               punto(`${ANNO - 1}-01-01`, `${ANNO - 1}-02-28`, 0.31),
               punto(`${ANNO - 1}-03-01`, `${ANNO - 1}-04-30`, 0.29),
@@ -234,6 +268,26 @@ test('cambio anno: ricarica l anno prima, senza andare oltre l anno corrente', a
   expect(chiamate).toContain(`/api/v1/abitazioni/1/dashboard/spese?anno=${ANNO - 1}`);
   expect(chiamate).toContain(`/api/v1/abitazioni/1/dashboard/entrate?anno=${ANNO - 1}`);
   expect(chiamate).toContain(`/api/v1/abitazioni/1/dashboard/utenze?anno=${ANNO - 1}`);
+});
+
+test('utenze per categoria: riepilogo e filtro su grafico mensile e costo unitario', async ({ page }) => {
+  await prepara(page);
+  await page.goto('/tabs/dashboard');
+
+  const sezione = page.locator('.sezione-categorie');
+  await expect(sezione.locator('ion-item.categoria')).toHaveCount(2);
+  await expect(sezione.locator('ion-item.categoria').first()).toContainText('Spesa energetica');
+  await expect(sezione.locator('ion-item.categoria').first()).toContainText('di cui conguagli');
+  await expect(page.locator('.sezione-costi canvas')).toHaveCount(2);
+
+  await sezione.locator('ion-select.filtro-categoria').click();
+  await page.locator('ion-popover ion-item', { hasText: 'Spesa energetica' }).click();
+
+  // Resta solo la Luce: un grafico del costo unitario e nessun Gas nel mensile.
+  await expect(page.locator('.sezione-costi canvas')).toHaveCount(1);
+  const mensile = page.locator('.sezione-utenze app-tabella-dati');
+  await expect(mensile).toContainText('Luce casa');
+  await expect(mensile).not.toContainText('Gas');
 });
 
 test('stato vuoto: invito a registrare movimenti e bollette', async ({ page }) => {

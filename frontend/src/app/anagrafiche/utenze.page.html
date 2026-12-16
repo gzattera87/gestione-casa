@@ -24,7 +24,8 @@
           <h2>{{ u.nome }}</h2>
           <p class="dettaglio">
             {{ etichette[u.tipo] }} @if (u.fornitoreNome) { · {{ u.fornitoreNome }} } @if (u.codiceFornitura) { · {{
-            u.codiceFornitura }} } @if (!u.attiva) { · Disattivata }
+            u.codiceFornitura }} } @if (u.categoriaUtenzaNome) { · {{ u.categoriaUtenzaNome }} } @if (!u.attiva) { ·
+            Disattivata }
           </p>
           @if (u.pagamentoAutomatico) {
           <p class="addebito-automatico"><ion-text color="success">Addebito automatico</ion-text></p>

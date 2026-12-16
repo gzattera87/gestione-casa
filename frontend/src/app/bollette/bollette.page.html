@@ -72,7 +72,11 @@
           </p>
           <div class="chip">
             <ion-chip [color]="coloriStato[b.stato]">{{ etichetteStato[b.stato] }}</ion-chip>
-            @if (b.aCredito) {
+            @if (b.conguaglio) {
+            <ion-chip color="tertiary" [outline]="true" class="conguaglio">
+              Conguaglio @if (b.quotaConguaglio) { {{ b.quotaConguaglio | currency: 'EUR' }} }
+            </ion-chip>
+            } @if (b.aCredito) {
             <ion-chip color="success" [outline]="true">A credito</ion-chip>
             }
           </div>
