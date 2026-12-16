@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import type { ViewWillEnter, ViewWillLeave } from '@ionic/angular';
+import type { ModalOptions, ViewWillEnter, ViewWillLeave } from '@ionic/angular';
 import {
   AlertController,
   IonBadge,
@@ -28,7 +28,6 @@ import {
   IonTitle,
   IonToolbar,
   ModalController,
-  type ModalOptions,
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';

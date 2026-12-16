@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { ViewWillEnter } from '@ionic/angular';
+import type { ModalOptions, ViewWillEnter } from '@ionic/angular';
 import {
   AlertController,
   IonButtons,
@@ -24,7 +24,6 @@ import {
   IonTitle,
   IonToolbar,
   ModalController,
-  type ModalOptions,
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
