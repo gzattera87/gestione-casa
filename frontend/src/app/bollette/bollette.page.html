@@ -9,8 +9,8 @@
   <ion-toolbar>
     <div class="filtri">
       <ion-select
+        appLookupRicerca
         aria-label="Utenza"
-        interface="popover"
         [value]="filtri().utenzaId ?? null"
         (ionChange)="filtra({ utenzaId: $event.detail.value })"
       >

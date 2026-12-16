@@ -1,10 +1,11 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ToastController } from '@ionic/angular';
+import { ModalController, ToastController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import { AbitazioniService } from '../abitazioni/abitazioni.service';
 import type { Categoria, ImpostazioniDareAvere, RuoloAbitazione } from '../core/modelli';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { DareAvereService } from './dare-avere.service';
 import { ImpostazioniDareAverePage } from './impostazioni-dare-avere.page';
@@ -43,6 +44,7 @@ describe('ImpostazioniDareAverePage', () => {
         provideRouter([]),
         { provide: DareAvereService, useValue: servizio },
         { provide: AbitazioniService, useValue: abitazioni },
+        { provide: ModalController, useValue: {} },
         { provide: ToastController, useValue: { create: vi.fn().mockResolvedValue({ present: vi.fn() }) } },
       ],
     });
@@ -80,5 +82,11 @@ describe('ImpostazioniDareAverePage', () => {
     expect(fixture.componentInstance.form.disabled).toBe(true);
     expect(el.querySelector('ion-note.sola-lettura')).not.toBeNull();
     expect([...el.querySelectorAll('ion-button')].some((b) => b.textContent?.includes('Salva'))).toBe(false);
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', async () => {
+    const fixture = await crea('Amministratore');
+
+    expect(campiConRicerca(fixture)).toEqual(['categoriaDebitiId', 'categoriaCreditiId']);
   });
 });

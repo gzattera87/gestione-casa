@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Fornitore, Utenza } from '../core/modelli';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { CategorieUtenzaService } from './categorie-utenza.service';
 import { FornitoriService } from './fornitori.service';
@@ -130,6 +131,12 @@ describe('UtenzaModaleComponent', () => {
     await fixture.componentInstance.salva();
 
     expect(servizio.modifica).toHaveBeenCalledWith(4, expect.objectContaining({ pagamentoAutomatico: true }));
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', () => {
+    const fixture = crea();
+
+    expect(campiConRicerca(fixture)).toEqual(['categoriaUtenzaId', 'fornitoreId', 'modalitaPagamentoId']);
   });
 });
 

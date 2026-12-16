@@ -38,6 +38,7 @@ import type {
 import { leggiImporto, oggiIso, scriviImporto } from '../movimenti/importi';
 import { dataBreve, primeDate, testoRipetizione } from '../shared/calendario-ricorrenza';
 import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 import { RicorrenzeService } from './ricorrenze.service';
 
@@ -77,6 +78,7 @@ const UNITA: Record<FrequenzaRicorrenza, [string, string]> = {
     IonListHeader,
     IonItem,
     IonInput,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonNote,

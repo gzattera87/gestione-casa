@@ -37,6 +37,7 @@ import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { ETICHETTE_MESI, formattaValore } from '../shared/grafici/formati';
 import { GraficoBarreComponent } from '../shared/grafici/grafico-barre.component';
 import { GraficoLineeComponent } from '../shared/grafici/grafico-linee.component';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
 
@@ -101,6 +102,7 @@ const MESI_ESTESI = [
     IonIcon,
     IonText,
     IonSkeletonText,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     GraficoBarreComponent,

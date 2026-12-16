@@ -39,6 +39,7 @@ import type {
 } from '../core/modelli';
 import { leggiImporto, scriviImporto } from '../movimenti/importi';
 import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 import { CategorieService } from './categorie.service';
 import { COLORI, NOMI_ICONE, registraIconeAnagrafiche } from './icone';
@@ -81,6 +82,7 @@ const importoValido = (controllo: AbstractControl): ValidationErrors | null =>
     IonInput,
     IonSegment,
     IonSegmentButton,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonToggle,

@@ -44,10 +44,10 @@
       @if (tipo() === 'Uscita') {
         <ion-item>
           <ion-select
+            appLookupRicerca
             formControlName="utenzaId"
             class="utenza"
             label="Collega a utenza"
-            interface="action-sheet"
             placeholder="Nessuna"
           >
             <ion-select-option [value]="null">Nessuna</ion-select-option>
@@ -72,9 +72,9 @@
       } @else if (!giroconto()) {
         <ion-item>
           <ion-select
+            appLookupRicerca
             formControlName="categoriaId"
             label="Categoria"
-            interface="action-sheet"
             placeholder="Scegli"
             appLookupNuovo="categoria"
             [lookupProprieta]="proprietaCategoria()"
@@ -88,10 +88,10 @@
         </ion-item>
         <ion-item>
           <ion-select
+            appLookupRicerca
             formControlName="fornitoreId"
             class="fornitore"
             label="Fornitore"
-            interface="action-sheet"
             placeholder="Nessuno"
             appLookupNuovo="fornitore"
             (creata)="fornitoriNuovi.update((l) => [...l, $any($event)])"
@@ -106,10 +106,10 @@
       }
       <ion-item>
         <ion-select
+          appLookupRicerca
           formControlName="modalitaPagamentoId"
           class="modalita-pagamento"
           [label]="giroconto() ? 'Da' : 'Pagato con'"
-          interface="action-sheet"
           placeholder="Scegli"
           appLookupNuovo="modalita"
           (creata)="modalitaNuove.update((l) => [...l, $any($event)])"
@@ -123,9 +123,9 @@
       @if (giroconto()) {
         <ion-item class="destinazione">
           <ion-select
+            appLookupRicerca
             formControlName="modalitaDestinazioneId"
             label="A"
-            interface="action-sheet"
             placeholder="Scegli"
             appLookupNuovo="modalita"
             (creata)="modalitaNuove.update((l) => [...l, $any($event)])"

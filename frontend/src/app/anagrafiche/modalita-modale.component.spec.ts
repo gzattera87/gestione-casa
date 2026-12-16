@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Conto, ModalitaPagamento } from '../core/modelli';
 import { NUOVO } from '../shared/lookup-nuovo/lookup-nuovo.directive';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { ContiService } from './conti.service';
 import { ModalitaModaleComponent } from './modalita-modale.component';
@@ -152,5 +153,11 @@ describe('ModalitaModaleComponent', () => {
 
     expect(modali.create).not.toHaveBeenCalled();
     expect(componente.form.controls.contoId.value).toBe(1);
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', async () => {
+    const fixture = await crea();
+
+    expect(campiConRicerca(fixture)).toEqual(['contoId']);
   });
 });

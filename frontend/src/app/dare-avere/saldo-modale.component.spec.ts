@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import type { Categoria, ModalitaPagamento, VoceDareAvere } from '../core/modelli';
 import { oggiIso } from '../movimenti/importi';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { DareAvereService } from './dare-avere.service';
 import { SaldoModaleComponent } from './saldo-modale.component';
@@ -151,5 +152,11 @@ describe('SaldoModaleComponent', () => {
 
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(detail);
     expect(modale.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', () => {
+    const fixture = crea(categoria(11));
+
+    expect(campiConRicerca(fixture)).toEqual(['modalitaPagamentoId']);
   });
 });

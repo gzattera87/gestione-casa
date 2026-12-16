@@ -33,9 +33,9 @@
       </ion-item>
       <ion-item>
         <ion-select
+          appLookupRicerca
           formControlName="categoriaUtenzaId"
           label="Categoria"
-          interface="popover"
           placeholder="Nessuna"
           class="categoria-utenza"
           appLookupNuovo="categoria-utenza"
@@ -60,9 +60,9 @@
     <ion-list [inset]="true">
       <ion-item>
         <ion-select
+          appLookupRicerca
           formControlName="fornitoreId"
           label="Fornitore"
-          interface="popover"
           placeholder="Nessuno"
           class="fornitore"
           appLookupNuovo="fornitore"
@@ -86,9 +86,9 @@
       </ion-item>
       <ion-item>
         <ion-select
+          appLookupRicerca
           formControlName="modalitaPagamentoId"
           label="Pagata di solito con"
-          interface="popover"
           placeholder="Nessuna"
           appLookupNuovo="modalita"
           (creata)="modalitaNuove.update((l) => [...l, $any($event)])"

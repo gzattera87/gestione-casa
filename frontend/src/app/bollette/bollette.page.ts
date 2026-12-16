@@ -38,6 +38,7 @@ import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
 import type { Bolletta, Categoria, FiltriBollette, ModalitaPagamento, Utenza } from '../core/modelli';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { serveConnessione } from '../shared/serve-connessione';
 import { StatoOfflineComponent } from '../shared/stato-offline/stato-offline.component';
@@ -64,6 +65,7 @@ import { COLORE_STATO, ETICHETTE_STATO } from './stato';
     IonTitle,
     IonButtons,
     IonContent,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonList,

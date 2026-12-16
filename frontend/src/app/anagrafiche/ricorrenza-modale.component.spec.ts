@@ -3,6 +3,7 @@ import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import type { Categoria, Fornitore, ModalitaPagamento, Ricorrenza, Utenza } from '../core/modelli';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { RicorrenzaModaleComponent } from './ricorrenza-modale.component';
 import { RicorrenzeService } from './ricorrenze.service';
@@ -306,5 +307,15 @@ describe('RicorrenzaModaleComponent', () => {
       expect(c.utenzeProposte().map((u) => u.nome)).toEqual(['Fibra casa', 'Telefono', 'Vecchia fibra']);
       expect(c.collegata()).toBe(true);
     });
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', () => {
+    const { fixture, c } = crea();
+
+    expect(campiConRicerca(fixture)).toEqual(['utenzaId', 'categoriaId', 'fornitoreId', 'modalitaPagamentoId']);
+
+    c.form.controls.tipo.setValue('Giroconto');
+    fixture.detectChanges();
+    expect(campiConRicerca(fixture)).toContain('modalitaDestinazioneId');
   });
 });

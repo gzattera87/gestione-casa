@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { AlertController, ModalController, ToastController } from '@ionic/angular';
 import { vi } from 'vitest';
@@ -11,6 +12,8 @@ import { RicorrenzeService } from '../anagrafiche/ricorrenze.service';
 import { UtenzeService } from '../anagrafiche/utenze.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Bolletta, Esecuzione } from '../core/modelli';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 import { SERVE_CONNESSIONE } from '../shared/serve-connessione';
 
 import { BollettePage } from './bollette.page';
@@ -240,5 +243,14 @@ describe('BollettePage', () => {
       SERVE_CONNESSIONE,
       SERVE_CONNESSIONE,
     ]);
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', async () => {
+    const fixture = TestBed.createComponent(BollettePage);
+    await stabilizza(fixture);
+
+    expect(campiConRicerca(fixture)).toHaveLength(1);
+    const campo = fixture.debugElement.query(By.directive(LookupRicercaDirective)).nativeElement as HTMLElement;
+    expect(campo.textContent).toContain('Tutte le utenze');
   });
 });

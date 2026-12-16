@@ -123,6 +123,8 @@ test('carica un PDF digitale: il modulo si precompila ed evidenzia, si corregge 
   ]);
 
   await page.goto('/tabs/bollette');
+  // La modale riceve le utenze già caricate all'apertura (e preseleziona l'unica): prima si aspettano.
+  await expect(page.locator('app-bollette ion-select').first().locator('ion-select-option')).toHaveCount(2);
   await page.getByRole('button', { name: 'Nuova bolletta' }).click();
   const modale = page.locator('app-bolletta-modale');
   await expect(modale.getByText('Carica PDF')).toBeVisible();

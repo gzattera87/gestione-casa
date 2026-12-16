@@ -1,5 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { scegliVoce } from './scelta';
+
 /*
  * Nuovo movimento con soglie di spesa: modalità abituale della categoria proposta e avviso soglia
  * mostrato come toast dopo il salvataggio. Sessione Firebase finta e backend simulato.
@@ -145,14 +147,15 @@ test("la categoria propone la sua modalità abituale e il salvataggio mostra l'a
   const inviati = await prepara(page);
   await page.goto('/tabs/movimenti');
 
+  // Il mese mostrato dice che l'abitazione è nota: da qui il modale attende le anagrafiche.
+  await expect(page.locator('app-movimenti .vuoto')).toContainText('Nessun movimento');
   await page.getByRole('button', { name: 'Nuovo movimento' }).click();
   const modale = page.locator('app-movimento-modale');
   const modalita = modale.locator('ion-select.modalita-pagamento .select-text');
   await expect(modalita).toHaveText('Conto corrente');
 
   await modale.locator('ion-input.importo input').fill('50');
-  await modale.locator('ion-select[formcontrolname="categoriaId"]').click();
-  await page.locator('ion-action-sheet button').filter({ hasText: 'Spesa alimentare' }).click();
+  await scegliVoce(page, modale.locator('ion-select[formcontrolname="categoriaId"]'), 'Spesa alimentare');
   await expect(modalita).toHaveText('Bancomat');
 
   await modale.getByRole('button', { name: 'Salva' }).click();

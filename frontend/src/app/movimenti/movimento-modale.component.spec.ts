@@ -14,6 +14,7 @@ import type {
   MovimentoRichiesta,
 } from '../core/modelli';
 import { CodaMovimentiService } from '../core/offline/coda-movimenti.service';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 import { SERVE_CONNESSIONE } from '../shared/serve-connessione';
 
 import { oggiIso } from './importi';
@@ -69,7 +70,7 @@ const MODALITA = [modalita(10, 'Contanti'), modalita(11, 'Conto corrente', true)
 
 describe('MovimentoModaleComponent', () => {
   const servizio = { crea: vi.fn(), modifica: vi.fn() };
-  const modale = { dismiss: vi.fn().mockResolvedValue(true) };
+  const modale = { dismiss: vi.fn().mockResolvedValue(true), create: vi.fn() };
   const coda = {
     accoda: vi.fn(async (abitazioneId: number, richiesta: unknown, anteprima: unknown) => ({
       abitazioneId,
@@ -490,6 +491,19 @@ describe('MovimentoModaleComponent', () => {
       select.value = id;
       select.dispatchEvent(new CustomEvent('ionChange', { detail: { value: id } }));
     }
+
+    it("scegliendo dall'elenco con ricerca propone modalità abituale", async () => {
+      const elenco = { present: vi.fn(), onDidDismiss: vi.fn().mockResolvedValue({ data: 1, role: 'scelta' }) };
+      modale.create.mockResolvedValue(elenco);
+      const { fixture, c } = creaCon();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLElement>('ion-select[formcontrolname="categoriaId"]')!
+        .click();
+
+      await vi.waitFor(() => expect(c.form.controls.modalitaPagamentoId.value).toBe(12));
+      expect(c.form.controls.categoriaId.value).toBe(1);
+    });
 
     it('scegliendo una categoria con modalità abituale la propone', () => {
       const { c } = creaCon();
@@ -920,5 +934,18 @@ describe('MovimentoModaleComponent', () => {
       expect(c.quote.controls['2'].value).toBe('30,00');
       expect(c.residuo()).toBe(0);
     });
+  });
+
+  it('ricerca attiva solo sui campi di anagrafica', () => {
+    const fixture = TestBed.createComponent(MovimentoModaleComponent);
+    fixture.componentRef.setInput('categorie', CATEGORIE);
+    fixture.componentRef.setInput('modalita', MODALITA);
+    fixture.detectChanges();
+
+    expect(campiConRicerca(fixture)).toEqual(['categoriaId', 'modalitaPagamentoId', 'fornitoreId']);
+
+    fixture.componentInstance.form.controls.tipo.setValue('Giroconto');
+    fixture.detectChanges();
+    expect(campiConRicerca(fixture)).toEqual(['modalitaPagamentoId', 'modalitaDestinazioneId']);
   });
 });

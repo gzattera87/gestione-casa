@@ -24,6 +24,7 @@ import { messaggioErrore } from '../core/errori';
 import type { Categoria, ModalitaPagamento, VoceDareAvere } from '../core/modelli';
 import { oggiIso } from '../movimenti/importi';
 import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo/lookup-nuovo.directive';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 import { DareAvereService } from './dare-avere.service';
 
@@ -50,6 +51,7 @@ import { DareAvereService } from './dare-avere.service';
     IonItem,
     IonLabel,
     IonInput,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonNote,

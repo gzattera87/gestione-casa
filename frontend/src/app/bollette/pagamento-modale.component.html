@@ -30,9 +30,9 @@
       </ion-item>
       <ion-item>
         <ion-select
+          appLookupRicerca
           formControlName="modalitaPagamentoId"
           [label]="bolletta().aCredito ? 'Rimborsato su' : 'Pagata con'"
-          interface="action-sheet"
           placeholder="Scegli"
           appLookupNuovo="modalita"
           (creata)="modalitaNuove.update((l) => [...l, $any($event)])"

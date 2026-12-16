@@ -64,7 +64,7 @@
   <form [formGroup]="form" (ngSubmit)="salva()">
     <ion-list [inset]="true">
       <ion-item [class.letto]="letto('utenzaId')">
-        <ion-select formControlName="utenzaId" label="Utenza" interface="action-sheet" placeholder="Scegli">
+        <ion-select appLookupRicerca formControlName="utenzaId" label="Utenza" placeholder="Scegli">
           @for (u of utenzeProposte(); track u.id) {
             <ion-select-option [value]="u.id">{{ u.nome }}</ion-select-option>
           }

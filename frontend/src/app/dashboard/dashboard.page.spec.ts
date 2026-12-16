@@ -1,13 +1,14 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ToastController } from '@ionic/angular';
+import { ModalController, ToastController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { CostiUnitari, EntrateAnno, SpeseAnno, UtenzeAnno } from '../core/modelli';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { CREA_GRAFICO } from '../shared/grafici/chart-setup';
+import { campiConRicerca } from '../shared/lookup-ricerca/testing';
 
 import { DashboardPage } from './dashboard.page';
 import { DashboardService } from './dashboard.service';
@@ -118,6 +119,7 @@ describe('DashboardPage', () => {
             abitazioneId,
           },
         },
+        { provide: ModalController, useValue: {} },
         { provide: ToastController, useValue: toast },
         {
           provide: CREA_GRAFICO,
@@ -195,6 +197,14 @@ describe('DashboardPage', () => {
       };
     };
     const testo = (el: Element | null): string => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    it('ricerca attiva sul filtro dei grafici', async () => {
+      servizio.utenze.mockImplementation((anno: number) => Promise.resolve(conCategorie(anno)));
+
+      const { fixture } = await crea();
+
+      expect(campiConRicerca(fixture)).toEqual(['filtro-categoria']);
+    });
 
     it('mostra totale, variazione e conguagli di ogni categoria', async () => {
       servizio.utenze.mockImplementation((anno: number) => Promise.resolve(conCategorie(anno)));

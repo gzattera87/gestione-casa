@@ -20,6 +20,7 @@ import {
 import { AbitazioniService } from '../abitazioni/abitazioni.service';
 import { messaggioErrore } from '../core/errori';
 import type { Categoria, ImpostazioniDareAvere, TipoMovimento } from '../core/modelli';
+import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 import { serveConnessione } from '../shared/serve-connessione';
 
 import { DareAvereService } from './dare-avere.service';
@@ -42,6 +43,7 @@ import { DareAvereService } from './dare-avere.service';
     IonContent,
     IonList,
     IonItem,
+    LookupRicercaDirective,
     IonSelect,
     IonSelectOption,
     IonNote,
