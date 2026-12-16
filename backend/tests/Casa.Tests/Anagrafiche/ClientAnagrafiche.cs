@@ -29,6 +29,8 @@ public sealed class ClientAnagrafiche
     public string Modalita => $"/api/v1/abitazioni/{AbitazioneId}/modalita-pagamento";
     public string Fornitori => $"/api/v1/abitazioni/{AbitazioneId}/fornitori";
 
+    public string CategorieUtenza => $"/api/v1/abitazioni/{AbitazioneId}/categorie-utenza";
+
     public static async Task<ClientAnagrafiche> CreaAsync(HttpClient http)
     {
         var me = await http.GetFromJsonAsync<MeTests.MeRisposta>("/api/v1/me");
@@ -57,6 +59,16 @@ public sealed class ClientAnagrafiche
         var risposta = await PostAsync(Categorie, new CategoriaRichiesta(nome, tipo));
         risposta.EnsureSuccessStatusCode();
         return (await risposta.Content.ReadFromJsonAsync<CategoriaDto>(Json))!;
+    }
+
+    public async Task<List<CategoriaUtenzaDto>> CategorieUtenzaAsync(string query = "") =>
+        (await Http.GetFromJsonAsync<List<CategoriaUtenzaDto>>(CategorieUtenza + query, Json))!;
+
+    public async Task<CategoriaUtenzaDto> CreaCategoriaUtenzaAsync(string nome)
+    {
+        var risposta = await PostAsync(CategorieUtenza, new CategoriaUtenzaRichiesta(nome));
+        risposta.EnsureSuccessStatusCode();
+        return (await risposta.Content.ReadFromJsonAsync<CategoriaUtenzaDto>(Json))!;
     }
 
     public async Task<List<FornitoreDto>> FornitoriAsync(string query = "") =>

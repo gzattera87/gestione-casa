@@ -132,6 +132,7 @@ public class MovimentoRicorrente : Entita, IDiAbitazione
             MovimentoRicorrenteId = Id,
             DataOccorrenza = data,
         };
+        bolletta.ImpostaConguaglio(false);
 
         if (utenza.PagamentoAutomatico)
         {

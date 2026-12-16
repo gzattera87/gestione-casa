@@ -54,6 +54,53 @@ public sealed class UtenzeTests(DatabaseFixture database) : BolletteTestBase(dat
         Assert.Equal(UnitaMisura.Litri, utenza.UnitaMisura);
     }
 
+    // utenze — Categoria dell'utenza.
+    [Fact]
+    public async Task Categoria_assegnata_compare_con_id_e_nome_e_senza_resta_nulla()
+    {
+        var casa = await NuovaCasaAsync();
+        var energia = Assert.Single(await casa.Client.CategorieUtenzaAsync());
+
+        var luce = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Luce casa", TipoUtenza.Luce, CategoriaUtenzaId: energia.Id));
+        var fibra = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Fibra", TipoUtenza.Internet));
+
+        Assert.Equal((energia.Id, "Spesa energetica"), (luce.CategoriaUtenzaId, luce.CategoriaUtenzaNome));
+        Assert.Null(fibra.CategoriaUtenzaId);
+        Assert.Null(fibra.CategoriaUtenzaNome);
+    }
+
+    [Fact]
+    public async Task Categoria_disattivata_resta_accettata_solo_se_gia_assegnata()
+    {
+        var casa = await NuovaCasaAsync();
+        var energia = Assert.Single(await casa.Client.CategorieUtenzaAsync());
+        var richiesta = new UtenzaRichiesta("Luce casa", TipoUtenza.Luce, CategoriaUtenzaId: energia.Id);
+        var luce = await casa.CreaUtenzaAsync(richiesta);
+        await casa.Client.Http.DeleteAsync($"{casa.Client.CategorieUtenza}/{energia.Id}");
+
+        var modifica = await casa.Client.PutAsync($"{casa.Utenze()}/{luce.Id}", richiesta);
+        var nuova = await casa.Client.PostAsync(casa.Utenze(), richiesta with { Nome = "Luce box" });
+
+        Assert.Equal(HttpStatusCode.OK, modifica.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, nuova.StatusCode);
+        Assert.Contains("\"categoriaUtenzaId\"", await nuova.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Categoria_di_un_altra_abitazione_risponde_400_e_non_salva()
+    {
+        var milano = await NuovaCasaAsync("Anna");
+        var mare = await NuovaCasaAsync("Mario");
+        var categoriaMare = await mare.Client.CreaCategoriaUtenzaAsync("Bagni");
+
+        var risposta = await milano.Client.PostAsync(milano.Utenze(),
+            new UtenzaRichiesta("Luce casa", TipoUtenza.Luce, CategoriaUtenzaId: categoriaMare.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Contains("\"categoriaUtenzaId\"", await risposta.Content.ReadAsStringAsync());
+        Assert.Empty(await milano.Client.Http.GetFromJsonAsync<List<UtenzaDto>>(milano.Utenze(), ClientAnagrafiche.Json) ?? []);
+    }
+
     [Fact]
     public async Task Nome_duplicato_anche_con_maiuscole_diverse_risponde_409()
     {

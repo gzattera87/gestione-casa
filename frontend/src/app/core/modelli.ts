@@ -193,6 +193,19 @@ export interface FornitoreRichiesta {
   attiva?: boolean | null;
 }
 
+/** Classificazione configurabile delle utenze (es. "Spesa energetica"), distinta dalle categorie dei movimenti. */
+export interface CategoriaUtenza {
+  id: number;
+  nome: string;
+  attiva: boolean;
+}
+
+/** Body di creazione e modifica di una categoria utenza; `attiva: true` in modifica la riattiva. */
+export interface CategoriaUtenzaRichiesta {
+  nome: string;
+  attiva?: boolean | null;
+}
+
 /** Elemento del body di riordino. */
 export interface VoceOrdine {
   id: number;
@@ -368,6 +381,9 @@ export interface Utenza {
   attiva: boolean;
   /** Addebito automatico (RID/SDD): le bollette generate dalle ricorrenze sono registrate già pagate. */
   pagamentoAutomatico: boolean;
+  /** Categoria utenza facoltativa; assenti nei dati salvati prima della funzione. */
+  categoriaUtenzaId?: number | null;
+  categoriaUtenzaNome?: string | null;
 }
 
 /** Body di creazione e modifica di un'utenza. Unità nulla = quella proposta dal server per il tipo. */
@@ -380,6 +396,7 @@ export interface UtenzaRichiesta {
   modalitaPagamentoId: number | null;
   attiva?: boolean | null;
   pagamentoAutomatico: boolean;
+  categoriaUtenzaId?: number | null;
 }
 
 /** Calcolato dal server da scadenza e pagamento. "In scadenza" = entro 7 giorni. */
@@ -398,6 +415,10 @@ export interface Bolletta {
   consumo: number | null;
   /** Negativo per un conguaglio a credito. */
   importo: number;
+  /** Conguaglio a debito o a credito; assente nei dati salvati prima della funzione. */
+  conguaglio?: boolean;
+  /** Parte dell'importo dovuta al conguaglio; null = l'intera bolletta. */
+  quotaConguaglio?: number | null;
   dataScadenza: string;
   dataPagamento: string | null;
   movimentoId: number | null;
@@ -431,6 +452,8 @@ export interface BollettaRichiesta {
   numeroDocumento: string | null;
   dataEmissione: string | null;
   note: string | null;
+  conguaglio?: boolean;
+  quotaConguaglio?: number | null;
 }
 
 export interface PagamentoRichiesta {
@@ -537,6 +560,20 @@ export interface UtenzeAnno {
   totale: number;
   totaleAnnoPrecedente: number;
   utenze: UtenzaRiepilogo[];
+  /** Categorie di utenza per totale decrescente, "Senza categoria" in coda. */
+  categorie?: CategoriaUtenzaRiepilogo[];
+}
+
+export interface CategoriaUtenzaRiepilogo {
+  /** null = "Senza categoria". */
+  id: number | null;
+  nome: string;
+  totale: number;
+  totaleAnnoPrecedente: number;
+  /** Già compresi nei totali. */
+  conguagli: number;
+  conguagliAnnoPrecedente: number;
+  mesi: { mese: number; totale: number; totaleAnnoPrecedente: number }[];
 }
 
 export interface MeseUtenze {
@@ -552,6 +589,7 @@ export interface UtenzaRiepilogo {
   tipo: TipoUtenza;
   attiva: boolean;
   totale: number;
+  categoriaUtenzaId?: number | null;
 }
 
 /** GET /dashboard/costi-unitari: un punto per bolletta con consumo. */
@@ -569,6 +607,7 @@ export interface SerieCostoUnitario {
   tipo: TipoUtenza;
   unitaMisura: UnitaMisura;
   punti: PuntoCostoUnitario[];
+  categoriaUtenzaId?: number | null;
 }
 
 export interface PuntoCostoUnitario {

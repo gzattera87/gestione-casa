@@ -24,6 +24,7 @@ public class CasaDbContext(
     public DbSet<IntestatarioConto> IntestatariConti => Set<IntestatarioConto>();
     public DbSet<Movimento> Movimenti => Set<Movimento>();
     public DbSet<MovimentoRicorrente> MovimentiRicorrenti => Set<MovimentoRicorrente>();
+    public DbSet<CategoriaUtenza> CategorieUtenza => Set<CategoriaUtenza>();
     public DbSet<Utenza> Utenze => Set<Utenza>();
     public DbSet<Bolletta> Bollette => Set<Bolletta>();
     public DbSet<InvitoAbitazione> InvitiAbitazione => Set<InvitoAbitazione>();

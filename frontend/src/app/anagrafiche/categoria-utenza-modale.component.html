@@ -1,0 +1,38 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="annulla()">Annulla</ion-button>
+    </ion-buttons>
+    <ion-title>{{ categoria() ? 'Modifica categoria' : 'Nuova categoria utenza' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" [disabled]="salvataggio()" (click)="salva()">Salva</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <form [formGroup]="form" (ngSubmit)="salva()">
+    <ion-list [inset]="true">
+      <ion-item>
+        <ion-input
+          formControlName="nome"
+          label="Nome"
+          labelPlacement="stacked"
+          placeholder="Es. Spesa energetica"
+          [maxlength]="lunghezzaNome"
+          [counter]="true"
+          errorText="Il nome è obbligatorio (massimo {{ lunghezzaNome }} caratteri)."
+        ></ion-input>
+      </ion-item>
+      @if (categoria()) {
+        <ion-item>
+          <ion-toggle formControlName="attiva">Attiva</ion-toggle>
+        </ion-item>
+      }
+    </ion-list>
+
+    @if (errore(); as messaggio) {
+      <ion-note color="danger" class="nota" role="alert">{{ messaggio }}</ion-note>
+    }
+  </form>
+</ion-content>

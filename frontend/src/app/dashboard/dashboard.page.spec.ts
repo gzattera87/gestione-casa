@@ -169,6 +169,80 @@ describe('DashboardPage', () => {
     expect(membri[1]!.textContent).toContain('ex membro');
   });
 
+  describe('utenze per categoria', () => {
+    const conCategorie = (anno: number): UtenzeAnno => {
+      const base = utenze(anno, 118.6);
+      const mesi = (totale: number) =>
+        base.mesi.map((m) => ({
+          mese: m.mese,
+          totale: m.mese === 1 ? totale : 0,
+          totaleAnnoPrecedente: m.mese === 1 ? 100 : 0,
+        }));
+      return {
+        ...base,
+        utenze: [{ ...base.utenze[0]!, categoriaUtenzaId: 5 }],
+        categorie: [
+          {
+            id: 5,
+            nome: 'Spesa energetica',
+            totale: 118.6,
+            totaleAnnoPrecedente: 100,
+            conguagli: 20,
+            conguagliAnnoPrecedente: 0,
+            mesi: mesi(118.6),
+          },
+        ],
+      };
+    };
+    const testo = (el: Element | null): string => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    it('mostra totale, variazione e conguagli di ogni categoria', async () => {
+      servizio.utenze.mockImplementation((anno: number) => Promise.resolve(conCategorie(anno)));
+
+      const { el } = await crea();
+
+      const riga = testo(el.querySelector('.sezione-categorie ion-item.categoria'));
+      expect(riga).toContain('Spesa energetica');
+      expect(riga).toContain(`+18,6% rispetto al ${ANNO - 1}`);
+      expect(riga).toMatch(/di cui conguagli .*20\.00/);
+      expect(riga).toContain('118.60');
+      expect(el.querySelector('.invito-categorie')).toBeNull();
+    });
+
+    it('il filtro parte da "Tutte", si applica ai grafici e torna a "Tutte" cambiando abitazione', async () => {
+      servizio.utenze.mockImplementation((anno: number) => Promise.resolve(conCategorie(anno)));
+      servizio.costiUnitari.mockResolvedValue({
+        ...COSTI,
+        serie: [
+          { ...COSTI.serie[0]!, categoriaUtenzaId: 5 },
+          { ...COSTI.serie[0]!, utenzaId: 8, nome: 'Box', categoriaUtenzaId: null },
+        ],
+      });
+      const { fixture } = await crea();
+      const pagina = fixture.componentInstance;
+      const nomiCosti = () => pagina.graficiCosti().flatMap((g) => g.serie.map((s) => s.nome));
+      expect(pagina.filtro()).toBe('tutte');
+      expect(nomiCosti()).toEqual(['Luce casa', 'Box']);
+
+      pagina.categoriaScelta.set(5);
+      expect(nomiCosti()).toEqual(['Luce casa']);
+      expect(pagina.confrontoUtenze()!.valori[0]).toBe(100);
+
+      abitazioneId.set(8);
+      await stabilizza(fixture);
+
+      expect(pagina.filtro()).toBe('tutte');
+      expect(nomiCosti()).toEqual(['Luce casa', 'Box']);
+    });
+
+    it('senza utenze con categoria invita ad assegnarne una', async () => {
+      const { el } = await crea();
+
+      expect(testo(el.querySelector('.invito-categorie'))).toContain('Impostazioni → Utenze');
+      expect(el.querySelector('.filtro-categoria')).toBeNull();
+    });
+  });
+
   it('cambiando anno ricarica e confronta con l anno prima', async () => {
     const { fixture, el } = await crea();
 

@@ -88,6 +88,10 @@ export const routes: Routes = [
         loadComponent: () => import('../anagrafiche/fornitori.page').then((m) => m.FornitoriPage),
       },
       {
+        path: 'impostazioni/categorie-utenza',
+        loadComponent: () => import('../anagrafiche/categorie-utenza.page').then((m) => m.CategorieUtenzaPage),
+      },
+      {
         path: 'impostazioni/utenze',
         loadComponent: () => import('../anagrafiche/utenze.page').then((m) => m.UtenzePage),
       },

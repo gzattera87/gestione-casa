@@ -32,6 +32,23 @@
         </ion-select>
       </ion-item>
       <ion-item>
+        <ion-select
+          formControlName="categoriaUtenzaId"
+          label="Categoria"
+          interface="popover"
+          placeholder="Nessuna"
+          class="categoria-utenza"
+          appLookupNuovo="categoria-utenza"
+          (creata)="categorieNuove.update((l) => [...l, $any($event)])"
+        >
+          <ion-select-option [value]="null">Nessuna</ion-select-option>
+          @for (c of categorieProposte(); track c.id) {
+            <ion-select-option [value]="c.id">{{ c.nome }}</ion-select-option>
+          }
+          <ion-select-option [value]="nuovo">+ Nuovo…</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
         <ion-select formControlName="unitaMisura" label="Unità del consumo" interface="popover">
           @for (u of unita; track u[0]) {
             <ion-select-option [value]="u[0]">{{ u[1] }}</ion-select-option>

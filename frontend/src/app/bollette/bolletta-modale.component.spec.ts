@@ -86,6 +86,73 @@ describe('BollettaModaleComponent', () => {
     expect(nota?.textContent).toContain('Da ricorrenza: Internet');
   });
 
+  describe('conguaglio', () => {
+    const compila = (componente: BollettaModaleComponent, importo: string): void =>
+      componente.form.patchValue({
+        utenzaId: 1,
+        importo,
+        periodoDal: '2027-01-01',
+        periodoAl: '2027-01-31',
+        dataScadenza: '2027-02-20',
+      });
+
+    function conModulo() {
+      const fixture = TestBed.createComponent(BollettaModaleComponent);
+      fixture.componentRef.setInput('utenze', UTENZE);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      return {
+        fixture,
+        componente: fixture.componentInstance,
+        campoQuota: () => el.querySelector('ion-input.quota-conguaglio'),
+      };
+    }
+
+    beforeEach(() => servizio.crea.mockResolvedValue({ id: 1 }));
+
+    it('il campo quota compare solo col toggle attivo e la quota viene inviata', async () => {
+      const { fixture, componente, campoQuota } = conModulo();
+      compila(componente, '300');
+      expect(campoQuota()).toBeNull();
+
+      componente.form.controls.conguaglio.setValue(true);
+      fixture.detectChanges();
+      expect(campoQuota()).not.toBeNull();
+
+      componente.form.controls.quotaConguaglio.setValue('120');
+      await componente.salva();
+
+      expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ conguaglio: true, quotaConguaglio: 120 }));
+    });
+
+    it('con importo negativo il toggle è attivo e bloccato, poi torna alla scelta di prima', async () => {
+      const { componente } = conModulo();
+      compila(componente, '-20');
+
+      expect(componente.form.controls.conguaglio.disabled).toBe(true);
+      expect(componente.form.controls.conguaglio.value).toBe(true);
+      await componente.salva();
+      expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ conguaglio: true, quotaConguaglio: null }));
+
+      componente.form.controls.importo.setValue('20');
+      expect(componente.form.controls.conguaglio.disabled).toBe(false);
+      expect(componente.form.controls.conguaglio.value).toBe(false);
+    });
+
+    it('togliendo il conguaglio la quota non viene inviata, anche se non valida', async () => {
+      const { componente } = conModulo();
+      compila(componente, '100');
+      componente.form.controls.conguaglio.setValue(true);
+      componente.form.controls.quotaConguaglio.setValue('0');
+      expect(componente.form.invalid).toBe(true);
+
+      componente.form.controls.conguaglio.setValue(false);
+      await componente.salva();
+
+      expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ conguaglio: false, quotaConguaglio: null }));
+    });
+  });
+
   it('propone solo le utenze attive', () => {
     expect(
       crea()
@@ -342,6 +409,8 @@ describe('BollettaModaleComponent: lettura da documento', () => {
     expect(Object.keys(richiesta).sort()).toEqual(
       [
         'utenzaId',
+        'conguaglio',
+        'quotaConguaglio',
         'periodoDal',
         'periodoAl',
         'importo',

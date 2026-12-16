@@ -188,6 +188,37 @@ describe('BollettePage', () => {
     expect(righe[1].querySelector('ion-icon.ricorrente')).toBeNull();
   });
 
+  it('mostra "Conguaglio", con la quota quando è indicata', async () => {
+    const bolletta = (id: number, dati: Partial<Bolletta>) => ({
+      id,
+      utenzaId: 1,
+      utenzaNome: 'Gas',
+      utenzaTipo: 'Gas',
+      unitaMisura: 'Smc',
+      periodoDal: '2027-01-01',
+      periodoAl: '2027-01-31',
+      importo: 300,
+      dataScadenza: '2027-02-20',
+      dataPagamento: null,
+      costoUnitario: null,
+      stato: 'DaPagare',
+      aCredito: false,
+      ...dati,
+    });
+    servizio.elenco.mockResolvedValue([
+      bolletta(1, { conguaglio: true, quotaConguaglio: 120 }),
+      bolletta(2, { conguaglio: true, quotaConguaglio: null }),
+      bolletta(3, { conguaglio: false }),
+    ]);
+    const fixture = TestBed.createComponent(BollettePage);
+    await stabilizza(fixture);
+
+    const righe = Array.from(fixture.nativeElement.querySelectorAll('ion-item-sliding')) as HTMLElement[];
+    const chip = righe.map((r) => r.querySelector('ion-chip.conguaglio')?.textContent?.replace(/\s+/g, ' ').trim());
+    expect(chip[0]).toMatch(/^Conguaglio .*120/);
+    expect(chip.slice(1)).toEqual(['Conguaglio', undefined]);
+  });
+
   it('Azioni che richiedono la rete:offline nuova bolletta e pagamento mostrano "Serve la connessione"', async () => {
     const fixture = TestBed.createComponent(BollettePage);
     await stabilizza(fixture);

@@ -1,3 +1,6 @@
+using Casa.Api.Bollette;
+using Casa.Api.Utenze;
+using Casa.Domain;
 using Casa.Tests.Bollette;
 using Casa.Tests.Infrastruttura;
 
@@ -69,6 +72,77 @@ public sealed class UtenzeDashboardTests(DatabaseFixture database) : DashboardTe
 
         Assert.Equal(80m, utenze.Mesi[3].Totale);
         Assert.Equal(80m, Assert.Single(utenze.Mesi[3].Utenze).Importo);
+    }
+
+    // dashboard — Spese per categoria di utenza.
+    [Fact]
+    public async Task Le_categorie_sommano_al_totale_con_senza_categoria_in_coda()
+    {
+        var casa = await NuovaCasaAsync();
+        var energia = Assert.Single(await casa.Client.CategorieUtenzaAsync()).Id;
+        var luce = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Luce casa", TipoUtenza.Luce, CategoriaUtenzaId: energia));
+        var gas = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Gas", TipoUtenza.Gas, CategoriaUtenzaId: energia));
+        var fibra = await casa.InternetAsync();
+        var dal = new DateOnly(2027, 1, 1);
+        var al = new DateOnly(2027, 1, 31);
+        await casa.BollettaAsync(luce.Id, dal, al, 700m);
+        await casa.BollettaAsync(gas.Id, dal, al, 900m);
+        await casa.BollettaAsync(fibra.Id, dal, al, 3000m);
+
+        var utenze = await casa.UtenzeAnnoAsync(2027);
+
+        Assert.Equal(
+            [((int?)energia, "Spesa energetica", 1600m), (null, "Senza categoria", 3000m)],
+            utenze.Categorie.Select(c => (c.Id, c.Nome, c.Totale)));
+        Assert.Equal(utenze.Totale, utenze.Categorie.Sum(c => c.Totale));
+        Assert.Equal(12, utenze.Categorie[0].Mesi.Count);
+        Assert.Equal(1600m, utenze.Categorie[0].Mesi[0].Totale);
+        Assert.Equal((int?)energia, utenze.Utenze.Single(u => u.Id == luce.Id).CategoriaUtenzaId);
+        var costi = await casa.CostiUnitariAsync("?dal=2027-01&al=2027-01");
+        Assert.Empty(costi.Serie);
+    }
+
+    [Fact]
+    public async Task Conguagli_netti_con_quota_indicata_o_intera_bolletta_ripartiti_sui_mesi()
+    {
+        var casa = await NuovaCasaAsync();
+        var energia = Assert.Single(await casa.Client.CategorieUtenzaAsync()).Id;
+        var gas = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Gas", TipoUtenza.Gas, CategoriaUtenzaId: energia));
+        var gennaio = new DateOnly(2027, 1, 1);
+        var fineGennaio = new DateOnly(2027, 1, 31);
+        // Quota indicata su un periodo a cavallo d'anno: 17 giorni su 63 restano al 2026.
+        await casa.CreaBollettaAsync(new BollettaRichiesta(
+            gas.Id, new DateOnly(2026, 12, 15), new DateOnly(2027, 2, 15), 300m, fineGennaio,
+            Conguaglio: true, QuotaConguaglio: 100m));
+        await casa.BollettaAsync(gas.Id, gennaio, fineGennaio, -20m);
+        await casa.CreaBollettaAsync(new BollettaRichiesta(gas.Id, gennaio, fineGennaio, 240m, fineGennaio, Conguaglio: true));
+        await casa.BollettaAsync(gas.Id, gennaio, fineGennaio, 50m);
+
+        var categoria = Assert.Single((await casa.UtenzeAnnoAsync(2027)).Categorie);
+
+        Assert.Equal(73.02m + 220m, categoria.Conguagli);
+        Assert.Equal(26.98m, categoria.ConguagliAnnoPrecedente);
+    }
+
+    [Fact]
+    public async Task Categoria_con_dati_solo_l_anno_precedente_e_isolamento()
+    {
+        var casa = await NuovaCasaAsync("Anna");
+        var altra = await NuovaCasaAsync("Mario");
+        var energia = Assert.Single(await casa.Client.CategorieUtenzaAsync()).Id;
+        var luce = await casa.CreaUtenzaAsync(new UtenzaRichiesta("Luce casa", TipoUtenza.Luce, CategoriaUtenzaId: energia));
+        await casa.BollettaAsync(luce.Id, new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31), 70m);
+        var lucemare = await altra.LuceAsync();
+        await altra.BollettaAsync(lucemare.Id, new DateOnly(2027, 3, 1), new DateOnly(2027, 3, 31), 999m);
+
+        var utenze = await casa.UtenzeAnnoAsync(2027);
+        var intruso = await casa.Client.Http.GetAsync($"{altra.Dashboard("utenze")}?anno=2027");
+
+        var categoria = Assert.Single(utenze.Categorie);
+        Assert.Equal((0m, 70m), (categoria.Totale, categoria.TotaleAnnoPrecedente));
+        Assert.Equal(70m, categoria.Mesi[2].TotaleAnnoPrecedente);
+        Assert.Empty(utenze.Utenze);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, intruso.StatusCode);
     }
 
     [Fact]

@@ -21,7 +21,9 @@ public sealed record UtenzaDto(
     int? ModalitaPagamentoId,
     string? ModalitaPagamentoNome,
     bool Attiva,
-    bool PagamentoAutomatico);
+    bool PagamentoAutomatico,
+    int? CategoriaUtenzaId,
+    string? CategoriaUtenzaNome);
 
 /// <summary>
 /// Body di creazione e modifica. <c>UnitaMisura</c> nulla = quella proposta per il tipo
@@ -35,7 +37,8 @@ public sealed record UtenzaRichiesta(
     UnitaMisura? UnitaMisura = null,
     int? ModalitaPagamentoId = null,
     bool? Attiva = null,
-    bool PagamentoAutomatico = false);
+    bool PagamentoAutomatico = false,
+    int? CategoriaUtenzaId = null);
 
 public sealed class UtenzaRichiestaValidator : AbstractValidator<UtenzaRichiesta>
 {
@@ -97,6 +100,10 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
         {
             return erroreFornitore;
         }
+        if (await VerificaCategoriaAsync(db, richiesta.CategoriaUtenzaId, giaAssociata: null, ct) is { } erroreCategoria)
+        {
+            return erroreCategoria;
+        }
 
         var nome = richiesta.Nome.Trim();
         if (await NomeEsistenteAsync(db, nome, escludiId: null, ct))
@@ -133,6 +140,10 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
         if (await db.VerificaFornitoreAsync(richiesta.FornitoreId, utenza.FornitoreId, ct) is { } erroreFornitore)
         {
             return erroreFornitore;
+        }
+        if (await VerificaCategoriaAsync(db, richiesta.CategoriaUtenzaId, utenza.CategoriaUtenzaId, ct) is { } erroreCategoria)
+        {
+            return erroreCategoria;
         }
 
         var nome = richiesta.Nome.Trim();
@@ -187,6 +198,34 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
         utenza.CodiceFornitura = Pulisci(richiesta.CodiceFornitura);
         utenza.UnitaMisura = richiesta.UnitaMisura ?? Utenza.UnitaPredefinita(richiesta.Tipo);
         utenza.ModalitaPagamentoId = richiesta.ModalitaPagamentoId;
+        utenza.CategoriaUtenzaId = richiesta.CategoriaUtenzaId;
+    }
+
+    /// <summary>
+    /// La categoria deve esistere nell'abitazione corrente ed essere attiva, salvo che sia quella già
+    /// assegnata all'utenza. Null se va bene o se non è indicata.
+    /// </summary>
+    private static async Task<ValidationProblem?> VerificaCategoriaAsync(
+        CasaDbContext db, int? categoriaId, int? giaAssociata, CancellationToken ct)
+    {
+        if (categoriaId is null)
+        {
+            return null;
+        }
+
+        var attiva = await db.CategorieUtenza.AsNoTracking()
+            .Where(c => c.Id == categoriaId)
+            .Select(c => (bool?)c.Attiva)
+            .SingleOrDefaultAsync(ct);
+        if (attiva is null)
+        {
+            return Problemi.NonValido("categoriaUtenzaId", "La categoria non esiste in questa abitazione.");
+        }
+        if (attiva == false && categoriaId != giaAssociata)
+        {
+            return Problemi.NonValido("categoriaUtenzaId", "La categoria è disattivata.");
+        }
+        return null;
     }
 
     private static string? Pulisci(string? testo) => string.IsNullOrWhiteSpace(testo) ? null : testo.Trim();
@@ -226,7 +265,9 @@ public sealed class UtenzeEndpoints : IModuloAbitazione
             u.ModalitaPagamentoId,
             u.ModalitaPagamento == null ? null : u.ModalitaPagamento.Nome,
             u.Attiva,
-            u.PagamentoAutomatico);
+            u.PagamentoAutomatico,
+            u.CategoriaUtenzaId,
+            u.CategoriaUtenza == null ? null : u.CategoriaUtenza.Nome);
 
     private static ProblemHttpResult NonTrovata() => Problemi.NonTrovato("Utenza non trovata");
 

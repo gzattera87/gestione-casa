@@ -90,6 +90,23 @@
           <ng-container [ngTemplateOutlet]="badgeLetto" />
         }
       </ion-item>
+      <ion-item>
+        <ion-toggle formControlName="conguaglio" class="conguaglio">Conguaglio</ion-toggle>
+      </ion-item>
+      @if (conguaglio()) {
+        <ion-item>
+          <ion-input
+            formControlName="quotaConguaglio"
+            class="quota-conguaglio"
+            label="Quota conguaglio (€)"
+            labelPlacement="stacked"
+            inputmode="decimal"
+            placeholder="Tutta la bolletta"
+            helperText="La parte dell'importo dovuta al conguaglio. Se vuota vale l'intera bolletta."
+            errorText="Inserisci un importo diverso da zero, con al massimo due decimali."
+          ></ion-input>
+        </ion-item>
+      }
       <ion-item [class.letto]="letto('dataScadenza')">
         <ion-input formControlName="dataScadenza" type="date" label="Scadenza" labelPlacement="stacked"></ion-input>
         @if (letto('dataScadenza')) {

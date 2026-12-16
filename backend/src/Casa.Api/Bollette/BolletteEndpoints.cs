@@ -43,7 +43,10 @@ public sealed record BollettaDto(
     DateTimeOffset ModificatoIl,
     // Ricorrenza che ha generato la bolletta (null se inserita a mano).
     int? MovimentoRicorrenteId = null,
-    string? MovimentoRicorrenteNome = null)
+    string? MovimentoRicorrenteNome = null,
+    bool Conguaglio = false,
+    // Parte dell'importo dovuta al conguaglio; null = l'intera bolletta.
+    decimal? QuotaConguaglio = null)
 {
     /// <summary>Soglie di spesa raggiunte dal movimento di pagamento: valorizzato solo dal pagamento.</summary>
     public List<AvvisoSogliaDto> AvvisiSoglia { get; init; } = [];
@@ -59,7 +62,9 @@ public sealed record BollettaRichiesta(
     decimal? Consumo = null,
     string? NumeroDocumento = null,
     DateOnly? DataEmissione = null,
-    string? Note = null);
+    string? Note = null,
+    bool Conguaglio = false,
+    decimal? QuotaConguaglio = null);
 
 public sealed record PagamentoRichiesta(DateOnly Data, int ModalitaPagamentoId);
 
@@ -77,6 +82,12 @@ public sealed class BollettaRichiestaValidator : AbstractValidator<BollettaRichi
             .NotEqual(0).WithMessage("L'importo non può essere zero.")
             .PrecisionScale(12, 2, ignoreTrailingZeros: true)
             .WithMessage("L'importo ha al massimo 10 cifre intere e 2 decimali.");
+        // Senza conguaglio la quota si ignora: la azzera il dominio.
+        RuleFor(r => r.QuotaConguaglio)
+            .NotEqual(0).WithMessage("La quota di conguaglio non può essere zero.")
+            .PrecisionScale(12, 2, ignoreTrailingZeros: true)
+            .WithMessage("La quota di conguaglio ha al massimo 10 cifre intere e 2 decimali.")
+            .When(r => r.QuotaConguaglio is not null && (r.Conguaglio || r.Importo < 0));
         RuleFor(r => r.Consumo)
             .GreaterThanOrEqualTo(0).WithMessage("Il consumo non può essere negativo.")
             .PrecisionScale(12, 3, ignoreTrailingZeros: true)
@@ -404,6 +415,7 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         bolletta.PeriodoAl = richiesta.PeriodoAl;
         bolletta.Consumo = richiesta.Consumo;
         bolletta.Importo = richiesta.Importo;
+        bolletta.ImpostaConguaglio(richiesta.Conguaglio, richiesta.QuotaConguaglio);
         bolletta.DataScadenza = richiesta.DataScadenza;
         bolletta.Note = Pulisci(richiesta.Note);
     }
@@ -474,7 +486,9 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         DateTimeOffset CreatoIl,
         DateTimeOffset ModificatoIl,
         int? MovimentoRicorrenteId,
-        string? MovimentoRicorrenteNome);
+        string? MovimentoRicorrenteNome,
+        bool Conguaglio,
+        decimal? QuotaConguaglio);
 
     private static readonly System.Linq.Expressions.Expression<Func<Bolletta, Riga>> ProiezioneRiga =
         b => new Riga(
@@ -500,7 +514,9 @@ public sealed class BolletteEndpoints : IModuloAbitazione
             b.CreatoIl,
             b.ModificatoIl,
             b.MovimentoRicorrenteId,
-            b.MovimentoRicorrente == null ? null : b.MovimentoRicorrente.Nome);
+            b.MovimentoRicorrente == null ? null : b.MovimentoRicorrente.Nome,
+            b.Conguaglio,
+            b.QuotaConguaglio);
 
     private static BollettaDto ToDto(Riga r, DateOnly oggi, List<string> avvisi) => new(
         r.Id,
@@ -529,7 +545,9 @@ public sealed class BolletteEndpoints : IModuloAbitazione
         r.CreatoIl,
         r.ModificatoIl,
         r.MovimentoRicorrenteId,
-        r.MovimentoRicorrenteNome);
+        r.MovimentoRicorrenteNome,
+        r.Conguaglio,
+        r.QuotaConguaglio);
 
     private static ProblemHttpResult NonTrovata() => Problemi.NonTrovato("Bolletta non trovata");
 

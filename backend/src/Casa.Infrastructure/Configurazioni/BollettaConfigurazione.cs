@@ -15,6 +15,8 @@ internal sealed class BollettaConfigurazione : IEntityTypeConfiguration<Bolletta
         builder.Property(b => b.PeriodoAl).HasColumnType("date").IsRequired();
         builder.Property(b => b.Consumo).HasColumnType("numeric(12,3)");
         builder.Property(b => b.Importo).HasColumnType("numeric(12,2)").IsRequired();
+        builder.Property(b => b.Conguaglio).HasDefaultValue(false);
+        builder.Property(b => b.QuotaConguaglio).HasColumnType("numeric(12,2)");
         builder.Property(b => b.DataScadenza).HasColumnType("date").IsRequired();
         builder.Property(b => b.DataPagamento).HasColumnType("date");
         builder.Property(b => b.Note).HasMaxLength(Bolletta.LunghezzaNote);
@@ -29,6 +31,10 @@ internal sealed class BollettaConfigurazione : IEntityTypeConfiguration<Bolletta
             t.HasCheckConstraint("CK_Bolletta_Consumo", "\"Consumo\" >= 0");
             // Importo negativo = conguaglio a credito; zero non ha senso.
             t.HasCheckConstraint("CK_Bolletta_Importo", "\"Importo\" <> 0");
+            t.HasCheckConstraint("CK_Bolletta_Conguaglio", "\"Importo\" > 0 OR \"Conguaglio\"");
+            t.HasCheckConstraint(
+                "CK_Bolletta_QuotaConguaglio",
+                "\"QuotaConguaglio\" IS NULL OR (\"Conguaglio\" AND \"QuotaConguaglio\" <> 0)");
             // Pagata ⇔ ha data di pagamento e movimento collegato.
             t.HasCheckConstraint("CK_Bolletta_Pagamento", "(\"DataPagamento\" IS NULL) = (\"MovimentoId\" IS NULL)");
             t.HasCheckConstraint(

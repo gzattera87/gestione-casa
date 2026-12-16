@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Fornitore, Utenza } from '../core/modelli';
 
+import { CategorieUtenzaService } from './categorie-utenza.service';
 import { FornitoriService } from './fornitori.service';
 import { ModalitaPagamentoService } from './modalita-pagamento.service';
 import { UtenzaModaleComponent } from './utenza-modale.component';
@@ -98,6 +99,27 @@ describe('UtenzaModaleComponent', () => {
     );
   });
 
+  it('Categoria: propone le attive e quella già assegnata, e la invia', async () => {
+    servizio.modifica.mockResolvedValue({ id: 4 });
+    const fixture = TestBed.createComponent(UtenzaModaleComponent);
+    fixture.componentRef.setInput('utenza', utenza({ categoriaUtenzaId: 1, categoriaUtenzaNome: 'Energia' }));
+    fixture.componentRef.setInput('categorie', [
+      { id: 1, nome: 'Energia', attiva: false },
+      { id: 2, nome: 'Servizi', attiva: true },
+      { id: 3, nome: 'Vecchia', attiva: false },
+    ]);
+    fixture.detectChanges();
+
+    const opzioni = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('ion-select.categoria-utenza ion-select-option'),
+    ).map((o) => o.textContent?.trim());
+    expect(opzioni).toEqual(['Nessuna', 'Energia', 'Servizi', '+ Nuovo…']);
+
+    await fixture.componentInstance.salva();
+
+    expect(servizio.modifica).toHaveBeenCalledWith(4, expect.objectContaining({ categoriaUtenzaId: 1 }));
+  });
+
   it('Attivazione: il toggle "Pagamento automatico" salva il flag', async () => {
     servizio.modifica.mockResolvedValue({ id: 4 });
     const fixture = crea({ utenza: utenza({ nome: 'Fibra casa', tipo: 'Internet', unitaMisura: 'Nessuna' }) });
@@ -130,12 +152,15 @@ describe('UtenzePage', () => {
                 fornitoreNome: 'FibraNet',
                 codiceFornitura: null,
                 pagamentoAutomatico: true,
+                categoriaUtenzaId: 1,
+                categoriaUtenzaNome: 'Spesa energetica',
               }),
             ]),
           },
         },
         { provide: ModalitaPagamentoService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
         { provide: FornitoriService, useValue: { elenco: vi.fn().mockResolvedValue(FORNITORI) } },
+        { provide: CategorieUtenzaService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
         { provide: AbitazioneCorrenteService, useValue: { abitazioneId: signal<number | null>(7) } },
         { provide: ModalController, useValue: { create: vi.fn() } },
         { provide: ToastController, useValue: { create: vi.fn() } },
@@ -150,7 +175,7 @@ describe('UtenzePage', () => {
     const righe = Array.from(fixture.nativeElement.querySelectorAll('.utenza')) as HTMLElement[];
     expect(righe.map((r) => r.querySelector('.dettaglio')?.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Luce · EnergiaX · IT001E12345678',
-      'Internet · FibraNet',
+      'Internet · FibraNet · Spesa energetica',
     ]);
     expect(righe.map((r) => r.querySelector('.addebito-automatico')?.textContent?.trim() ?? null)).toEqual([
       null,

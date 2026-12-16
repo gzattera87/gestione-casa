@@ -64,6 +64,42 @@ export function serieUtenze(utenze: UtenzeAnno): SerieGrafico[] {
   });
 }
 
+/** Filtro per categoria di utenza: un id, null per "Senza categoria", oppure tutte. */
+export type FiltroCategoria = number | null | 'tutte';
+
+/**
+ * Il costo utenze della sola categoria scelta: utenze, mesi e totali, anche dell'anno precedente
+ * (che il server fornisce già aggregato per categoria). Con "tutte" o categoria assente restituisce i dati interi.
+ */
+export function filtraUtenze(utenze: UtenzeAnno, filtro: FiltroCategoria): UtenzeAnno {
+  const categoria = utenze.categorie?.find((x) => x.id === filtro);
+  if (!categoria) {
+    return utenze;
+  }
+  const scelte = utenze.utenze.filter((u) => (u.categoriaUtenzaId ?? null) === filtro);
+  const id = new Set(scelte.map((u) => u.id));
+  return {
+    ...utenze,
+    utenze: scelte,
+    mesi: utenze.mesi.map((m) => {
+      const delMese = categoria.mesi.find((x) => x.mese === m.mese);
+      return {
+        mese: m.mese,
+        totale: delMese?.totale ?? 0,
+        totaleAnnoPrecedente: delMese?.totaleAnnoPrecedente ?? 0,
+        utenze: m.utenze.filter((x) => id.has(x.utenzaId)),
+      };
+    }),
+    totale: categoria.totale,
+    totaleAnnoPrecedente: categoria.totaleAnnoPrecedente,
+  };
+}
+
+/** Le serie del costo unitario delle sole utenze della categoria scelta. */
+export function filtraCosti(serie: SerieCostoUnitario[], filtro: FiltroCategoria): SerieCostoUnitario[] {
+  return filtro === 'tutte' ? serie : serie.filter((s) => (s.categoriaUtenzaId ?? null) === filtro);
+}
+
 /** Grafico del costo unitario per una unità di misura: asse X condiviso dalle serie. */
 export interface GraficoCostoUnitario {
   unita: UnitaMisura;

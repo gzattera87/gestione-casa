@@ -36,13 +36,32 @@ public sealed record UtenzeAnnoDto(
     List<MeseUtenzeDto> Mesi,
     decimal Totale,
     decimal TotaleAnnoPrecedente,
-    List<UtenzaRiepilogoDto> Utenze);
+    List<UtenzaRiepilogoDto> Utenze,
+    // Categorie di utenza con bollette nell'anno o nel precedente, per totale decrescente; "Senza categoria" in coda.
+    List<CategoriaUtenzaRiepilogoDto> Categorie);
+
+/// <summary>
+/// Costo di una categoria di utenza; <see cref="Id"/> null = "Senza categoria". I conguagli sono già
+/// compresi nei totali.
+/// </summary>
+public sealed record CategoriaUtenzaRiepilogoDto(
+    int? Id,
+    string Nome,
+    decimal Totale,
+    decimal TotaleAnnoPrecedente,
+    decimal Conguagli,
+    decimal ConguagliAnnoPrecedente,
+    // Sempre 12 elementi, da gennaio a dicembre.
+    List<MeseCategoriaUtenzaDto> Mesi);
+
+public sealed record MeseCategoriaUtenzaDto(int Mese, decimal Totale, decimal TotaleAnnoPrecedente);
 
 public sealed record MeseUtenzeDto(int Mese, decimal Totale, decimal TotaleAnnoPrecedente, List<ImportoUtenzaDto> Utenze);
 
 public sealed record ImportoUtenzaDto(int UtenzaId, decimal Importo);
 
-public sealed record UtenzaRiepilogoDto(int Id, string Nome, TipoUtenza Tipo, bool Attiva, decimal Totale);
+public sealed record UtenzaRiepilogoDto(
+    int Id, string Nome, TipoUtenza Tipo, bool Attiva, decimal Totale, int? CategoriaUtenzaId);
 
 /// <summary>Costo unitario delle bollette il cui periodo termina tra <see cref="Dal"/> e <see cref="Al"/> (yyyy-MM).</summary>
 public sealed record CostiUnitariDto(string Dal, string Al, List<SerieCostoUnitarioDto> Serie);
@@ -52,7 +71,8 @@ public sealed record SerieCostoUnitarioDto(
     string Nome,
     TipoUtenza Tipo,
     UnitaMisura UnitaMisura,
-    List<PuntoCostoUnitarioDto> Punti);
+    List<PuntoCostoUnitarioDto> Punti,
+    int? CategoriaUtenzaId);
 
 public sealed record PuntoCostoUnitarioDto(
     int BollettaId,

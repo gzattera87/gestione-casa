@@ -24,6 +24,14 @@ public class Bolletta : Entita, IDiAbitazione
     public DateOnly PeriodoAl { get; set; }
     public decimal? Consumo { get; set; }
     public decimal Importo { get; set; }
+
+    /// <summary>Conguaglio, a debito o a credito: sempre vero con importo negativo.</summary>
+    public bool Conguaglio { get; private set; }
+
+    /// <summary>
+    /// Parte di <see cref="Importo"/> dovuta al conguaglio, con segno; null = l'intera bolletta.
+    /// </summary>
+    public decimal? QuotaConguaglio { get; private set; }
     public DateOnly DataScadenza { get; set; }
     public DateOnly? DataPagamento { get; set; }
 
@@ -46,6 +54,16 @@ public class Bolletta : Entita, IDiAbitazione
     public DateOnly? DataOccorrenza { get; set; }
 
     public bool ACredito => Importo < 0;
+
+    /// <summary>
+    /// Da chiamare dopo aver impostato <see cref="Importo"/>: con importo negativo la bolletta è
+    /// comunque un conguaglio; senza conguaglio la quota non si conserva.
+    /// </summary>
+    public void ImpostaConguaglio(bool conguaglio, decimal? quota = null)
+    {
+        Conguaglio = conguaglio || ACredito;
+        QuotaConguaglio = Conguaglio ? quota : null;
+    }
 
     /// <summary>Verso del movimento di pagamento: entrata per un conguaglio a credito, altrimenti uscita.</summary>
     public TipoMovimento TipoMovimentoPagamento => ACredito ? TipoMovimento.Entrata : TipoMovimento.Uscita;
