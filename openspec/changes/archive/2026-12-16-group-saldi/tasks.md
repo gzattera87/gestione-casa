@@ -39,4 +39,4 @@
 ## 6. Verifica d'insieme
 
 - [x] 6.1 Eseguire `dotnet test`, `npm run test:unit`, `npm run lint` e `npm run build` nel frontend e `openspec validate group-saldi --strict`; verificare che passino tutti
-- [ ] 6.2 Prova manuale nell'app: saldare insieme tre debiti verso la stessa controparte, controllare l'unico movimento nella scheda Movimenti, riaprire una sola voce e verificare il nuovo importo, poi annullare tutto il gruppo
+- [x] 6.2 Prova manuale nell'app: saldare insieme tre debiti verso la stessa controparte, controllare l'unico movimento nella scheda Movimenti, riaprire una sola voce e verificare il nuovo importo, poi annullare tutto il gruppo
