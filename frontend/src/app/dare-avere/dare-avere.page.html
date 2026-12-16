@@ -2,6 +2,9 @@
   <ion-toolbar>
     <ion-title>Dare / Avere</ion-title>
     <ion-buttons slot="end">
+      @if (puoSelezionare() && !inSelezione()) {
+      <ion-button class="seleziona" (click)="seleziona()">Seleziona</ion-button>
+      }
       <app-stato-offline></app-stato-offline>
       <app-selettore-abitazione></app-selettore-abitazione>
     </ion-buttons>
@@ -44,8 +47,23 @@
   } @else {
   <ion-list>
     @for (v of e.voci; track v.id) {
-    <ion-item-sliding #sliding>
-      <ion-item class="voce" [button]="true" [detail]="false" (click)="apri(v)">
+    <ion-item-sliding #sliding [disabled]="inSelezione()">
+      <ion-item
+        class="voce"
+        [button]="true"
+        [detail]="false"
+        [disabled]="inSelezione() && !selezionabile(v)"
+        (click)="inSelezione() ? alterna(v) : apri(v)"
+      >
+        @if (inSelezione()) {
+        <!-- Il tocco è gestito dalla riga: la casella mostra solo lo stato. -->
+        <ion-checkbox
+          slot="start"
+          [checked]="selezionata(v)"
+          [disabled]="!selezionabile(v)"
+          [attr.aria-label]="'Seleziona ' + v.controparte + ' ' + (v.importo | currency: 'EUR')"
+        ></ion-checkbox>
+        }
         <ion-label>
           <h2>{{ v.controparte }}</h2>
           @if (v.descrizione) {
@@ -55,6 +73,12 @@
             {{ v.data | date: 'd MMM yyyy' }} @if (v.saldata) { · Saldata il {{ v.dataSaldo | date: 'd MMM yyyy' }} · {{
             v.modalitaSaldoNome }} }
           </p>
+          @if (v.vociNelSaldo > 1) {
+          <p class="gruppo">
+            Pagata con {{ v.vociNelSaldo === 2 ? "un'altra voce" : 'altre ' + (v.vociNelSaldo - 1) + ' voci' }} · totale
+            {{ v.importoSaldo | currency: 'EUR' }}
+          </p>
+          }
           <ion-chip [color]="v.tipo === 'Debito' ? 'danger' : 'success'">{{ v.tipo }}</ion-chip>
         </ion-label>
         <ion-note slot="end" class="importo">{{ v.importo | currency: 'EUR' }}</ion-note>
@@ -86,8 +110,8 @@
     }
   </ion-list>
   <ion-note class="suggerimento">
-    Scorri a destra per segnare come saldata o annullare il saldo, a sinistra per modificare o eliminare. Le voci le
-    vedi solo tu.
+    Scorri a destra per segnare come saldata o annullare il saldo, a sinistra per modificare o eliminare. Con
+    «Seleziona» saldi più voci insieme. Le voci le vedi solo tu.
   </ion-note>
   } } @else {
   <ion-list>
@@ -95,11 +119,39 @@
     <ion-item><ion-skeleton-text [animated]="true" style="width: 70%"></ion-skeleton-text></ion-item>
     }
   </ion-list>
-  }
-
+  } @if (!inSelezione()) {
   <ion-fab slot="fixed" vertical="bottom" horizontal="end">
     <ion-fab-button (click)="apri()" aria-label="Nuova voce">
       <ion-icon name="add" aria-hidden="true"></ion-icon>
     </ion-fab-button>
   </ion-fab>
+  }
 </ion-content>
+
+@if (inSelezione()) {
+<ion-footer class="selezione">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button class="annulla-selezione" (click)="chiudiSelezione()">Annulla</ion-button>
+    </ion-buttons>
+    <div class="riepilogo-selezione" aria-live="polite">
+      <strong>
+        {{ selezionate().length }} {{ selezionate().length === 1 ? 'voce' : 'voci' }} · {{ totaleSelezionate() |
+        currency: 'EUR' }}
+      </strong>
+      <span>Solo voci dello stesso tipo e della stessa controparte</span>
+    </div>
+    <ion-buttons slot="end">
+      <ion-button
+        class="salda-selezionate"
+        fill="solid"
+        color="success"
+        [disabled]="selezionate().length === 0"
+        (click)="saldaSelezionate()"
+      >
+        Salda
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-footer>
+}

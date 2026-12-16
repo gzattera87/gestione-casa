@@ -23,7 +23,9 @@ public sealed record VoceDareAvereDto(
     DateOnly? DataSaldo,
     int? ModalitaSaldoId,
     string? ModalitaSaldoNome,
-    int? MovimentoId)
+    int? MovimentoId,
+    int VociNelSaldo,
+    decimal? ImportoSaldo)
 {
     /// <summary>Soglie di spesa raggiunte dal movimento di saldo: valorizzato solo dal saldo.</summary>
     public List<AvvisoSogliaDto> AvvisiSoglia { get; init; } = [];
@@ -50,6 +52,11 @@ public sealed record VoceDareAvereRichiesta(
     string? Descrizione = null);
 
 public sealed record SaldoRichiesta(DateOnly Data, int ModalitaPagamentoId);
+
+public sealed record SaldoGruppoRichiesta(List<int> VociIds, DateOnly Data, int ModalitaPagamentoId);
+
+/// <summary>Voci saldate insieme e soglie di spesa raggiunte dall'unico movimento.</summary>
+public sealed record SaldoGruppoDto(List<VoceDareAvereDto> Voci, List<AvvisoSogliaDto> AvvisiSoglia);
 
 public sealed record ImpostazioniDareAvereDto(
     int? CategoriaDebitiId,
@@ -89,6 +96,22 @@ public sealed class SaldoRichiestaValidator : AbstractValidator<SaldoRichiesta>
     }
 }
 
+public sealed class SaldoGruppoRichiestaValidator : AbstractValidator<SaldoGruppoRichiesta>
+{
+    public const int MassimoVoci = 100;
+
+    public SaldoGruppoRichiestaValidator()
+    {
+        RuleFor(r => r.VociIds)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Scegliere almeno una voce.")
+            .Must(ids => ids.Count <= MassimoVoci).WithMessage($"Si saldano al massimo {MassimoVoci} voci insieme.")
+            .Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("La stessa voce è ripetuta.");
+        RuleFor(r => r.Data).NotEqual(default(DateOnly)).WithMessage("La data del saldo è obbligatoria.");
+        RuleFor(r => r.ModalitaPagamentoId).GreaterThan(0).WithMessage("La modalità di pagamento è obbligatoria.");
+    }
+}
+
 /// <summary>
 /// /api/v1/abitazioni/{abitazioneId}/dare-avere: voci personali (ognuno vede e gestisce solo le proprie,
 /// quelle degli altri sono 404) e categorie dei movimenti di saldo (modifica per gli Amministratori).
@@ -96,6 +119,9 @@ public sealed class SaldoRichiestaValidator : AbstractValidator<SaldoRichiesta>
 public sealed class DareAvereEndpoints : IModuloAbitazione
 {
     private const int MassimoControparti = 10;
+
+    /// <summary>Il massimo di un importo <c>numeric(12,2)</c>.</summary>
+    private const decimal ImportoMassimo = 9_999_999_999.99m;
 
     public void Map(RouteGroupBuilder abitazione)
     {
@@ -108,6 +134,7 @@ public sealed class DareAvereEndpoints : IModuloAbitazione
         dareAvere.MapDelete("/{id:int}", Elimina);
         dareAvere.MapPost("/{id:int}/saldo", Salda).Valida<SaldoRichiesta>();
         dareAvere.MapDelete("/{id:int}/saldo", AnnullaSaldo);
+        dareAvere.MapPost("/saldi", SaldaGruppo).Valida<SaldoGruppoRichiesta>();
         dareAvere.MapGet("/controparti", Controparti);
         dareAvere.MapGet("/impostazioni", LeggiImpostazioni);
         dareAvere.MapPut("/impostazioni", ModificaImpostazioni).RichiedeAmministratore();
@@ -184,39 +211,47 @@ public sealed class DareAvereEndpoints : IModuloAbitazione
         VoceDareAvereRichiesta richiesta,
         CancellationToken ct)
     {
-        var voce = await Proprie(db.VociDareAvere, utenteCorrente.Id).SingleOrDefaultAsync(v => v.Id == id, ct);
-        if (voce is null)
+        // La voce resta bloccata fino al commit: l'importo non cambia mentre la si sta saldando.
+        await using (var transazione = await db.Database.BeginTransactionAsync(ct))
         {
-            return NonTrovata();
-        }
-        if (voce.MovimentoId is not null)
-        {
-            return Problemi.Conflitto("La voce è saldata: per modificarla annulla prima il saldo.");
+            var voce = (await BloccaVociAsync(db, [id], utenteCorrente.Id, ct)).SingleOrDefault();
+            if (voce is null)
+            {
+                return NonTrovata();
+            }
+            if (voce.MovimentoId is not null)
+            {
+                return Problemi.Conflitto("La voce è saldata: per modificarla annulla prima il saldo.");
+            }
+
+            Applica(voce, richiesta);
+            await db.SaveChangesAsync(ct);
+            await transazione.CommitAsync(ct);
         }
 
-        Applica(voce, richiesta);
-        await db.SaveChangesAsync(ct);
         return TypedResults.Ok((await CaricaDtoAsync(db, id, utenteCorrente.Id, ct))!);
     }
 
-    /// <summary>Elimina la voce e, se saldata, il movimento collegato.</summary>
+    /// <summary>
+    /// Elimina la voce e, se saldata, il movimento collegato; se il movimento salda altre voci
+    /// lo ricalcola su quelle rimaste.
+    /// </summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> Elimina(
         CasaDbContext db, IUtenteCorrente utenteCorrente, int id, CancellationToken ct)
     {
-        var voce = await Proprie(db.VociDareAvere.Include(v => v.Movimento), utenteCorrente.Id)
-            .SingleOrDefaultAsync(v => v.Id == id, ct);
+        await using var transazione = await db.Database.BeginTransactionAsync(ct);
+        var (voce, gruppo, problema) = await BloccaConGruppoAsync(db, id, utenteCorrente.Id, ct);
         if (voce is null)
         {
-            return NonTrovata();
+            return problema!;
         }
 
-        await using var transazione = await db.Database.BeginTransactionAsync(ct);
-        var movimento = voce.Movimento;
+        var movimento = await CaricaMovimentoAsync(db, voce.MovimentoId, ct);
         db.VociDareAvere.Remove(voce);
         await db.SaveChangesAsync(ct);
         if (movimento is not null)
         {
-            db.Movimenti.Remove(movimento);
+            RiallineaOElimina(db, movimento, gruppo.Where(v => v.Id != id).ToList());
             await db.SaveChangesAsync(ct);
         }
         await transazione.CommitAsync(ct);
@@ -224,10 +259,7 @@ public sealed class DareAvereEndpoints : IModuloAbitazione
         return TypedResults.NoContent();
     }
 
-    /// <summary>
-    /// Salda la voce creando nella stessa transazione il movimento collegato nella categoria configurata.
-    /// L'uscita di un debito è a carico del solo proprietario (divisione Personale).
-    /// </summary>
+    /// <summary>Salda una voce: è il saldo di un gruppo di una.</summary>
     private static async Task<Results<Ok<VoceDareAvereDto>, ProblemHttpResult, ValidationProblem>> Salda(
         CasaDbContext db,
         IUtenteCorrente utenteCorrente,
@@ -238,35 +270,107 @@ public sealed class DareAvereEndpoints : IModuloAbitazione
         SaldoRichiesta richiesta,
         CancellationToken ct)
     {
-        var utenteId = utenteCorrente.Id;
-        var voce = await Proprie(db.VociDareAvere, utenteId).SingleOrDefaultAsync(v => v.Id == id, ct);
-        if (voce is null)
+        var (movimento, problema, errori) = await SaldaVociAsync(
+            db, ripartizione, abitazioneCorrente.Id, utenteCorrente.Id, [id],
+            richiesta.Data, richiesta.ModalitaPagamentoId, ct);
+        if (movimento is null)
         {
-            return NonTrovata();
-        }
-        if (voce.MovimentoId is not null)
-        {
-            return Problemi.Conflitto("La voce è già saldata.");
+            return problema is not null ? problema : errori!;
         }
 
-        var impostazioni = await CaricaImpostazioniAsync(db, abitazioneCorrente.Id, ct);
-        var (categoriaId, attiva, nomeCategoria) = voce.Tipo == TipoVoceDareAvere.Debito
+        return TypedResults.Ok((await CaricaDtoAsync(db, id, utenteCorrente.Id, ct))! with
+        {
+            AvvisiSoglia = await avvisiSoglia.CalcolaAsync(movimento.CategoriaId, movimento.Tipo, movimento.Data, ct),
+        });
+    }
+
+    /// <summary>Salda insieme più voci con un solo movimento.</summary>
+    private static async Task<Results<Ok<SaldoGruppoDto>, ProblemHttpResult, ValidationProblem>> SaldaGruppo(
+        CasaDbContext db,
+        IUtenteCorrente utenteCorrente,
+        IAbitazioneCorrente abitazioneCorrente,
+        IAvvisiSoglia avvisiSoglia,
+        RipartizioneMovimenti ripartizione,
+        SaldoGruppoRichiesta richiesta,
+        CancellationToken ct)
+    {
+        var (movimento, problema, errori) = await SaldaVociAsync(
+            db, ripartizione, abitazioneCorrente.Id, utenteCorrente.Id, [.. richiesta.VociIds],
+            richiesta.Data, richiesta.ModalitaPagamentoId, ct);
+        if (movimento is null)
+        {
+            return problema is not null ? problema : errori!;
+        }
+
+        var voci = await Proprie(db.VociDareAvere.AsNoTracking(), utenteCorrente.Id)
+            .Where(v => v.MovimentoId == movimento.Id)
+            .OrderByDescending(v => v.Data)
+            .ThenByDescending(v => v.Id)
+            .Select(Proiezione)
+            .ToListAsync(ct);
+        return TypedResults.Ok(new SaldoGruppoDto(
+            voci, await avvisiSoglia.CalcolaAsync(movimento.CategoriaId, movimento.Tipo, movimento.Data, ct)));
+    }
+
+    /// <summary>
+    /// Unico punto che collega le voci a un movimento. In una transazione blocca le voci, le verifica e
+    /// crea il movimento nella categoria configurata; l'uscita dei debiti è a carico del solo proprietario
+    /// (divisione Personale). Senza movimento restituisce il problema o gli errori di validazione.
+    /// </summary>
+    private static async Task<(Movimento? Movimento, ProblemHttpResult? Problema, ValidationProblem? Errori)> SaldaVociAsync(
+        CasaDbContext db,
+        RipartizioneMovimenti ripartizione,
+        int abitazioneId,
+        int utenteId,
+        int[] ids,
+        DateOnly data,
+        int modalitaPagamentoId,
+        CancellationToken ct)
+    {
+        await using var transazione = await db.Database.BeginTransactionAsync(ct);
+        var voci = await BloccaVociAsync(db, ids, utenteId, ct);
+        if (voci.Count != ids.Length)
+        {
+            return (null, NonTrovata(), null);
+        }
+        if (voci.Any(v => v.MovimentoId is not null))
+        {
+            return (null, Problemi.Conflitto(
+                ids.Length == 1 ? "La voce è già saldata." : "Una delle voci è già saldata."), null);
+        }
+
+        var tipo = voci[0].Tipo;
+        var controparte = voci[0].Controparte;
+        if (voci.Any(v => v.Tipo != tipo
+            || !string.Equals(v.Controparte, controparte, StringComparison.OrdinalIgnoreCase)))
+        {
+            return (null, null, Problemi.NonValido(
+                "vociIds", "Si saldano insieme solo voci dello stesso tipo e della stessa controparte."));
+        }
+        if (voci.Sum(v => v.Importo) > ImportoMassimo)
+        {
+            return (null, null, Problemi.NonValido(
+                "vociIds", "La somma delle voci supera l'importo massimo di un movimento."));
+        }
+
+        var impostazioni = await CaricaImpostazioniAsync(db, abitazioneId, ct);
+        var (categoriaId, attiva, nomeCategoria) = tipo == TipoVoceDareAvere.Debito
             ? (impostazioni.CategoriaDebitiId, impostazioni.CategoriaDebitiAttiva, "debiti")
             : (impostazioni.CategoriaCreditiId, impostazioni.CategoriaCreditiAttiva, "crediti");
         if (categoriaId is null || attiva != true)
         {
-            return Problemi.Conflitto(
-                $"La categoria per i {nomeCategoria} non è configurata o è disattivata: impostala nelle impostazioni dare/avere dell'abitazione.");
+            return (null, Problemi.Conflitto(
+                $"La categoria per i {nomeCategoria} non è configurata o è disattivata: impostala nelle impostazioni dare/avere dell'abitazione."), null);
         }
 
-        var movimento = voce.CreaMovimento(richiesta.Data, richiesta.ModalitaPagamentoId, categoriaId.Value);
+        var movimento = VoceDareAvere.CreaMovimento(voci, data, modalitaPagamentoId, categoriaId.Value);
 
         // Stessi controlli di un movimento inserito a mano, compresa la modalità delle entrate.
         var errori = await db.VerificaRiferimentiAsync(
             new DatiSaldo(movimento), AnagraficheAssociate.Nessuna, ct, utenteId);
         if (errori.Count > 0)
         {
-            return TypedResults.ValidationProblem(errori);
+            return (null, null, TypedResults.ValidationProblem(errori));
         }
 
         // Le entrate restano comunque fuori dalla ripartizione.
@@ -274,52 +378,129 @@ public sealed class DareAvereEndpoints : IModuloAbitazione
             movimento, new DatiRipartizione(new PagatoDaRichiesta(utenteId), DivisioneSpesa.Personale), ct);
         if (errori.Count > 0)
         {
-            return TypedResults.ValidationProblem(errori);
+            return (null, null, TypedResults.ValidationProblem(errori));
         }
 
-        await using (var transazione = await db.Database.BeginTransactionAsync(ct))
+        db.Movimenti.Add(movimento);
+        await db.SaveChangesAsync(ct);
+        foreach (var voce in voci)
         {
-            db.Movimenti.Add(movimento);
-            await db.SaveChangesAsync(ct);
-
             voce.MovimentoId = movimento.Id;
-            await db.SaveChangesAsync(ct);
-            await transazione.CommitAsync(ct);
         }
+        await db.SaveChangesAsync(ct);
+        await transazione.CommitAsync(ct);
 
-        return TypedResults.Ok((await CaricaDtoAsync(db, id, utenteId, ct))! with
-        {
-            AvvisiSoglia = await avvisiSoglia.CalcolaAsync(movimento.CategoriaId, movimento.Tipo, movimento.Data, ct),
-        });
+        return (movimento, null, null);
     }
 
-    /// <summary>Annulla il saldo eliminando il movimento collegato: la voce torna aperta.</summary>
-    private static async Task<Results<Ok<VoceDareAvereDto>, ProblemHttpResult>> AnnullaSaldo(
-        CasaDbContext db, IUtenteCorrente utenteCorrente, int id, CancellationToken ct)
+    /// <summary>
+    /// Annulla il saldo e riapre le voci. <c>ambito</c>: gruppo (predefinito) elimina il movimento e riapre
+    /// tutte le voci che salda; voce riapre solo questa e ricalcola il movimento sulle altre.
+    /// </summary>
+    private static async Task<Results<Ok<VoceDareAvereDto>, ProblemHttpResult, ValidationProblem>> AnnullaSaldo(
+        CasaDbContext db, IUtenteCorrente utenteCorrente, int id, string? ambito, CancellationToken ct)
     {
-        var voce = await Proprie(db.VociDareAvere.Include(v => v.Movimento), utenteCorrente.Id)
-            .SingleOrDefaultAsync(v => v.Id == id, ct);
-        if (voce is null)
+        var soloVoce = string.Equals(ambito, "voce", StringComparison.OrdinalIgnoreCase);
+        if (ambito is not null && !soloVoce && !string.Equals(ambito, "gruppo", StringComparison.OrdinalIgnoreCase))
         {
-            return NonTrovata();
-        }
-        if (voce.Movimento is not { } movimento)
-        {
-            return Problemi.Conflitto("La voce non è saldata.");
+            return Problemi.NonValido("ambito", "Ambito non valido: gruppo o voce.");
         }
 
         await using (var transazione = await db.Database.BeginTransactionAsync(ct))
         {
-            voce.Movimento = null;
-            voce.MovimentoId = null;
+            var (voce, gruppo, problema) = await BloccaConGruppoAsync(db, id, utenteCorrente.Id, ct);
+            if (voce is null)
+            {
+                return problema!;
+            }
+            if (await CaricaMovimentoAsync(db, voce.MovimentoId, ct) is not { } movimento)
+            {
+                return Problemi.Conflitto("La voce non è saldata.");
+            }
+
+            List<VoceDareAvere> riaperte = soloVoce ? [voce] : gruppo;
+            var rimaste = gruppo.Except(riaperte).ToList();
+            foreach (var riaperta in riaperte)
+            {
+                riaperta.Movimento = null;
+                riaperta.MovimentoId = null;
+            }
             await db.SaveChangesAsync(ct);
 
-            db.Movimenti.Remove(movimento);
+            RiallineaOElimina(db, movimento, rimaste);
             await db.SaveChangesAsync(ct);
             await transazione.CommitAsync(ct);
         }
 
         return TypedResults.Ok((await CaricaDtoAsync(db, id, utenteCorrente.Id, ct))!);
+    }
+
+    /// <summary>
+    /// Blocca le voci fino al termine della transazione, sempre in ordine di Id per non creare deadlock.
+    /// Restituisce solo quelle dell'abitazione e del proprietario.
+    /// </summary>
+    private static Task<List<VoceDareAvere>> BloccaVociAsync(
+        CasaDbContext db, int[] ids, int utenteId, CancellationToken ct) =>
+        Proprie(db.VociDareAvere.FromSql($"""
+                SELECT * FROM "VoceDareAvere"
+                WHERE "Id" = ANY({ids}) AND "CreatoDaUtenteId" = {utenteId}
+                ORDER BY "Id"
+                FOR UPDATE
+                """), utenteId)
+            .ToListAsync(ct);
+
+    /// <summary>
+    /// Blocca insieme la voce e le altre saldate con lo stesso movimento. Se nel frattempo il saldo
+    /// della voce è cambiato risponde 409.
+    /// </summary>
+    private static async Task<(VoceDareAvere? Voce, List<VoceDareAvere> Gruppo, ProblemHttpResult? Problema)>
+        BloccaConGruppoAsync(CasaDbContext db, int id, int utenteId, CancellationToken ct)
+    {
+        // Letto senza blocco per sapere quali righe bloccare, e ricontrollato dopo.
+        var letta = await Proprie(db.VociDareAvere.AsNoTracking(), utenteId)
+            .Where(v => v.Id == id)
+            .Select(v => new { v.MovimentoId })
+            .SingleOrDefaultAsync(ct);
+        if (letta is null)
+        {
+            return (null, [], NonTrovata());
+        }
+
+        // Nessun movimento ha Id 0: per una voce aperta si blocca solo lei.
+        var movimentoId = letta.MovimentoId ?? 0;
+        var gruppo = await Proprie(db.VociDareAvere.FromSql($"""
+                SELECT * FROM "VoceDareAvere"
+                WHERE ("Id" = {id} OR "MovimentoId" = {movimentoId}) AND "CreatoDaUtenteId" = {utenteId}
+                ORDER BY "Id"
+                FOR UPDATE
+                """), utenteId)
+            .ToListAsync(ct);
+
+        var voce = gruppo.SingleOrDefault(v => v.Id == id);
+        if (voce is null)
+        {
+            return (null, [], NonTrovata());
+        }
+        if (voce.MovimentoId != letta.MovimentoId)
+        {
+            return (null, [], Problemi.Conflitto("La voce è cambiata nel frattempo: ricarica e riprova."));
+        }
+        return (voce, gruppo, null);
+    }
+
+    private static async Task<Movimento?> CaricaMovimentoAsync(CasaDbContext db, int? id, CancellationToken ct) =>
+        id is null ? null : await db.Movimenti.Include(m => m.Quote).SingleAsync(m => m.Id == id, ct);
+
+    private static void RiallineaOElimina(CasaDbContext db, Movimento movimento, List<VoceDareAvere> rimaste)
+    {
+        if (rimaste.Count == 0)
+        {
+            db.Movimenti.Remove(movimento);
+        }
+        else
+        {
+            VoceDareAvere.RiallineaMovimento(movimento, rimaste);
+        }
     }
 
     /// <summary>Controparti già usate nelle proprie voci, senza doppioni per maiuscole/minuscole.</summary>
@@ -451,7 +632,9 @@ public sealed class DareAvereEndpoints : IModuloAbitazione
             v.Movimento == null ? null : v.Movimento.Data,
             v.Movimento == null ? null : v.Movimento.ModalitaPagamentoId,
             v.Movimento == null ? null : v.Movimento.ModalitaPagamento.Nome,
-            v.MovimentoId);
+            v.MovimentoId,
+            v.Movimento == null ? 0 : v.Movimento.VociDareAvere.Count,
+            v.Movimento == null ? null : v.Movimento.Importo);
 
     private static ProblemHttpResult NonTrovata() => Problemi.NonTrovato("Voce non trovata");
 

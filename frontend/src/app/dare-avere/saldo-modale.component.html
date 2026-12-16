@@ -16,13 +16,23 @@
   <ion-list [inset]="true">
     <ion-item lines="none">
       <ion-label>
-        <h2>{{ voce().controparte }}</h2>
-        <p>{{ debito() ? 'Devo pagare' : 'Mi deve' }}</p>
+        <h2>{{ controparte() }}</h2>
+        <p>{{ debito() ? 'Devo pagare' : 'Mi deve' }}{{ voci().length > 1 ? ' · ' + voci().length + ' voci' : '' }}</p>
       </ion-label>
       <ion-note slot="end">
-        <strong>{{ voce().importo | currency: 'EUR' }}</strong>
+        <strong class="totale">{{ totale() | currency: 'EUR' }}</strong>
       </ion-note>
     </ion-item>
+    @if (voci().length > 1) {
+      @for (v of voci(); track v.id) {
+        <ion-item class="riepilogo">
+          <ion-label>
+            <p>{{ v.data | date: 'd MMM yyyy' }}{{ v.descrizione ? ' · ' + v.descrizione : '' }}</p>
+          </ion-label>
+          <ion-note slot="end">{{ v.importo | currency: 'EUR' }}</ion-note>
+        </ion-item>
+      }
+    }
   </ion-list>
 
   @if (categoria(); as c) {

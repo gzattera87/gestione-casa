@@ -32,28 +32,58 @@ public class VoceDareAvere : Entita, IDiAbitazione
     public Utente CreatoDa { get; set; } = null!;
 
     /// <summary>
-    /// Movimento di saldo per l'importo intero: uscita per un debito, entrata per un credito,
-    /// registrato dal proprietario e senza fornitore.
+    /// Movimento di saldo pari alla somma delle voci, tutte dello stesso tipo, controparte e proprietario:
+    /// uscita per i debiti, entrata per i crediti, registrato dal proprietario e senza fornitore.
     /// </summary>
-    public Movimento CreaMovimento(DateOnly data, int modalitaPagamentoId, int categoriaId) => new()
+    public static Movimento CreaMovimento(
+        IReadOnlyCollection<VoceDareAvere> voci, DateOnly data, int modalitaPagamentoId, int categoriaId)
     {
-        AbitazioneId = AbitazioneId,
-        Tipo = Tipo == TipoVoceDareAvere.Debito ? TipoMovimento.Uscita : TipoMovimento.Entrata,
-        Data = data,
-        Importo = Importo,
-        CategoriaId = categoriaId,
-        ModalitaPagamentoId = modalitaPagamentoId,
-        CreatoDaUtenteId = CreatoDaUtenteId,
-        Descrizione = DescrizioneMovimento(),
-    };
-
-    /// <summary>"Debito verso Paolo" o "Credito da Luca – Cena pizzeria", entro la lunghezza del movimento.</summary>
-    private string DescrizioneMovimento()
-    {
-        var testo = Tipo == TipoVoceDareAvere.Debito ? $"Debito verso {Controparte}" : $"Credito da {Controparte}";
-        if (!string.IsNullOrWhiteSpace(Descrizione))
+        var prima = InOrdine(voci).First();
+        return new Movimento
         {
-            testo += $" – {Descrizione}";
+            AbitazioneId = prima.AbitazioneId,
+            Tipo = prima.Tipo == TipoVoceDareAvere.Debito ? TipoMovimento.Uscita : TipoMovimento.Entrata,
+            Data = data,
+            Importo = voci.Sum(v => v.Importo),
+            CategoriaId = categoriaId,
+            ModalitaPagamentoId = modalitaPagamentoId,
+            CreatoDaUtenteId = prima.CreatoDaUtenteId,
+            Descrizione = DescrizioneMovimento(voci),
+        };
+    }
+
+    /// <summary>
+    /// Riallinea il movimento di saldo alle voci rimaste: importo, descrizione e, con divisione Personale,
+    /// la sua unica quota (da caricare prima). Pagatore e divisione non cambiano.
+    /// </summary>
+    public static void RiallineaMovimento(Movimento movimento, IReadOnlyCollection<VoceDareAvere> rimaste)
+    {
+        movimento.Importo = rimaste.Sum(v => v.Importo);
+        movimento.Descrizione = DescrizioneMovimento(rimaste);
+        if (movimento.Divisione == DivisioneSpesa.Personale)
+        {
+            movimento.Quote.Single().Importo = movimento.Importo;
+        }
+    }
+
+    private static IOrderedEnumerable<VoceDareAvere> InOrdine(IEnumerable<VoceDareAvere> voci) =>
+        voci.OrderBy(v => v.Data).ThenBy(v => v.Id);
+
+    /// <summary>
+    /// "Debito verso Paolo" o "Credito da Luca – Cena, Regalo" (la controparte è quella della voce
+    /// più vecchia), entro la lunghezza del movimento.
+    /// </summary>
+    private static string DescrizioneMovimento(IReadOnlyCollection<VoceDareAvere> voci)
+    {
+        var ordinate = InOrdine(voci).ToList();
+        var prima = ordinate[0];
+        var testo = prima.Tipo == TipoVoceDareAvere.Debito
+            ? $"Debito verso {prima.Controparte}"
+            : $"Credito da {prima.Controparte}";
+        var descrizioni = string.Join(", ", ordinate.Select(v => v.Descrizione).Where(d => !string.IsNullOrWhiteSpace(d)));
+        if (descrizioni.Length > 0)
+        {
+            testo += $" – {descrizioni}";
         }
         return testo.Length <= Movimento.LunghezzaDescrizione ? testo : testo[..Movimento.LunghezzaDescrizione];
     }

@@ -70,6 +70,20 @@ describe('DareAvereService', () => {
     await atteso(servizio.annullaSaldo(5), 'DELETE', `${BASE}/dare-avere/5/saldo`);
   });
 
+  it("salda un gruppo e annulla indicando l'ambito", async () => {
+    const saldo = { data: '2027-02-10', modalitaPagamentoId: 2, vociIds: [5, 6] };
+    await atteso(servizio.saldaGruppo(saldo), 'POST', `${BASE}/dare-avere/saldi`, saldo);
+
+    for (const ambito of ['voce', 'gruppo'] as const) {
+      const annulla = servizio.annullaSaldo(5, ambito);
+      const req = http.expectOne((r) => r.url === `${BASE}/dare-avere/5/saldo`);
+      expect(req.request.method).toBe('DELETE');
+      expect(req.request.params.get('ambito')).toBe(ambito);
+      req.flush({});
+      await annulla;
+    }
+  });
+
   it('cerca le controparti per testo', async () => {
     const risposta = servizio.controparti('Lu');
 
