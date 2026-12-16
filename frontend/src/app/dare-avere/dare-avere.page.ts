@@ -1,15 +1,18 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { ViewWillEnter } from '@ionic/angular';
 import {
   AlertController,
+  IonButton,
   IonButtons,
   IonCard,
   IonCardContent,
+  IonCheckbox,
   IonChip,
   IonContent,
   IonFab,
   IonFabButton,
+  IonFooter,
   IonHeader,
   IonIcon,
   IonItem,
@@ -35,7 +38,13 @@ import { CategorieService } from '../anagrafiche/categorie.service';
 import { ModalitaPagamentoService } from '../anagrafiche/modalita-pagamento.service';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import { messaggioErrore } from '../core/errori';
-import type { ElencoDareAvere, StatoVoceDareAvere, VoceDareAvere } from '../core/modelli';
+import type {
+  AmbitoAnnullamento,
+  AvvisoSoglia,
+  ElencoDareAvere,
+  StatoVoceDareAvere,
+  VoceDareAvere,
+} from '../core/modelli';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
 import { SelettoreAbitazioneComponent } from '../shared/selettore-abitazione/selettore-abitazione.component';
 import { serveConnessione } from '../shared/serve-connessione';
@@ -45,9 +54,12 @@ import { DareAvereService } from './dare-avere.service';
 import { SaldoModaleComponent } from './saldo-modale.component';
 import { VoceModaleComponent } from './voce-modale.component';
 
+/** Come il server: al massimo 100 voci in un saldo. */
+const MASSIMO_VOCI = 100;
+
 /**
  * Scheda Dare/Avere: le proprie voci (Aperte, Saldate, Tutte) con i totali di quelle aperte;
- * salda, annulla saldo, modifica, elimina.
+ * salda (anche più voci insieme), annulla saldo, modifica, elimina.
  */
 @Component({
   selector: 'app-dare-avere',
@@ -65,6 +77,7 @@ import { VoceModaleComponent } from './voce-modale.component';
     IonSegmentButton,
     IonCard,
     IonCardContent,
+    IonCheckbox,
     IonList,
     IonItemSliding,
     IonItem,
@@ -78,6 +91,8 @@ import { VoceModaleComponent } from './voce-modale.component';
     IonSkeletonText,
     IonFab,
     IonFabButton,
+    IonFooter,
+    IonButton,
     SelettoreAbitazioneComponent,
     StatoOfflineComponent,
   ],
@@ -94,6 +109,18 @@ export class DareAverePage implements ViewWillEnter {
   readonly stato = signal<StatoVoceDareAvere>('aperte');
   readonly elenco = signal<ElencoDareAvere | null>(null);
 
+  readonly inSelezione = signal(false);
+  private readonly scelte = signal<ReadonlySet<number>>(new Set());
+
+  readonly selezionate = computed(() => (this.elenco()?.voci ?? []).filter((v) => this.scelte().has(v.id)));
+  readonly totaleSelezionate = computed(
+    () => this.selezionate().reduce((t, v) => t + Math.round(v.importo * 100), 0) / 100,
+  );
+  /** La selezione serve con almeno due voci aperte, nel filtro Aperte. */
+  readonly puoSelezionare = computed(
+    () => this.stato() === 'aperte' && (this.elenco()?.voci.filter((v) => !v.saldata).length ?? 0) >= 2,
+  );
+
   private richiesta = 0;
   private primoIngresso = true;
 
@@ -104,7 +131,10 @@ export class DareAverePage implements ViewWillEnter {
       const abitazioneId = this.abitazioneCorrente.abitazioneId();
       const stato = this.stato();
       if (abitazioneId !== null) {
-        untracked(() => void this.carica(stato));
+        untracked(() => {
+          this.chiudiSelezione();
+          void this.carica(stato);
+        });
       }
     });
   }
@@ -121,8 +151,54 @@ export class DareAverePage implements ViewWillEnter {
   }
 
   filtra(stato: StatoVoceDareAvere): void {
+    this.chiudiSelezione();
     this.elenco.set(null);
     this.stato.set(stato);
+  }
+
+  seleziona(): void {
+    this.inSelezione.set(true);
+  }
+
+  chiudiSelezione(): void {
+    this.inSelezione.set(false);
+    this.scelte.set(new Set());
+  }
+
+  selezionata(voce: VoceDareAvere): boolean {
+    return this.scelte().has(voce.id);
+  }
+
+  /** Dopo la prima scelta solo voci dello stesso tipo e controparte (senza distinguere le maiuscole). */
+  selezionabile(voce: VoceDareAvere): boolean {
+    const selezionate = this.selezionate();
+    if (this.selezionata(voce) || selezionate.length === 0) {
+      return true;
+    }
+    const prima = selezionate[0];
+    return (
+      selezionate.length < MASSIMO_VOCI &&
+      voce.tipo === prima.tipo &&
+      voce.controparte.toUpperCase() === prima.controparte.toUpperCase()
+    );
+  }
+
+  alterna(voce: VoceDareAvere): void {
+    if (!this.selezionabile(voce)) {
+      return;
+    }
+    const nuove = new Set(this.scelte());
+    if (!nuove.delete(voce.id)) {
+      nuove.add(voce.id);
+    }
+    this.scelte.set(nuove);
+  }
+
+  async saldaSelezionate(): Promise<void> {
+    const voci = this.selezionate();
+    if (voci.length > 0 && !(await serveConnessione(this.toast))) {
+      await this.apriSaldo(voci);
+    }
   }
 
   /** Nuova voce o modifica di una voce aperta. */
@@ -151,6 +227,10 @@ export class DareAverePage implements ViewWillEnter {
       return;
     }
     await sliding?.close();
+    await this.apriSaldo([voce]);
+  }
+
+  private async apriSaldo(voci: VoceDareAvere[]): Promise<void> {
     let componentProps: Record<string, unknown>;
     try {
       // Letti al momento: categorie e impostazioni possono essere cambiate.
@@ -159,9 +239,9 @@ export class DareAverePage implements ViewWillEnter {
         this.categorieService.elenco({ includiInattive: true }),
         this.modalitaService.elenco({ includiInattive: true }),
       ]);
-      const categoriaId = voce.tipo === 'Debito' ? impostazioni.categoriaDebitiId : impostazioni.categoriaCreditiId;
+      const categoriaId = voci[0].tipo === 'Debito' ? impostazioni.categoriaDebitiId : impostazioni.categoriaCreditiId;
       componentProps = {
-        voce,
+        voci,
         categoria: categorie.find((c) => c.id === categoriaId && c.attiva) ?? null,
         modalita,
         amministratore: this.abitazioneCorrente.abitazione()?.ruolo === 'Amministratore',
@@ -178,8 +258,9 @@ export class DareAverePage implements ViewWillEnter {
       initialBreakpoint: 0.7,
     });
     await modale.present();
-    const { data, role } = await modale.onWillDismiss<VoceDareAvere>();
+    const { data, role } = await modale.onWillDismiss<{ avvisiSoglia?: AvvisoSoglia[] }>();
     if (role === 'saldata') {
+      this.chiudiSelezione();
       await mostraAvvisiSoglia(this.toast, data?.avvisiSoglia);
       await this.ricarica();
     }
@@ -190,10 +271,35 @@ export class DareAverePage implements ViewWillEnter {
       return;
     }
     await sliding.close();
+    if (voce.vociNelSaldo > 1) {
+      const ambito = await this.chiediAmbito(voce);
+      if (ambito) {
+        await this.esegui(() => this.servizio.annullaSaldo(voce.id, ambito));
+      }
+      return;
+    }
     if (!(await this.conferma('Annullare il saldo?', 'Il movimento collegato verrà eliminato.', 'Annulla saldo'))) {
       return;
     }
     await this.esegui(() => this.servizio.annullaSaldo(voce.id));
+  }
+
+  /** Per una voce pagata insieme ad altre; null se si rinuncia. */
+  private async chiediAmbito(voce: VoceDareAvere): Promise<AmbitoAnnullamento | null> {
+    const alert = await this.alert.create({
+      header: 'Annullare il saldo?',
+      message:
+        `La voce è stata saldata insieme ad altre (${voce.vociNelSaldo} in tutto). ` +
+        'Con «Solo questa voce» il movimento viene ridotto, con «Tutto il gruppo» viene eliminato.',
+      buttons: [
+        { text: 'No', role: 'cancel' },
+        { text: 'Solo questa voce', role: 'voce' },
+        { text: 'Tutto il gruppo', role: 'gruppo' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'voce' || role === 'gruppo' ? role : null;
   }
 
   async elimina(voce: VoceDareAvere, sliding: IonItemSliding): Promise<void> {
@@ -201,9 +307,13 @@ export class DareAverePage implements ViewWillEnter {
       return;
     }
     await sliding.close();
-    const messaggio = voce.saldata
-      ? 'La voce è saldata: verrà eliminato anche il movimento collegato.'
-      : voce.controparte;
+    let messaggio = voce.controparte;
+    if (voce.vociNelSaldo > 1) {
+      messaggio =
+        'La voce è saldata insieme ad altre: il movimento collegato verrà ridotto del suo importo e le altre voci restano saldate.';
+    } else if (voce.saldata) {
+      messaggio = 'La voce è saldata: verrà eliminato anche il movimento collegato.';
+    }
     if (!(await this.conferma('Eliminare la voce?', messaggio, 'Elimina'))) {
       return;
     }
@@ -244,6 +354,7 @@ export class DareAverePage implements ViewWillEnter {
       const elenco = await this.servizio.elenco(stato);
       if (numero === this.richiesta) {
         this.elenco.set(elenco);
+        this.togliAssenti(elenco);
       }
     } catch (errore) {
       if (numero === this.richiesta) {
@@ -251,6 +362,12 @@ export class DareAverePage implements ViewWillEnter {
         await this.mostraErrore(errore);
       }
     }
+  }
+
+  /** Dopo una ricarica restano scelte solo le voci ancora aperte nell'elenco. */
+  private togliAssenti(elenco: ElencoDareAvere): void {
+    const aperte = new Set(elenco.voci.filter((v) => !v.saldata).map((v) => v.id));
+    this.scelte.update((scelte) => new Set([...scelte].filter((id) => aperte.has(id))));
   }
 
   private async mostraErrore(errore: unknown): Promise<void> {

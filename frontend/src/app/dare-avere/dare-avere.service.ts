@@ -5,10 +5,13 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type {
+  AmbitoAnnullamento,
   Categoria,
   ElencoDareAvere,
   ImpostazioniDareAvere,
   ImpostazioniDareAvereRichiesta,
+  SaldoGruppo,
+  SaldoGruppoRichiesta,
   SaldoRichiesta,
   StatoVoceDareAvere,
   VoceDareAvere,
@@ -38,7 +41,7 @@ export class DareAvereService {
     return firstValueFrom(this.http.put<VoceDareAvere>(this.url(`/${id}`), richiesta));
   }
 
-  /** Elimina la voce e, se saldata, il movimento collegato. */
+  /** Elimina la voce; il movimento di saldo si elimina o, se salda altre voci, si riduce. */
   elimina(id: number): Promise<void> {
     return firstValueFrom(this.http.delete<void>(this.url(`/${id}`)));
   }
@@ -48,9 +51,15 @@ export class DareAvereService {
     return firstValueFrom(this.http.post<VoceDareAvere>(this.url(`/${id}/saldo`), richiesta));
   }
 
-  /** Elimina il movimento collegato: la voce torna aperta. */
-  annullaSaldo(id: number): Promise<VoceDareAvere> {
-    return firstValueFrom(this.http.delete<VoceDareAvere>(this.url(`/${id}/saldo`)));
+  /** Salda più voci insieme con un solo movimento. */
+  saldaGruppo(richiesta: SaldoGruppoRichiesta): Promise<SaldoGruppo> {
+    return firstValueFrom(this.http.post<SaldoGruppo>(this.url('/saldi'), richiesta));
+  }
+
+  /** La voce torna aperta; senza ambito il server annulla tutto il gruppo. */
+  annullaSaldo(id: number, ambito?: AmbitoAnnullamento): Promise<VoceDareAvere> {
+    const params = ambito ? new HttpParams().set('ambito', ambito) : undefined;
+    return firstValueFrom(this.http.delete<VoceDareAvere>(this.url(`/${id}/saldo`), { params }));
   }
 
   /** Controparti già usate nelle proprie voci che contengono il testo. */

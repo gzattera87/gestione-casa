@@ -40,7 +40,7 @@ const categoria = (modalitaPagamentoId: number | null): Categoria =>
 const voce = (tipo: 'Debito' | 'Credito') => ({ id: 5, tipo, controparte: 'Paolo', importo: 50 }) as VoceDareAvere;
 
 describe('SaldoModaleComponent', () => {
-  const servizio = { salda: vi.fn() };
+  const servizio = { salda: vi.fn(), saldaGruppo: vi.fn() };
   const modale = { dismiss: vi.fn().mockResolvedValue(true) };
 
   beforeEach(() => {
@@ -61,7 +61,7 @@ describe('SaldoModaleComponent', () => {
     amministratore = false,
   ): ComponentFixture<SaldoModaleComponent> {
     const fixture = TestBed.createComponent(SaldoModaleComponent);
-    fixture.componentRef.setInput('voce', voce(tipo));
+    fixture.componentRef.setInput('voci', [voce(tipo)]);
     fixture.componentRef.setInput('categoria', categoriaConfigurata);
     fixture.componentRef.setInput('modalita', MODALITA);
     fixture.componentRef.setInput('amministratore', amministratore);
@@ -101,6 +101,28 @@ describe('SaldoModaleComponent', () => {
 
     expect(servizio.salda).toHaveBeenCalledWith(5, { data: '2027-02-10', modalitaPagamentoId: 11 });
     expect(modale.dismiss).toHaveBeenCalledWith({ id: 5, saldata: true }, 'saldata');
+  });
+
+  it('con più voci riepiloga elenco e totale e salda il gruppo', async () => {
+    const esito = { voci: [], avvisiSoglia: [] };
+    servizio.saldaGruppo.mockResolvedValue(esito);
+    const fixture = crea(categoria(11));
+    fixture.componentRef.setInput('voci', [voce('Debito'), { ...voce('Debito'), id: 6, importo: 20.1 }]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelectorAll('.riepilogo')).toHaveLength(2);
+    expect(el.querySelector('.totale')?.textContent).toContain('70.10');
+    fixture.componentInstance.form.patchValue({ data: '2027-02-10' });
+    await fixture.componentInstance.conferma();
+
+    expect(servizio.salda).not.toHaveBeenCalled();
+    expect(servizio.saldaGruppo).toHaveBeenCalledWith({
+      data: '2027-02-10',
+      modalitaPagamentoId: 11,
+      vociIds: [5, 6],
+    });
+    expect(modale.dismiss).toHaveBeenCalledWith(esito, 'saldata');
   });
 
   it("senza categoria mostra l'avviso invece del modulo, con il collegamento solo per l'Amministratore", async () => {

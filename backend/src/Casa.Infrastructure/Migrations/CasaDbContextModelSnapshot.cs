@@ -1245,12 +1245,7 @@ namespace Casa.Infrastructure.Migrations
 
                     b.HasIndex("CreatoDaUtenteId");
 
-                    b.HasIndex("MovimentoId")
-                        .IsUnique()
-                        .HasFilter("\"MovimentoId\" IS NOT NULL");
-
-                    b.HasIndex("AbitazioneId", "MovimentoId")
-                        .IsUnique();
+                    b.HasIndex("AbitazioneId", "MovimentoId");
 
                     b.HasIndex("AbitazioneId", "CreatoDaUtenteId", "Data");
 
@@ -1787,9 +1782,9 @@ namespace Casa.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("Casa.Domain.Movimento", "Movimento")
-                        .WithOne("VoceDareAvere")
-                        .HasForeignKey("Casa.Domain.VoceDareAvere", "AbitazioneId", "MovimentoId")
-                        .HasPrincipalKey("Casa.Domain.Movimento", "AbitazioneId", "Id")
+                        .WithMany("VociDareAvere")
+                        .HasForeignKey("AbitazioneId", "MovimentoId")
+                        .HasPrincipalKey("AbitazioneId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("CreatoDa");
@@ -1825,7 +1820,7 @@ namespace Casa.Infrastructure.Migrations
 
                     b.Navigation("Quote");
 
-                    b.Navigation("VoceDareAvere");
+                    b.Navigation("VociDareAvere");
                 });
 
             modelBuilder.Entity("Casa.Domain.Utente", b =>

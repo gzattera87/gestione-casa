@@ -32,16 +32,14 @@ internal sealed class VoceDareAvereConfigurazione : IEntityTypeConfiguration<Voc
             .HasForeignKey(v => v.CreatoDaUtenteId)
             .OnDelete(DeleteBehavior.NoAction);
 
-        // FK composita: il movimento di saldo è della stessa abitazione e salda al più una voce.
+        // FK composita: il movimento di saldo è della stessa abitazione e può saldare più voci.
         builder.HasOne(v => v.Movimento)
-            .WithOne(m => m.VoceDareAvere)
-            .HasForeignKey<VoceDareAvere>(v => new { v.AbitazioneId, v.MovimentoId })
-            .HasPrincipalKey<Movimento>(m => new { m.AbitazioneId, m.Id })
+            .WithMany(m => m.VociDareAvere)
+            .HasForeignKey(v => new { v.AbitazioneId, v.MovimentoId })
+            .HasPrincipalKey(m => new { m.AbitazioneId, m.Id })
             .OnDelete(DeleteBehavior.NoAction);
 
-        builder.HasIndex(v => v.MovimentoId)
-            .IsUnique()
-            .HasFilter("\"MovimentoId\" IS NOT NULL");
+        builder.HasIndex(v => new { v.AbitazioneId, v.MovimentoId });
 
         // Elenco personale.
         builder.HasIndex(v => new { v.AbitazioneId, v.CreatoDaUtenteId, v.Data });

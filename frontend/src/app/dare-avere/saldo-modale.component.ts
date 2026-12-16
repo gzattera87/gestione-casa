@@ -1,4 +1,4 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import type { OnInit } from '@angular/core';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -28,9 +28,9 @@ import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo
 import { DareAvereService } from './dare-avere.service';
 
 /**
- * Segna una voce come saldata. Propone la data di oggi e la modalità abituale della categoria
+ * Segna come saldate una o più voci dello stesso tipo e controparte. Propone la data di oggi e la modalità abituale della categoria
  * configurata, altrimenti la predefinita. Senza categoria attiva per il tipo della voce mostra
- * l'avviso al posto del modulo. Chiude con ruolo 'saldata' e la voce aggiornata.
+ * l'avviso al posto del modulo. Chiude con ruolo 'saldata' e la risposta del saldo.
  */
 @Component({
   selector: 'app-saldo-modale',
@@ -38,6 +38,7 @@ import { DareAvereService } from './dare-avere.service';
   imports: [
     LookupNuovoDirective,
     CurrencyPipe,
+    DatePipe,
     ReactiveFormsModule,
     IonHeader,
     IonToolbar,
@@ -59,8 +60,8 @@ export class SaldoModaleComponent implements OnInit {
   private readonly servizio = inject(DareAvereService);
   private readonly router = inject(Router);
 
-  readonly voce = input.required<VoceDareAvere>();
-  /** Categoria attiva configurata per il tipo della voce; null se manca. */
+  readonly voci = input.required<VoceDareAvere[]>();
+  /** Categoria attiva configurata per il tipo delle voci; null se manca. */
   readonly categoria = input<Categoria | null>(null);
   readonly modalita = input<ModalitaPagamento[]>([]);
   readonly amministratore = input(false);
@@ -71,7 +72,10 @@ export class SaldoModaleComponent implements OnInit {
   /** Valore dell'opzione «+ Nuovo…» dei campi di lookup. */
   readonly nuovo = NUOVO;
 
-  readonly debito = computed(() => this.voce().tipo === 'Debito');
+  readonly debito = computed(() => this.voci()[0].tipo === 'Debito');
+  readonly controparte = computed(() => this.voci()[0].controparte);
+  /** Somma in centesimi, senza errori di arrotondamento. */
+  readonly totale = computed(() => this.voci().reduce((t, v) => t + Math.round(v.importo * 100), 0) / 100);
 
   /** Modalità attive; per incassare un credito non quelle di un altro membro. */
   readonly modalitaProposte = computed(() =>
@@ -115,11 +119,13 @@ export class SaldoModaleComponent implements OnInit {
     this.salvataggio.set(true);
     this.errore.set(null);
     try {
-      const saldata = await this.servizio.salda(this.voce().id, {
-        data: v.data!,
-        modalitaPagamentoId: v.modalitaPagamentoId!,
-      });
-      await this.modale.dismiss(saldata, 'saldata');
+      const richiesta = { data: v.data!, modalitaPagamentoId: v.modalitaPagamentoId! };
+      const voci = this.voci();
+      const esito =
+        voci.length === 1
+          ? await this.servizio.salda(voci[0].id, richiesta)
+          : await this.servizio.saldaGruppo({ ...richiesta, vociIds: voci.map((x) => x.id) });
+      await this.modale.dismiss(esito, 'saldata');
     } catch (errore) {
       this.errore.set(messaggioErrore(errore));
     } finally {

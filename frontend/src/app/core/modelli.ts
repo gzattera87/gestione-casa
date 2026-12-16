@@ -732,6 +732,10 @@ export interface VoceDareAvere {
   modalitaSaldoId: number | null;
   modalitaSaldoNome: string | null;
   movimentoId: number | null;
+  /** Voci saldate con lo stesso movimento: 0 se aperta, 1 se saldata da sola. */
+  vociNelSaldo: number;
+  /** Importo del movimento di saldo; null se aperta. */
+  importoSaldo: number | null;
   /** Soglie raggiunte: solo nella risposta del saldo. */
   avvisiSoglia?: AvvisoSoglia[];
 }
@@ -754,6 +758,19 @@ export interface SaldoRichiesta {
   data: string;
   modalitaPagamentoId: number;
 }
+
+/** Saldo di più voci dello stesso tipo e controparte con un solo movimento. */
+export interface SaldoGruppoRichiesta extends SaldoRichiesta {
+  vociIds: number[];
+}
+
+export interface SaldoGruppo {
+  voci: VoceDareAvere[];
+  avvisiSoglia: AvvisoSoglia[];
+}
+
+/** Cosa annullare di un saldo raggruppato: tutte le sue voci o solo quella indicata. */
+export type AmbitoAnnullamento = 'gruppo' | 'voce';
 
 /** Categorie dei movimenti generati dal saldo. */
 export interface ImpostazioniDareAvere {

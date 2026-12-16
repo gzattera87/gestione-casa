@@ -329,7 +329,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
     /// <summary>Solo tra i movimenti visibili: un'entrata di altri resta un 404.</summary>
     private static Task<bool> DiVoceDareAvereAsync(CasaDbContext db, int id, int utenteId, CancellationToken ct) =>
         db.Movimenti.Where(VisibilitaEntrate.Visibile(utenteId))
-            .AnyAsync(x => x.Id == id && x.VoceDareAvere != null, ct);
+            .AnyAsync(x => x.Id == id && x.VociDareAvere.Any(), ct);
 
     private static ProblemHttpResult CollegatoADareAvere(string azione) =>
         Problemi.Conflitto(
@@ -404,7 +404,7 @@ public sealed class MovimentiEndpoints : IModuloAbitazione
             x.FornitoreId,
             x.Fornitore == null ? null : x.Fornitore.Nome,
             x.Categoria != null && x.Categoria.ImportoNascosto,
-            x.VoceDareAvere != null)
+            x.VociDareAvere.Any())
         {
             Quote = x.Quote
                 .OrderBy(q => q.UtenteId)
