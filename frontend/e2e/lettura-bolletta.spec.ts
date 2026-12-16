@@ -84,6 +84,8 @@ async function prepara(page: Page): Promise<{ chiamate: string[]; corpi: string[
       case '/health':
         return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
       case '/api/v1/me':
+        // Profilo lento: «+» premuto prima che l'abitazione sia nota.
+        await new Promise((fine) => setTimeout(fine, 1500));
         return route.fulfill({
           json: {
             id: 1,
@@ -123,8 +125,6 @@ test('carica un PDF digitale: il modulo si precompila ed evidenzia, si corregge 
   ]);
 
   await page.goto('/tabs/bollette');
-  // La modale riceve le utenze già caricate all'apertura (e preseleziona l'unica): prima si aspettano.
-  await expect(page.locator('app-bollette ion-select').first().locator('ion-select-option')).toHaveCount(2);
   await page.getByRole('button', { name: 'Nuova bolletta' }).click();
   const modale = page.locator('app-bolletta-modale');
   await expect(modale.getByText('Carica PDF')).toBeVisible();

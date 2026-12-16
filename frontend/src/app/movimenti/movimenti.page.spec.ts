@@ -347,6 +347,84 @@ describe('MovimentiPage', () => {
     );
   });
 
+  describe('apertura del modulo con le anagrafiche pronte', () => {
+    const sospesa = <T>() => {
+      let concludi!: (valore: T) => void;
+      const promessa = new Promise<T>((fine) => (concludi = fine));
+      return { promessa, concludi };
+    };
+    let modali: { create: ReturnType<typeof vi.fn> };
+    let elencoModalita: ReturnType<typeof vi.fn>;
+    const conto = { id: 1, nome: 'Conto corrente', predefinita: true };
+
+    beforeEach(() => {
+      modali = TestBed.inject(ModalController) as unknown as typeof modali;
+      modali.create.mockReset().mockResolvedValue({
+        present: vi.fn(),
+        onWillDismiss: vi.fn().mockResolvedValue({ role: 'cancel' }),
+      });
+      elencoModalita = (TestBed.inject(ModalitaPagamentoService) as unknown as { elenco: ReturnType<typeof vi.fn> })
+        .elenco;
+    });
+
+    const proposte = () =>
+      (modali.create.mock.lastCall![0] as { componentProps: { modalita: unknown[] } }).componentProps.modalita;
+
+    it("«+» prima dell'abitazione: il modulo si apre a lettura conclusa, una volta sola", async () => {
+      abitazioneId.set(null);
+      const lettura = sospesa<unknown[]>();
+      elencoModalita.mockReturnValue(lettura.promessa);
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+
+      const prima = fixture.componentInstance.apri();
+      const seconda = fixture.componentInstance.apri();
+      abitazioneId.set(7);
+      await stabilizza(fixture);
+      expect(modali.create).not.toHaveBeenCalled();
+
+      lettura.concludi([conto]);
+      await Promise.all([prima, seconda]);
+
+      expect(modali.create).toHaveBeenCalledTimes(1);
+      expect(proposte()).toEqual([conto]);
+
+      // Chiuso il modulo, se ne può aprire un altro.
+      await fixture.componentInstance.apri();
+      expect(modali.create).toHaveBeenCalledTimes(2);
+    });
+
+    it("lettura fallita: mostra l'errore e apre comunque il modulo", async () => {
+      elencoModalita.mockRejectedValue(new Error('rete'));
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+
+      await fixture.componentInstance.apri();
+
+      expect(messaggi()).toHaveLength(1);
+      expect(modali.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('cambio di abitazione: propone solo le anagrafiche della nuova, anche se la vecchia arriva dopo', async () => {
+      const vecchia = sospesa<unknown[]>();
+      const nuova = sospesa<unknown[]>();
+      elencoModalita.mockReturnValueOnce(vecchia.promessa).mockReturnValueOnce(nuova.promessa);
+      const fixture = TestBed.createComponent(MovimentiPage);
+      await stabilizza(fixture);
+      abitazioneId.set(8);
+      await stabilizza(fixture);
+
+      const apertura = fixture.componentInstance.apri();
+      nuova.concludi([{ ...conto, id: 2 }]);
+      await apertura;
+      vecchia.concludi([conto]);
+      await stabilizza(fixture);
+      await fixture.componentInstance.apri();
+
+      expect(proposte()).toEqual([{ ...conto, id: 2 }]);
+    });
+  });
+
   describe('offline', () => {
     const testo = (fixture: ComponentFixture<MovimentiPage>, selettore: string): string[] =>
       [...(fixture.nativeElement as HTMLElement).querySelectorAll(selettore)].map(

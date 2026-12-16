@@ -73,8 +73,6 @@ async function prepara(page: Page): Promise<void> {
 async function nuovoMovimento(page: Page) {
   await prepara(page);
   await page.goto('/tabs/movimenti');
-  // Il mese mostrato dice che l'abitazione è nota: da qui il modale attende le anagrafiche.
-  await expect(page.locator('app-movimenti .vuoto')).toContainText('Nessun movimento');
   await page.getByRole('button', { name: 'Nuovo movimento' }).click();
   return page.locator('app-movimento-modale');
 }

@@ -113,6 +113,8 @@ async function prepara(page: Page): Promise<unknown[]> {
       case '/health':
         return route.fulfill({ json: { status: 'ok', ambiente: 'produzione', versione: '1.0.0+dev' } });
       case '/api/v1/me':
+        // Profilo lento: «+» premuto prima che l'abitazione sia nota.
+        await new Promise((fine) => setTimeout(fine, 1500));
         return route.fulfill({
           json: {
             id: 1,
@@ -147,8 +149,6 @@ test("la categoria propone la sua modalità abituale e il salvataggio mostra l'a
   const inviati = await prepara(page);
   await page.goto('/tabs/movimenti');
 
-  // Il mese mostrato dice che l'abitazione è nota: da qui il modale attende le anagrafiche.
-  await expect(page.locator('app-movimenti .vuoto')).toContainText('Nessun movimento');
   await page.getByRole('button', { name: 'Nuovo movimento' }).click();
   const modale = page.locator('app-movimento-modale');
   const modalita = modale.locator('ion-select.modalita-pagamento .select-text');

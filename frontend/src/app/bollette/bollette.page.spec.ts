@@ -245,6 +245,80 @@ describe('BollettePage', () => {
     ]);
   });
 
+  describe('apertura del modulo con le anagrafiche pronte', () => {
+    const sospesa = <T>() => {
+      let concludi!: (valore: T) => void;
+      const promessa = new Promise<T>((fine) => (concludi = fine));
+      return { promessa, concludi };
+    };
+    const luce = { id: 4, nome: 'Luce', modalitaPagamentoId: 30 };
+    const pagina = () => TestBed.createComponent(BollettePage);
+    const proprieta = () =>
+      (modali.create.mock.lastCall![0] as { componentProps: Record<string, unknown> }).componentProps;
+
+    beforeEach(() => {
+      modali.create.mockReset().mockResolvedValue({
+        present: vi.fn(),
+        onWillDismiss: vi.fn().mockResolvedValue({ role: 'cancel' }),
+      });
+    });
+
+    it('«+» prima delle utenze: il modulo si apre una sola volta, con le utenze lette', async () => {
+      abitazioneId.set(null);
+      const lettura = sospesa<unknown[]>();
+      utenze.elenco.mockReturnValue(lettura.promessa);
+      const fixture = pagina();
+      await stabilizza(fixture);
+
+      const prima = fixture.componentInstance.apri();
+      const seconda = fixture.componentInstance.apri();
+      abitazioneId.set(7);
+      await stabilizza(fixture);
+      expect(modali.create).not.toHaveBeenCalled();
+
+      lettura.concludi([luce]);
+      await Promise.all([prima, seconda]);
+
+      expect(modali.create).toHaveBeenCalledTimes(1);
+      expect(proprieta()['utenze']).toEqual([luce]);
+    });
+
+    it('pagamento richiesto subito: attende le modalità e propone quella abituale', async () => {
+      const lettura = sospesa<unknown[]>();
+      modalita.elenco.mockReturnValue(lettura.promessa);
+      utenze.elenco.mockResolvedValue([luce]);
+      const fixture = pagina();
+      await stabilizza(fixture);
+
+      const apertura = fixture.componentInstance.paga({ id: 9, utenzaId: 4, importo: 10 } as never);
+      await stabilizza(fixture);
+      expect(modali.create).not.toHaveBeenCalled();
+      lettura.concludi([{ id: 30 }]);
+      await apertura;
+
+      expect(proprieta()).toEqual(expect.objectContaining({ modalita: [{ id: 30 }], modalitaAbitualeId: 30 }));
+    });
+
+    it('cambio di abitazione: propone solo le utenze della nuova, anche se la vecchia arriva dopo', async () => {
+      const vecchia = sospesa<unknown[]>();
+      const nuova = sospesa<unknown[]>();
+      utenze.elenco.mockReturnValueOnce(vecchia.promessa).mockReturnValueOnce(nuova.promessa);
+      const fixture = pagina();
+      await stabilizza(fixture);
+      abitazioneId.set(8);
+      await stabilizza(fixture);
+
+      const apertura = fixture.componentInstance.apri();
+      nuova.concludi([{ ...luce, id: 5 }]);
+      await apertura;
+      vecchia.concludi([luce]);
+      await stabilizza(fixture);
+      await fixture.componentInstance.apri();
+
+      expect(proprieta()['utenze']).toEqual([{ ...luce, id: 5 }]);
+    });
+  });
+
   it('ricerca attiva solo sui campi di anagrafica', async () => {
     const fixture = TestBed.createComponent(BollettePage);
     await stabilizza(fixture);
