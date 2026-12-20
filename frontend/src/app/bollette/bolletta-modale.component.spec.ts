@@ -126,6 +126,35 @@ describe('BollettaModaleComponent', () => {
       expect(servizio.crea).toHaveBeenCalledWith(expect.objectContaining({ conguaglio: true, quotaConguaglio: 120 }));
     });
 
+    it.each(['100', '120'])('una quota positiva di %s su 100 € blocca il salvataggio e mostra il messaggio', async (quota) => {
+      const { fixture, componente } = conModulo();
+      compila(componente, '100');
+      componente.form.controls.conguaglio.setValue(true);
+      componente.form.controls.quotaConguaglio.setValue(quota);
+      fixture.detectChanges();
+
+      await componente.salva();
+      fixture.detectChanges();
+
+      expect(servizio.crea).not.toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.quota-troppo-alta')?.textContent).toContain(
+        "minore dell'importo",
+      );
+    });
+
+    it('quota negativa anche oltre l’importo e quota minore restano accettate', async () => {
+      const { componente } = conModulo();
+      compila(componente, '100');
+      componente.form.controls.conguaglio.setValue(true);
+
+      componente.form.controls.quotaConguaglio.setValue('-150');
+      await componente.salva();
+      componente.form.controls.quotaConguaglio.setValue('99,99');
+      await componente.salva();
+
+      expect(servizio.crea).toHaveBeenCalledTimes(2);
+    });
+
     it('con importo negativo il toggle è attivo e bloccato, poi torna alla scelta di prima', async () => {
       const { componente } = conModulo();
       compila(componente, '-20');

@@ -88,6 +88,27 @@ describe('PagamentoModaleComponent', () => {
     expect(modale.dismiss).toHaveBeenCalledWith({ id: 5, stato: 'Pagata' }, 'pagata');
   });
 
+  describe('importo registrato', () => {
+    const nota = (b: Partial<Bolletta>) => {
+      const fixture = TestBed.createComponent(PagamentoModaleComponent);
+      fixture.componentRef.setInput('bolletta', { ...BOLLETTA, ...b });
+      fixture.componentRef.setInput('modalita', MODALITA);
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('.importo-registrato')?.textContent ?? null;
+    };
+
+    it('con quota di conguaglio mostra l’importo senza la quota', () => {
+      expect(nota({ importo: 300, quotaConguaglio: 120, conguaglio: true })).toContain('€180.00');
+    });
+
+    it('senza quota, con quota negativa o a credito non mostra nulla', () => {
+      expect(nota({ importo: 240, conguaglio: true })).toBeNull();
+      expect(nota({ importo: 80, quotaConguaglio: -30, conguaglio: true })).toBeNull();
+      expect(nota({ importo: -20, aCredito: true, conguaglio: true })).toBeNull();
+      expect(nota({ importo: 100, quotaConguaglio: 120, conguaglio: true })).toBeNull();
+    });
+  });
+
   it('ricerca attiva solo sui campi di anagrafica', () => {
     const fixture = TestBed.createComponent(PagamentoModaleComponent);
     fixture.componentRef.setInput('bolletta', BOLLETTA);

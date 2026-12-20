@@ -22,3 +22,15 @@ export function costoUnitario(importo: number | null, consumo: number | null): n
   }
   return Math.round((importo / consumo) * 10_000) / 10_000;
 }
+
+/**
+ * Importo del movimento di pagamento, come il server: una quota di conguaglio positiva e minore
+ * dell'importo si sottrae; in ogni altro caso vale l'importo assoluto.
+ */
+export function importoMovimento(bolletta: { importo: number; quotaConguaglio?: number | null }): number {
+  const quota = bolletta.quotaConguaglio;
+  if (quota != null && quota > 0 && quota < bolletta.importo) {
+    return Math.round((bolletta.importo - quota) * 100) / 100;
+  }
+  return Math.abs(bolletta.importo);
+}

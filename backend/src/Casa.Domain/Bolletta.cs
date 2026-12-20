@@ -69,6 +69,13 @@ public class Bolletta : Entita, IDiAbitazione
     public TipoMovimento TipoMovimentoPagamento => ACredito ? TipoMovimento.Entrata : TipoMovimento.Uscita;
 
     /// <summary>
+    /// Importo del movimento di pagamento: una quota di conguaglio positiva e minore dell'importo
+    /// si sottrae; in ogni altro caso vale l'importo assoluto.
+    /// </summary>
+    public decimal ImportoMovimento =>
+        QuotaConguaglio is { } quota && quota > 0 && quota < Importo ? Importo - quota : Math.Abs(Importo);
+
+    /// <summary>
     /// Importo, verso, categoria, fornitore e descrizione del movimento di pagamento derivano dalla bolletta;
     /// data e modalità no. <paramref name="categoriaId"/> è la categoria di sistema del verso.
     /// </summary>
@@ -78,7 +85,7 @@ public class Bolletta : Entita, IDiAbitazione
         movimento.CategoriaId = categoriaId;
         movimento.ModalitaDestinazioneId = null;
         movimento.FornitoreId = fornitoreId;
-        movimento.Importo = Math.Abs(Importo);
+        movimento.Importo = ImportoMovimento;
         movimento.Descrizione = DescrizioneMovimento(nomeUtenza, PeriodoDal, PeriodoAl);
     }
 

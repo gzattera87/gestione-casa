@@ -102,10 +102,15 @@
             labelPlacement="stacked"
             inputmode="decimal"
             placeholder="Tutta la bolletta"
-            helperText="La parte dell'importo dovuta al conguaglio. Se vuota vale l'intera bolletta."
+            helperText="La parte dell'importo dovuta al conguaglio, già compresa. Se positiva viene sottratta dal movimento di pagamento. Se vuota vale l'intera bolletta."
             errorText="Inserisci un importo diverso da zero, con al massimo due decimali."
           ></ion-input>
         </ion-item>
+        @if (quotaTroppoAlta()) {
+          <ion-note color="danger" class="ion-padding-horizontal quota-troppo-alta" role="alert" style="display: block"
+            >La quota di conguaglio deve essere minore dell'importo.</ion-note
+          >
+        }
       }
       <ion-item [class.letto]="letto('dataScadenza')">
         <ion-input formControlName="dataScadenza" type="date" label="Scadenza" labelPlacement="stacked"></ion-input>
@@ -196,7 +201,7 @@
     }
     @if (bolletta()?.dataPagamento) {
       <ion-note class="ion-padding-horizontal" style="display: block"
-        >La bolletta è pagata: le modifiche all'importo aggiornano anche il movimento collegato.</ion-note
+        >La bolletta è pagata: le modifiche a importo e quota di conguaglio aggiornano anche il movimento collegato.</ion-note
       >
     }
     @if (bolletta()?.movimentoRicorrenteNome; as ricorrenza) {

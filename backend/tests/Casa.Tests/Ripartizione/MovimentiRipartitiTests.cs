@@ -367,6 +367,23 @@ public sealed class MovimentiRipartitiTests(DatabaseFixture database) : Ripartiz
     }
 
     [Fact]
+    public async Task Bolletta_con_quota_di_conguaglio_ripartisce_l_importo_del_movimento()
+    {
+        var s = await ScenarioAsync();
+        var gas = await s.Anna.CreaUtenzaAsync(new UtenzaRichiesta("Gas casa", TipoUtenza.Gas, CodiceFornitura: "PDR123"));
+        var bolletta = await s.Anna.CreaBollettaAsync(new BollettaRichiesta(
+            gas.Id, new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 31), 300m, new DateOnly(2027, 1, 20),
+            Conguaglio: true, QuotaConguaglio: 120m));
+
+        var pagamento = await s.Anna.PagaAsync(bolletta.Id, new DateOnly(2027, 1, 18), s.CartaAnna);
+        Assert.Equal(HttpStatusCode.OK, pagamento.StatusCode);
+        var pagata = (await pagamento.Content.ReadFromJsonAsync<BollettaDto>(ClientAnagrafiche.Json))!;
+
+        Assert.Equal(
+            [(s.MarioId, 90m), (s.AnnaId, 90m)], Quote(await DettaglioAsync(s.Mario, pagata.MovimentoId!.Value)));
+    }
+
+    [Fact]
     public async Task Movimenti_ricorrenti_si_ripartiscono()
     {
         var s = await ScenarioAsync(dal: new DateOnly(2026, 1, 1));

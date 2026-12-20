@@ -125,23 +125,79 @@ public sealed class BolletteTests(DatabaseFixture database) : BolletteTestBase(d
         Assert.Contains("\"quotaConguaglio\"", await risposta.Content.ReadAsStringAsync());
     }
 
-    [Fact]
-    public async Task Conguaglio_modificabile_su_bolletta_pagata_senza_toccare_il_movimento()
+    [Theory]
+    [InlineData(100)]
+    [InlineData(120)]
+    public async Task Quota_pari_o_superiore_all_importo_risponde_400_e_non_salva(int quota)
     {
         var casa = await NuovaCasaAsync();
         var luce = await casa.LuceAsync();
-        var richiesta = BollettaLuce(luce.Id);
+
+        var risposta = await casa.Client.PostAsync(
+            casa.Bollette(), BollettaLuce(luce.Id, 100m) with { Conguaglio = true, QuotaConguaglio = quota });
+
+        Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+        Assert.Contains("\"quotaConguaglio\"", await risposta.Content.ReadAsStringAsync());
+        Assert.Empty(await casa.ElencoAsync());
+    }
+
+    // bollette — Importo del movimento di pagamento: la quota di conguaglio positiva si sottrae.
+    [Theory]
+    [InlineData(300, 120, TipoMovimento.Uscita, 180)]
+    [InlineData(240, null, TipoMovimento.Uscita, 240)]
+    [InlineData(80, -30, TipoMovimento.Uscita, 80)]
+    [InlineData(-20, null, TipoMovimento.Entrata, 20)]
+    public async Task Pagamento_di_un_conguaglio_registra_l_importo_meno_la_quota(
+        int importo, int? quota, TipoMovimento tipo, int atteso)
+    {
+        var casa = await NuovaCasaAsync();
+        var luce = await casa.LuceAsync();
+        var bolletta = await casa.CreaBollettaAsync(
+            BollettaLuce(luce.Id, importo) with { Conguaglio = true, QuotaConguaglio = quota });
+
+        (await casa.PagaAsync(bolletta.Id, Gennaio18, casa.Conto)).EnsureSuccessStatusCode();
+
+        var movimento = Assert.Single((await casa.MeseAsync(2027, 1)).Movimenti);
+        Assert.Equal((tipo, (decimal)atteso), (movimento.Tipo, movimento.Importo));
+        Assert.Equal((decimal)importo, (await casa.BollettaAsync(bolletta.Id)).Importo);
+    }
+
+    [Fact]
+    public async Task Pagamento_di_una_bolletta_di_un_altra_abitazione_risponde_404_senza_movimenti()
+    {
+        var milano = await NuovaCasaAsync("Anna");
+        var mare = await NuovaCasaAsync("Mario");
+        var luce = await mare.LuceAsync();
+        var bolletta = await mare.CreaBollettaAsync(
+            BollettaLuce(luce.Id, 300m) with { Conguaglio = true, QuotaConguaglio = 120m });
+
+        var risposta = await milano.PagaAsync(bolletta.Id, Gennaio18, milano.Conto);
+
+        Assert.Equal(HttpStatusCode.NotFound, risposta.StatusCode);
+        Assert.Empty((await milano.MeseAsync(2027, 1)).Movimenti);
+        Assert.Empty((await mare.MeseAsync(2027, 1)).Movimenti);
+    }
+
+    [Fact]
+    public async Task Conguaglio_su_bolletta_pagata_aggiorna_il_movimento()
+    {
+        var casa = await NuovaCasaAsync();
+        var luce = await casa.LuceAsync();
+        var richiesta = BollettaLuce(luce.Id, 300m);
         var creata = await casa.CreaBollettaAsync(richiesta);
         (await casa.PagaAsync(creata.Id, Gennaio18, casa.Conto)).EnsureSuccessStatusCode();
         var prima = await casa.BollettaAsync(creata.Id);
         var url = $"{casa.Bollette()}/{creata.Id}";
 
-        (await casa.Client.PutAsync(url, richiesta with { Conguaglio = true, QuotaConguaglio = 50m })).EnsureSuccessStatusCode();
+        (await casa.Client.PutAsync(url, richiesta with { Conguaglio = true, QuotaConguaglio = 120m })).EnsureSuccessStatusCode();
         var segnata = await casa.BollettaAsync(creata.Id);
+        var conQuota = Assert.Single((await casa.MeseAsync(2027, 1)).Movimenti).Importo;
         (await casa.Client.PutAsync(url, richiesta)).EnsureSuccessStatusCode();
+        var senzaQuota = Assert.Single((await casa.MeseAsync(2027, 1)).Movimenti).Importo;
         var tolta = await casa.BollettaAsync(creata.Id);
 
-        Assert.Equal((true, 50m), (segnata.Conguaglio, segnata.QuotaConguaglio));
+        Assert.Equal((180m, 300m), (conQuota, senzaQuota));
+        Assert.Equal((true, 120m), (segnata.Conguaglio, segnata.QuotaConguaglio));
         Assert.Equal((prima.Importo, prima.MovimentoId, prima.Stato), (segnata.Importo, segnata.MovimentoId, segnata.Stato));
         Assert.Equal((false, (decimal?)null), (tolta.Conguaglio, tolta.QuotaConguaglio));
     }

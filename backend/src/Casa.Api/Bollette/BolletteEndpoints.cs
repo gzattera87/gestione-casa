@@ -88,6 +88,11 @@ public sealed class BollettaRichiestaValidator : AbstractValidator<BollettaRichi
             .PrecisionScale(12, 2, ignoreTrailingZeros: true)
             .WithMessage("La quota di conguaglio ha al massimo 10 cifre intere e 2 decimali.")
             .When(r => r.QuotaConguaglio is not null && (r.Conguaglio || r.Importo < 0));
+        // Si sottrae dal movimento di pagamento: deve restare un importo positivo.
+        RuleFor(r => r.QuotaConguaglio)
+            .Must((r, quota) => quota < r.Importo)
+            .WithMessage("La quota di conguaglio deve essere minore dell'importo.")
+            .When(r => r.Conguaglio && r.Importo > 0 && r.QuotaConguaglio > 0);
         RuleFor(r => r.Consumo)
             .GreaterThanOrEqualTo(0).WithMessage("Il consumo non può essere negativo.")
             .PrecisionScale(12, 3, ignoreTrailingZeros: true)
@@ -278,7 +283,8 @@ public sealed class BolletteEndpoints : IModuloAbitazione
 
     /// <summary>
     /// Segna la bolletta come pagata e crea nella stessa transazione il movimento collegato:
-    /// uscita su "Utenze" o, per un conguaglio a credito, entrata su "Rimborsi utenze", con importo assoluto.
+    /// uscita su "Utenze" o, per un conguaglio a credito, entrata su "Rimborsi utenze",
+    /// con <see cref="Bolletta.ImportoMovimento"/>.
     /// </summary>
     private static async Task<Results<Ok<BollettaDto>, ProblemHttpResult, ValidationProblem>> Paga(
         CasaDbContext db,

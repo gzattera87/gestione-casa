@@ -156,6 +156,14 @@ export class BollettaModaleComponent implements OnInit, OnDestroy {
     costoUnitario(leggiImportoConSegno(this.valori().importo), leggiConsumo(this.valori().consumo)),
   );
 
+  /** Quota positiva non inferiore all'importo: il server la rifiuta, perché si sottrae dal movimento. */
+  readonly quotaTroppoAlta = computed(() => {
+    const { importo, quotaConguaglio } = this.valori();
+    const i = leggiImportoConSegno(importo);
+    const q = leggiImportoConSegno(quotaConguaglio);
+    return this.conguaglio() && i !== null && i > 0 && q !== null && q > 0 && q >= i;
+  });
+
   readonly aCredito = computed(() => (leggiImportoConSegno(this.valori().importo) ?? 0) < 0);
 
   /** Conguaglio scelto dall'utente, o imposto da un importo negativo (il toggle è allora bloccato). */
@@ -309,6 +317,10 @@ export class BollettaModaleComponent implements OnInit, OnDestroy {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.errore.set(v.utenzaId === null ? "Scegli l'utenza." : null);
+      return;
+    }
+    if (this.quotaTroppoAlta()) {
+      this.errore.set("La quota di conguaglio deve essere minore dell'importo.");
       return;
     }
     if (v.periodoAl! < v.periodoDal!) {

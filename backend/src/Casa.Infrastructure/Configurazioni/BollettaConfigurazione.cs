@@ -23,6 +23,7 @@ internal sealed class BollettaConfigurazione : IEntityTypeConfiguration<Bolletta
         builder.Ignore(b => b.ACredito);
         builder.Ignore(b => b.CostoUnitario);
         builder.Ignore(b => b.TipoMovimentoPagamento);
+        builder.Ignore(b => b.ImportoMovimento);
         builder.Property(b => b.DataOccorrenza).HasColumnType("date");
 
         builder.ToTable(t =>

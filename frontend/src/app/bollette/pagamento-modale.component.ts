@@ -26,6 +26,7 @@ import { LookupNuovoDirective, NUOVO, conAggiunte } from '../shared/lookup-nuovo
 import { LookupRicercaDirective } from '../shared/lookup-ricerca/lookup-ricerca.directive';
 
 import { BolletteService } from './bollette.service';
+import { importoMovimento } from './stato';
 
 /**
  * Segna una bolletta come pagata. Propone la data di oggi e la modalità abituale dell'utenza,
@@ -71,6 +72,11 @@ export class PagamentoModaleComponent implements OnInit {
   readonly modalitaAbitualeId = input<number | null>(null);
   /** Modalità abituale della categoria in cui finirà il movimento ("Utenze" o "Rimborsi utenze"). */
   readonly modalitaCategoriaId = input<number | null>(null);
+
+  /** Importo che verrà registrato nel movimento. */
+  readonly importoRegistrato = computed(() => importoMovimento(this.bolletta()));
+  /** Il movimento differisce dalla bolletta (quota di conguaglio sottratta, o credito in valore assoluto). */
+  readonly importoDiverso = computed(() => this.importoRegistrato() !== this.bolletta().importo);
 
   readonly salvataggio = signal(false);
   readonly errore = signal<string | null>(null);
