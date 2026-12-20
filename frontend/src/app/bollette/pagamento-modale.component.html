@@ -48,8 +48,9 @@
 
   @if (bolletta().quotaConguaglio && importoDiverso() && !bolletta().aCredito) {
     <ion-note class="ion-padding-horizontal importo-registrato" style="display: block">
-      Verrà registrato un movimento di {{ importoRegistrato() | currency: 'EUR' }}: la quota di conguaglio
-      ({{ bolletta().quotaConguaglio | currency: 'EUR' }}) è sottratta dall'importo della bolletta.
+      Verrà registrato un movimento di {{ importoRegistrato() | currency: 'EUR' }}: la quota di conguaglio ({{
+        bolletta().quotaConguaglio | currency: 'EUR'
+      }}) è sottratta dall'importo della bolletta.
     </ion-note>
   }
   <ion-note class="ion-padding-horizontal" style="display: block">
