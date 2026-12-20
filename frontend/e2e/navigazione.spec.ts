@@ -63,6 +63,13 @@ const voce = (page: Page, nome: string) => page.getByRole('menuitem', { name: no
 
 test.beforeEach(async ({ page }) => prepara(page));
 
+test("trascinare oltre l'inizio non arriva al browser, che ricaricherebbe l'app", async ({ page }) => {
+  await page.goto('/tabs/bollette');
+  for (const elemento of ['html', 'body']) {
+    await expect(page.locator(elemento)).toHaveCSS('overscroll-behavior-y', 'none');
+  }
+});
+
 test('dal menu si apre la Dashboard e "La mia area" resta evidenziata', async ({ page }) => {
   await page.goto('/tabs/movimenti');
   await expect(miaArea(page)).not.toHaveClass(/tab-selected/);
