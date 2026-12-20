@@ -10,4 +10,4 @@ Nessun task Backend: non cambiano API né database.
 ## 2. Test
 
 - [x] 2.1 Eseguire `npx playwright test e2e/sblocco-biometrico.spec.ts e2e/offline.spec.ts e2e/navigazione.spec.ts` e verificare che siano verdi
-- [ ] 2.2 Sul telefono, con lo sblocco attivo e l'ambiente DEV: trascinare giù Movimenti (dati aggiornati, niente impronta), Bollette (nessuna ricarica), e controllare che lo scorrimento dell'elenco e lo swipe del mese funzionino come prima
+- [x] 2.2 Sul telefono, con lo sblocco attivo e l'ambiente DEV: trascinare giù Movimenti (dati aggiornati, niente impronta), Bollette (nessuna ricarica), e controllare che lo scorrimento dell'elenco e lo swipe del mese funzionino come prima
