@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { AlertController, ModalController, ToastController } from '@ionic/angular';
+import { AlertController, ModalController, type RefresherCustomEvent, ToastController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import { CategorieService } from '../anagrafiche/categorie.service';
@@ -13,6 +13,7 @@ import { AbitazioneCorrenteService } from '../core/abitazione-corrente.service';
 import type { Esecuzione, MovimentiMese, Movimento } from '../core/modelli';
 import { DatiNonDisponibiliOffline } from '../core/offline/cache-dati.service';
 import { CodaMovimentiService, type OperazioneInCoda } from '../core/offline/coda-movimenti.service';
+import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 
 import { MovimentiPage } from './movimenti.page';
@@ -98,6 +99,8 @@ describe('MovimentiPage', () => {
   };
   let onLine: ReturnType<typeof vi.spyOn>;
   const toast = { create: vi.fn() };
+  const sincronizzazione = { sincronizza: vi.fn() };
+  const categorie = { elenco: vi.fn() };
   const ripartizione = { impostazioni: vi.fn() };
   let esegui: ReturnType<typeof vi.spyOn>;
 
@@ -116,6 +119,8 @@ describe('MovimentiPage', () => {
       salvatoIl: null,
     }));
     toast.create.mockResolvedValue({ present: vi.fn() });
+    categorie.elenco.mockResolvedValue([]);
+    sincronizzazione.sincronizza.mockResolvedValue(undefined);
     ripartizione.impostazioni.mockResolvedValue({ attiva: false, dal: null, quote: [] });
 
     await TestBed.configureTestingModule({
@@ -124,7 +129,8 @@ describe('MovimentiPage', () => {
         provideRouter([]),
         provideHttpClient(),
         { provide: MovimentiService, useValue: movimenti },
-        { provide: CategorieService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
+        { provide: CategorieService, useValue: categorie },
+        { provide: SincronizzazioneService, useValue: sincronizzazione },
         { provide: ModalitaPagamentoService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
         { provide: FornitoriService, useValue: { elenco: vi.fn().mockResolvedValue([]) } },
         { provide: RipartizioneService, useValue: ripartizione },
@@ -161,6 +167,42 @@ describe('MovimentiPage', () => {
   }
 
   const messaggi = () => toast.create.mock.calls.map(([opzioni]) => (opzioni as { message: string }).message);
+
+  const trascinamento = () => {
+    const complete = vi.fn().mockResolvedValue(undefined);
+    return { complete, evento: { target: { complete } } as unknown as RefresherCustomEvent };
+  };
+
+  it('trascinando rilegge movimenti e anagrafiche con mese e filtri correnti e invia la coda', async () => {
+    const fixture = TestBed.createComponent(MovimentiPage);
+    await stabilizza(fixture);
+    fixture.componentInstance.spostaMese(-1);
+    fixture.componentInstance.filtri.set({ categoriaId: 3 });
+    fixture.componentInstance.cerca('affitto');
+    await stabilizza(fixture);
+    vi.clearAllMocks();
+
+    const { complete, evento } = trascinamento();
+    await fixture.componentInstance.aggiorna(evento);
+
+    expect(movimenti.meseConOrigine).toHaveBeenCalledExactlyOnceWith(2027, 1, { categoriaId: 3, testo: 'affitto' });
+    expect(categorie.elenco).toHaveBeenCalledTimes(1);
+    expect(sincronizzazione.sincronizza).toHaveBeenCalledTimes(1);
+    expect(esegui).not.toHaveBeenCalled();
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it("chiude l'indicatore anche se le letture falliscono", async () => {
+    const fixture = TestBed.createComponent(MovimentiPage);
+    await stabilizza(fixture);
+    movimenti.meseConOrigine.mockRejectedValue(new Error('server'));
+    categorie.elenco.mockRejectedValue(new Error('server'));
+
+    const { complete, evento } = trascinamento();
+    await fixture.componentInstance.aggiorna(evento);
+
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
 
   it('chiede la generazione una sola volta per abitazione nella sessione', async () => {
     const fixture = TestBed.createComponent(MovimentiPage);

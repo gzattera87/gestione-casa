@@ -36,6 +36,12 @@
 /* @import "@ionic/angular/css/palettes/dark.class.css"; */
 @import '@ionic/angular/css/palettes/dark.system.css';
 
+/* Niente "trascina per ricaricare" del browser: ricaricando l'app si richiederebbe la biometria. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 /* Avvisi soglia: più avvisi nello stesso toast, uno per riga. */
 ion-toast.avvisi-soglia::part(message) {
   white-space: pre-line;

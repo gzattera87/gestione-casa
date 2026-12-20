@@ -40,6 +40,10 @@
 </ion-header>
 
 <ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="aggiorna($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
   @if (salvatoIl(); as il) {
   <div class="banner-cache" role="status">
     <ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>

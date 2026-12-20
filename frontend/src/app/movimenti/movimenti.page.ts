@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import type { ModalOptions, ViewWillEnter, ViewWillLeave } from '@ionic/angular';
+import type { ModalOptions, RefresherCustomEvent, ViewWillEnter, ViewWillLeave } from '@ionic/angular';
 import {
   AlertController,
   IonBadge,
@@ -22,6 +22,8 @@ import {
   IonList,
   IonListHeader,
   IonNote,
+  IonRefresher,
+  IonRefresherContent,
   IonSearchbar,
   IonSkeletonText,
   IonText,
@@ -67,6 +69,7 @@ import type {
 import { DatiNonDisponibiliOffline } from '../core/offline/cache-dati.service';
 import { CodaMovimentiService, type OperazioneInCoda } from '../core/offline/coda-movimenti.service';
 import { ConnettivitaService } from '../core/offline/connettivita.service';
+import { SincronizzazioneService } from '../core/offline/sincronizzazione.service';
 import { StatoSincronizzazioneService } from '../core/offline/stato-sincronizzazione.service';
 import { RipartizioneService } from '../ripartizione/ripartizione.service';
 import { mostraAvvisiSoglia } from '../shared/avvisi-soglia';
@@ -108,6 +111,8 @@ const SOGLIA_SWIPE = 60;
     IonButton,
     IonBadge,
     IonContent,
+    IonRefresher,
+    IonRefresherContent,
     IonSearchbar,
     IonList,
     IonListHeader,
@@ -143,6 +148,7 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
   private readonly coda = inject(CodaMovimentiService);
   private readonly connettivita = inject(ConnettivitaService);
   private readonly statoSincronizzazione = inject(StatoSincronizzazioneService);
+  private readonly sincronizzazione = inject(SincronizzazioneService);
 
   readonly mese = signal<Mese>(meseDi(new Date()));
   /** Data dei dati mostrati se arrivano dalla cache del dispositivo (offline); null se dal server. */
@@ -347,6 +353,17 @@ export class MovimentiPage implements ViewWillEnter, ViewWillLeave {
       }
       return nuovi;
     });
+  }
+
+  /** Trascinamento verso il basso: dati riletti e coda inviata, senza ricaricare l'app. */
+  async aggiorna(evento: RefresherCustomEvent): Promise<void> {
+    // Non si attende: a invio riuscito l'elenco si ricarica da sé.
+    void this.sincronizzazione.sincronizza();
+    try {
+      await Promise.all([this.ricarica(), this.caricaAnagrafiche()]);
+    } finally {
+      await evento.target.complete();
+    }
   }
 
   spostaMese(delta: number): void {
