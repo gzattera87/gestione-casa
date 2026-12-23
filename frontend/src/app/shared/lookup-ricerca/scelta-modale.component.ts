@@ -25,8 +25,15 @@ export interface VoceScelta {
   disabilitata: boolean;
 }
 
+const collator = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
+
+/** Gli id delle anagrafiche sono interi positivi: ogni altro valore è una voce speciale. */
+const diAnagrafica = (v: VoceScelta) => Number.isInteger(v.valore) && (v.valore as number) > 0;
+
 /**
  * Elenco di scelta con casella di ricerca. Chiude con ruolo 'scelta' e il valore della voce toccata.
+ * Le voci di anagrafica (valore intero positivo) sono in ordine alfabetico del testo; quelle speciali
+ * (`null`, 'tutte', …) stanno in cima nell'ordine ricevuto.
  * La voce «+ Nuovo…» (valore `NUOVO`) non è filtrata e sta sempre in fondo.
  */
 @Component({
@@ -102,9 +109,14 @@ export class SceltaModaleComponent {
   readonly valore = input<unknown>(null);
 
   readonly cercato = signal('');
-  readonly trovate = computed(() =>
-    this.voci().filter((v) => v.valore !== NUOVO && contieneTesto(v.testo, this.cercato())),
-  );
+  private readonly ordinate = computed(() => {
+    const voci = this.voci().filter((v) => v.valore !== NUOVO);
+    return [
+      ...voci.filter((v) => !diAnagrafica(v)),
+      ...voci.filter(diAnagrafica).sort((a, b) => collator.compare(a.testo, b.testo)),
+    ];
+  });
+  readonly trovate = computed(() => this.ordinate().filter((v) => contieneTesto(v.testo, this.cercato())));
   readonly nuova = computed(() => this.voci().find((v) => v.valore === NUOVO));
 
   /** Con il mouse si può scrivere subito; sul touch la tastiera a schermo coprirebbe l'elenco. */

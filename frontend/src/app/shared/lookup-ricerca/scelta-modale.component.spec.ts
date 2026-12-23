@@ -44,6 +44,43 @@ describe('SceltaModaleComponent', () => {
     expect(el.querySelector('ion-list')?.lastElementChild?.textContent).toContain('+ Nuovo…');
   });
 
+  function mostra(...voci: VoceScelta[]): void {
+    fixture.componentRef.setInput('voci', voci);
+    fixture.detectChanges();
+  }
+
+  it('mette in ordine alfabetico le voci ricevute in disordine', () => {
+    mostra(voce(1, 'Spesa alimentare'), voce(2, 'Casa'), voce(3, 'Bollette'));
+    expect(testi()).toEqual(['Bollette', 'Casa', 'Spesa alimentare']);
+  });
+
+  it('nell’ordine ignora maiuscole e accenti', () => {
+    mostra(voce(1, 'enel'), voce(2, 'Èdison'), voce(3, 'Conad'));
+    expect(testi()).toEqual(['Conad', 'Èdison', 'enel']);
+  });
+
+  it('ordina i numeri per valore', () => {
+    mostra(voce(1, 'Conto 10'), voce(2, 'Conto 2'));
+    expect(testi()).toEqual(['Conto 2', 'Conto 10']);
+  });
+
+  it('ordina anche i risultati della ricerca', () => {
+    mostra(voce(1, 'Carta Mario'), voce(2, 'Carta Anna'), voce(3, 'Bancomat Anna'));
+    cerca('an');
+    expect(testi()).toEqual(['Bancomat Anna', 'Carta Anna']);
+  });
+
+  it('tiene le voci speciali in cima, nell’ordine ricevuto', () => {
+    mostra(voce(1, 'Bollette'), voce('tutte', 'Tutte'), voce(2, 'Acqua'), voce(null, 'Nessuna'));
+    expect(testi()).toEqual(['Tutte', 'Nessuna', 'Acqua', 'Bollette']);
+  });
+
+  it('tiene «+ Nuovo…» in fondo anche con voci in disordine', () => {
+    mostra(voce(NUOVO, '+ Nuovo…'), voce(1, 'Esselunga'), voce(2, 'Enel'));
+    expect(testi()).toEqual(['Enel', 'Esselunga']);
+    expect(el.querySelector('ion-list')?.lastElementChild?.textContent).toContain('+ Nuovo…');
+  });
+
   it('indica la voce corrente', () => {
     expect((el.querySelector('ion-radio-group') as HTMLIonRadioGroupElement).value).toBe(1);
   });
