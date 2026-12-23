@@ -11,7 +11,7 @@
 
 ## 3. Verifica integrata
 
-- [ ] 3.1 Con l'app in esecuzione, verificare a mano: campo Categoria di un nuovo movimento in ordine alfabetico anche con ordine manuale diverso; filtro Categoria dei movimenti con «Tutte» in cima; campo Fornitore con «Nessuno» in cima e «+ Nuovo…» in fondo; nuova modalità creata dal campo «Da» di un giroconto al suo posto alfabetico in «A»; campo Conto della modale modalità in ordine alfabetico mentre la pagina Conti mantiene l'ordine manuale. Verifica: tutti i casi osservati come descritto.
+- [x] 3.1 Con l'app in esecuzione, verificare a mano: campo Categoria di un nuovo movimento in ordine alfabetico anche con ordine manuale diverso; filtro Categoria dei movimenti con «Tutte» in cima; campo Fornitore con «Nessuno» in cima e «+ Nuovo…» in fondo; nuova modalità creata dal campo «Da» di un giroconto al suo posto alfabetico in «A»; campo Conto della modale modalità in ordine alfabetico mentre la pagina Conti mantiene l'ordine manuale. Verifica: tutti i casi osservati come descritto.
 
 ## Workflow follow-up
 
